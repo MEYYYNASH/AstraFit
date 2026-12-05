@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">AstraFit</string>
+    <string name="brand_header">ASTRAFIT</string>
+    <string name="home_headline">Let\'s get moving.</string>
+    <string name="home_subheadline">Your fitness journey starts today.</string>
+    <string name="todays_activity">TODAY\'S ACTIVITY</string>
+    <string name="distance_covered">Distance covered</string>
+    <string name="start_workout">Start Workout</string>
+    <string name="your_overview">Your Overview</string>
+    <string name="choose_your_activity">Choose Your Activity</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_activity">Activity</string>
+    <string name="tab_map">Map</string>
+    <string name="tab_progress">Progress</string>
+    <string name="tab_profile">Profile</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="check_for_updates">Check for GitHub Release Updates</string>
+    <string name="ai_coach_button">Generate AI Coach Analysis</string>
+</resources>

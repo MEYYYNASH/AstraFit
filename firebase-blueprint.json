@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "WorkoutSession": {
+      "title": "WorkoutSession",
+      "description": "A recorded fitness activity session (Running, Gym, Walking, Cycling) with distance, duration, calories, steps, GPS telemetry, and strength sets.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated user UID owning this workout session."
+        },
+        "activityType": {
+          "type": "string",
+          "enum": ["Running", "Gym", "Walking", "Cycling"],
+          "description": "Type of fitness activity."
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title of the workout session."
+        },
+        "distanceKm": {
+          "type": "number",
+          "description": "Total distance covered in kilometers."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Workout duration in minutes."
+        },
+        "caloriesKcal": {
+          "type": "integer",
+          "description": "Estimated calories burned in kcal."
+        },
+        "stepsCount": {
+          "type": "integer",
+          "description": "Steps recorded during this session."
+        },
+        "paceMinPerKm": {
+          "type": "string",
+          "description": "Formatted average pace (e.g. '5:15 /km')."
+        },
+        "routeSummary": {
+          "type": "string",
+          "description": "GPS coordinates or route summary for map rendering."
+        },
+        "gymSetsSummary": {
+          "type": "string",
+          "description": "Summary of gym exercises, sets, reps, and weights."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional user notes or AI coaching summary."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation (must submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update (must submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "activityType",
+        "title",
+        "distanceKm",
+        "durationMinutes",
+        "caloriesKcal",
+        "stepsCount",
+        "paceMinPerKm",
+        "routeSummary",
+        "gymSetsSummary",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User fitness profile, goals, and update channel preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated user UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Athlete display name."
+        },
+        "weeklyDistanceGoalKm": {
+          "type": "number",
+          "description": "Target weekly distance in kilometers."
+        },
+        "weeklyCalorieGoalKcal": {
+          "type": "integer",
+          "description": "Target weekly calories in kcal."
+        },
+        "githubOwner": {
+          "type": "string",
+          "description": "GitHub repository owner for in-app release update checks."
+        },
+        "githubRepo": {
+          "type": "string",
+          "description": "GitHub repository name for in-app release update checks."
+        },
+        "releaseChannel": {
+          "type": "string",
+          "enum": ["Stable", "Beta"],
+          "description": "Preferred release update channel."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "weeklyDistanceGoalKm",
+        "weeklyCalorieGoalKcal",
+        "githubOwner",
+        "githubRepo",
+        "releaseChannel",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Stores user fitness profile, weekly goals, and GitHub updater configuration."
+    },
+    "/users/{userId}/workouts/{workoutId}": {
+      "schema": "WorkoutSession",
+      "description": "Stores individual workout sessions scoped to the authenticated user."
+    }
+  }
+}

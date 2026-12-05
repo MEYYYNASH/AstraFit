@@ -1,11 +1,59 @@
-<div align="center">
+# AstraFit — Complete Android Fitness Tracking Platform
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+AstraFit combines **Running**, **Gym Strength Training**, **Walking**, **Cycling**, **Live GPS Route Tracking**, **Google Maps Integration**, **AI Performance Coaching**, and an **In-App GitHub Release Update Checker** in a modern Kotlin + Jetpack Compose Android application.
 
-  <h1>Built with AI Studio</h2>
+## Project Configuration
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+| Setting | Value |
+| :--- | :--- |
+| **App Name** | AstraFit |
+| **Application ID** | `com.meyastra.astrafit` |
+| **Language** | Kotlin |
+| **UI Framework** | Jetpack Compose (Material 3) |
+| **Architecture** | MVVM (`AstraFitViewModel` + `AstraFitRepository`) |
+| **Minimum SDK** | API 26 (Android 8.0) |
+| **Theme** | Dark (`#10120F`) + Light (`#F5F7F2`) with Neon Lime (`#B7F36B`) |
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Project Structure
 
-</div>
+```
+com.meyastra.astrafit/
+├── MainActivity.kt
+├── AppCheckInit.kt
+├── auth/
+│   └── AuthManager.kt
+├── data/
+│   ├── AstraFitRepository.kt
+│   └── models/
+│       └── WorkoutModels.kt
+├── ui/
+│   ├── components/
+│   │   ├── ActivityCard.kt
+│   │   ├── StatCard.kt
+│   │   └── BottomNavigation.kt
+│   ├── screens/
+│   │   ├── HomeScreen.kt
+│   │   ├── ActivityScreen.kt
+│   │   ├── MapScreen.kt
+│   │   ├── ProgressScreen.kt
+│   │   └── ProfileScreen.kt
+│   └── theme/
+│       └── AstraFitTheme.kt
+├── updater/
+│   ├── GitHubReleaseUpdater.kt
+│   ├── ReleaseInfo.kt
+│   └── UpdateDialog.kt
+└── viewmodel/
+    └── AstraFitViewModel.kt
+```
+
+## Publishing a New GitHub Release
+
+```bash
+git add .
+git commit -m "Add new fitness features"
+git push origin main
+
+git tag v1.0.1
+git push origin v1.0.1
+```

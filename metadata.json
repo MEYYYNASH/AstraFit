@@ -1,0 +1,6 @@
+{
+  "name": "AstraFit",
+  "description": "Complete fitness tracking application combining Gym, Running, Walking, Cycling, GPS, Google Maps, AI Coaching, and GitHub Release Updates.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

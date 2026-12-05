@@ -1,0 +1,131 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (data.weeklyDistanceGoalKm is int || data.weeklyDistanceGoalKm is float) &&
+             data.weeklyDistanceGoalKm >= 0 && data.weeklyDistanceGoalKm <= 1000 &&
+             data.weeklyCalorieGoalKcal is int &&
+             data.weeklyCalorieGoalKcal >= 0 && data.weeklyCalorieGoalKcal <= 100000 &&
+             data.githubOwner is string && data.githubOwner.size() >= 1 && data.githubOwner.size() <= 100 &&
+             data.githubRepo is string && data.githubRepo.size() >= 1 && data.githubRepo.size() <= 100 &&
+             data.releaseChannel is string && (data.releaseChannel == 'Stable' || data.releaseChannel == 'Beta') &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWorkoutSession(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.activityType is string &&
+             (data.activityType == 'Running' || data.activityType == 'Gym' || data.activityType == 'Walking' || data.activityType == 'Cycling') &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             (data.distanceKm is int || data.distanceKm is float) &&
+             data.distanceKm >= 0 && data.distanceKm <= 2000 &&
+             data.durationMinutes is int && data.durationMinutes >= 0 && data.durationMinutes <= 10080 &&
+             data.caloriesKcal is int && data.caloriesKcal >= 0 && data.caloriesKcal <= 50000 &&
+             data.stepsCount is int && data.stepsCount >= 0 && data.stepsCount <= 500000 &&
+             data.paceMinPerKm is string && data.paceMinPerKm.size() <= 40 &&
+             data.routeSummary is string && data.routeSummary.size() <= 4000 &&
+             data.gymSetsSummary is string && data.gymSetsSummary.size() <= 4000 &&
+             data.notes is string && data.notes.size() <= 2000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'weeklyDistanceGoalKm',
+                         'weeklyCalorieGoalKcal', 'githubOwner', 'githubRepo',
+                         'releaseChannel', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'weeklyDistanceGoalKm',
+                         'weeklyCalorieGoalKcal', 'githubOwner', 'githubRepo',
+                         'releaseChannel', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'weeklyDistanceGoalKm',
+                         'weeklyCalorieGoalKcal', 'githubOwner', 'githubRepo',
+                         'releaseChannel', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /workouts/{workoutId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(workoutId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(workoutId) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll([
+                           'userId', 'activityType', 'title', 'distanceKm',
+                           'durationMinutes', 'caloriesKcal', 'stepsCount',
+                           'paceMinPerKm', 'routeSummary', 'gymSetsSummary',
+                           'notes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'activityType', 'title', 'distanceKm',
+                           'durationMinutes', 'caloriesKcal', 'stepsCount',
+                           'paceMinPerKm', 'routeSummary', 'gymSetsSummary',
+                           'notes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWorkoutSession(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(workoutId) &&
+                         request.auth.uid == userId &&
+                         isValidWorkoutSession(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'distanceKm', 'durationMinutes', 'caloriesKcal',
+                           'stepsCount', 'paceMinPerKm', 'routeSummary',
+                           'gymSetsSummary', 'notes', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(workoutId) && request.auth.uid == userId;
+      }
+    }
+  }
+}
