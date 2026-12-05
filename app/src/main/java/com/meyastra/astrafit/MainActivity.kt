@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AstraFitRootApp() {
-    var isDark by remember { mutableStateOf(true) }
+    var isDark by remember { mutableStateOf(false) }
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
     DisposableEffect(Unit) {
@@ -151,14 +151,21 @@ fun AstraFitAuthenticatedApp(
     val gymDraftSets by viewModel.gymDraftSets.collectAsStateWithLifecycle()
     val aiCoachState by viewModel.aiCoachState.collectAsStateWithLifecycle()
     val updateCheckResult by viewModel.updateCheckResult.collectAsStateWithLifecycle()
+    val selectedCategoryIds by viewModel.selectedCategoryIds.collectAsStateWithLifecycle()
+    val customCategoryTiles by viewModel.customCategoryTiles.collectAsStateWithLifecycle()
+    val hiddenBuiltInIds by viewModel.hiddenBuiltInIds.collectAsStateWithLifecycle()
+    val isCategoryEditMode by viewModel.isCategoryEditMode.collectAsStateWithLifecycle()
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
     val actionMessage by viewModel.actionMessage.collectAsStateWithLifecycle()
+
+    val visibleCategoryTiles = remember(customCategoryTiles, hiddenBuiltInIds) {
+        viewModel.getAllVisibleCategoryTiles()
+    }
 
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var selectedActivityType by remember { mutableStateOf("Running") }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // Handle back navigation from non-Home tabs
     BackHandler(enabled = selectedTab != AppTab.HOME) {
         selectedTab = AppTab.HOME
     }
@@ -196,7 +203,10 @@ fun AstraFitAuthenticatedApp(
                         cardColor = card,
                         textColor = textColor,
                         secondaryColor = secondary,
-                        onSelectTab = { selectedTab = it }
+                        onSelectTab = { selectedTab = it },
+                        onQuickActionClick = {
+                            selectedTab = if (selectedTab == AppTab.ACTIVITY) AppTab.MAP else AppTab.ACTIVITY
+                        }
                     )
                 }
             }
@@ -227,15 +237,33 @@ fun AstraFitAuthenticatedApp(
                             card = card,
                             text = textColor,
                             secondary = secondary,
+                            isDark = isDark,
                             workouts = workoutsList,
+                            profile = userProfile,
                             liveSession = liveSession,
+                            categoryTiles = visibleCategoryTiles,
+                            selectedCategoryIds = selectedCategoryIds,
+                            isCategoryEditMode = isCategoryEditMode,
+                            onToggleCategory = { tileId ->
+                                viewModel.toggleCategorySelection(tileId)
+                                if (tileId in setOf("Running", "Gym", "Walking", "Cycling")) {
+                                    selectedActivityType = tileId
+                                }
+                            },
+                            onToggleCategoryEditMode = {
+                                viewModel.toggleCategoryEditMode()
+                            },
+                            onAddCustomCategory = { name, iconKey ->
+                                viewModel.addCustomCategoryTile(name, iconKey)
+                            },
+                            onRemoveCategory = { tileId ->
+                                viewModel.removeCategoryTile(tileId)
+                            },
                             onStartWorkoutClick = {
                                 selectedTab = AppTab.ACTIVITY
                             },
-                            onSelectActivityType = { type ->
-                                selectedActivityType = type
-                                viewModel.selectLiveActivityType(type)
-                                selectedTab = AppTab.ACTIVITY
+                            onOpenLiveMapClick = {
+                                selectedTab = AppTab.MAP
                             }
                         )
 
@@ -288,13 +316,23 @@ fun AstraFitAuthenticatedApp(
                             card = card,
                             text = textColor,
                             secondary = secondary,
+                            isDark = isDark,
                             liveSession = liveSession,
                             recentWorkouts = workoutsList,
                             onStartGps = { hasPermission ->
                                 viewModel.startGpsWorkout(context, hasPermission)
                             },
+                            onPauseGps = {
+                                viewModel.pauseGpsWorkout()
+                            },
+                            onResumeGps = { hasPermission ->
+                                viewModel.resumeGpsWorkout(context, hasPermission)
+                            },
                             onFinishGps = {
                                 viewModel.finishAndSaveGpsWorkout()
+                            },
+                            onRefreshCurrentLocation = {
+                                viewModel.refreshCurrentGpsFix(context)
                             }
                         )
 
@@ -302,14 +340,19 @@ fun AstraFitAuthenticatedApp(
                             card = card,
                             text = textColor,
                             secondary = secondary,
+                            isDark = isDark,
                             workoutsState = workoutsState,
                             profile = userProfile,
+                            selectedCategoryIds = selectedCategoryIds,
                             aiCoachState = aiCoachState,
                             onRequestAiCoach = { question ->
                                 viewModel.generateAiCoachInsights(question)
                             },
                             onDeleteWorkout = { workoutId ->
                                 viewModel.deleteWorkout(workoutId)
+                            },
+                            onEditGoalClick = {
+                                selectedTab = AppTab.PROFILE
                             }
                         )
 

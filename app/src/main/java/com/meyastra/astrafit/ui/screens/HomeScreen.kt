@@ -1,7 +1,9 @@
 package com.meyastra.astrafit.ui.screens
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,16 +16,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.DirectionsBike
+import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.DirectionsRun
-import androidx.compose.material.icons.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -32,27 +31,28 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
+import com.meyastra.astrafit.data.models.CustomCategoryTile
+import com.meyastra.astrafit.data.models.UserProfile
 import com.meyastra.astrafit.data.models.WorkoutSession
-import com.meyastra.astrafit.ui.components.ActivityTile
-import com.meyastra.astrafit.ui.components.StatCard
-import com.meyastra.astrafit.ui.theme.AstraDarkCard
-import com.meyastra.astrafit.ui.theme.AstraDarkHighlightCard
-import com.meyastra.astrafit.ui.theme.AstraLightHighlightCard
+import com.meyastra.astrafit.ui.components.PersonalizeCategoryGrid
 import com.meyastra.astrafit.ui.theme.AstraLime
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
+import java.util.Calendar
 import java.util.Locale
 
 @Composable
@@ -61,205 +61,263 @@ fun HomeScreen(
     card: Color,
     text: Color,
     secondary: Color,
+    isDark: Boolean,
     workouts: List<WorkoutSession>,
+    profile: UserProfile?,
     liveSession: LiveGpsSessionState,
+    categoryTiles: List<CustomCategoryTile>,
+    selectedCategoryIds: Set<String>,
+    isCategoryEditMode: Boolean,
+    onToggleCategory: (String) -> Unit,
+    onToggleCategoryEditMode: () -> Unit,
+    onAddCustomCategory: (String, String) -> Unit,
+    onRemoveCategory: (String) -> Unit,
     onStartWorkoutClick: () -> Unit,
-    onSelectActivityType: (String) -> Unit
+    onOpenLiveMapClick: () -> Unit
 ) {
     val totalDistanceKm = workouts.sumOf { it.distanceKm } + liveSession.distanceKm
     val totalCalories = workouts.sumOf { it.caloriesKcal } + liveSession.caloriesKcal
     val totalDurationMin = workouts.sumOf { it.durationMinutes } + (liveSession.elapsedSeconds / 60L)
     val totalSteps = workouts.sumOf { it.stepsCount } + liveSession.stepsCount
-    val totalWorkouts = workouts.size
+
+    val distanceGoal = (profile?.weeklyDistanceGoalKm ?: 25.0).coerceAtLeast(1.0)
+    val calorieGoal = (profile?.weeklyCalorieGoalKcal ?: 2000L).coerceAtLeast(100L)
+
+    val distancePct = ((totalDistanceKm / distanceGoal) * 100).toInt().coerceIn(0, 100)
+    val caloriePct = ((totalCalories.toDouble() / calorieGoal.toDouble()) * 100).toInt().coerceIn(0, 100)
+    val focusSatisfactionPct = ((selectedCategoryIds.size.coerceAtMost(8) / 6.0) * 100).toInt().coerceIn(20, 100)
+    val wellnessIndexPct = if (workouts.isEmpty() && liveSession.elapsedSeconds == 0L) {
+        50
+    } else {
+        ((distancePct + caloriePct + focusSatisfactionPct) / 3).coerceIn(35, 100)
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp)
+            .padding(horizontal = 20.dp, vertical = 14.dp)
             .testTag("home_screen_column")
     ) {
+        // Top Header + Calendar Week Strip (matching Photo 4 "TODAY" header)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "ASTRAFIT",
-                color = AstraLime,
+                text = "ASTRAFIT • TODAY",
+                color = if (isDark) AstraLime else Color(0xFF141414),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 3.sp
+                letterSpacing = 2.5.sp
             )
 
-            if (liveSession.trackerState != ActiveTrackerState.IDLE) {
-                Surface(
-                    color = AstraLime.copy(alpha = 0.2f),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = "LIVE ${liveSession.activityType.uppercase()} • ${liveSession.formattedDuration}",
-                        color = AstraLime,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = if (isDark) Color(0xFF1E231B) else Color(0xFFE6ECE0)
+            ) {
+                Text(
+                    text = String.format(Locale.US, "%.2f KM • %d KCAL", totalDistanceKm, totalCalories),
+                    color = text,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    
+                )
             }
         }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        WeekDayCalendarStrip(
+            isDark = isDark,
+            text = text,
+            secondary = secondary
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text(
-            text = "Let's get moving.",
-            color = text,
-            fontSize = 30.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Text(
-            text = "Your fitness journey starts today.",
-            color = secondary,
-            fontSize = 14.sp
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
+        // Live GPS Status Banner Card (matching Photo 4 "((•)) LIVE • Athlete is on a walk/run")
         Card(
             modifier = Modifier
                 .fillMaxWidth()
+                .clickable(onClick = onOpenLiveMapClick)
                 .testTag("todays_activity_card"),
-            shape = RoundedCornerShape(26.dp),
+            shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
-                containerColor = if (card == AstraDarkCard) AstraDarkHighlightCard else AstraLightHighlightCard
-            )
+                containerColor = if (isDark) Color(0xFF191D17) else Color.White
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_hero_fitness_1796476063680),
-                    contentDescription = "AstraFit athletic background",
-                    contentScale = ContentScale.Crop,
-                    alpha = if (card == AstraDarkCard) 0.22f else 0.12f,
-                    modifier = Modifier
-                        .matchParentSize()
-                        .clip(RoundedCornerShape(26.dp))
-                )
-
-                Column(modifier = Modifier.padding(22.dp)) {
-                    Text(
-                        text = "TODAY'S ACTIVITY",
-                        color = secondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Text(
-                        text = String.format(Locale.US, "%.2f KM", totalDistanceKm),
-                        color = text,
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.testTag("total_distance_text")
-                    )
-
-                    Text(
-                        text = "Distance covered",
-                        color = secondary,
-                        fontSize = 13.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    Button(
-                        onClick = onStartWorkoutClick,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AstraLime,
-                            contentColor = Color.Black
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.testTag("start_workout_button")
+            Column(modifier = Modifier.padding(18.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isDark) Color(0xFF283122) else Color(0xFF141414),
+                        modifier = Modifier.size(54.dp)
                     ) {
-                        Text(
-                            text = if (liveSession.trackerState == ActiveTrackerState.IDLE) {
-                                "Start Workout"
-                            } else {
-                                "View Active Workout"
-                            },
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = "Start Workout",
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.DirectionsRun,
+                                contentDescription = null,
+                                tint = AstraLime,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
                     }
+
+                    Spacer(modifier = Modifier.width(14.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (liveSession.trackerState == ActiveTrackerState.RUNNING) {
+                                    "((•)) LIVE GPS TRACK"
+                                } else {
+                                    "((•)) GPS TRACKER READY"
+                                },
+                                color = if (isDark) AstraLime else Color(0xFF3E7017),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "${ workouts.size } Sessions",
+                                    color = secondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.Default.BatteryChargingFull,
+                                    contentDescription = null,
+                                    tint = secondary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        Text(
+                            text = if (liveSession.trackerState == ActiveTrackerState.RUNNING) {
+                                "${profile?.displayName ?: "Athlete"} is on a ${liveSession.activityType}."
+                            } else {
+                                "Let's get moving • ${String.format(Locale.US, "%.2f KM", totalDistanceKm)} covered"
+                            },
+                            color = text,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.testTag("total_distance_text")
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "⏱ ${totalDurationMin}m total",
+                                color = secondary,
+                                fontSize = 12.sp
+                            )
+                            Text(
+                                text = "📍 ${totalSteps} steps • Tap for Real Map",
+                                color = secondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Button(
+                    onClick = onStartWorkoutClick,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isDark) AstraLime else Color(0xFF141414),
+                        contentColor = if (isDark) Color.Black else Color.White
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .testTag("start_workout_button")
+                ) {
+                    Text(
+                        text = if (liveSession.trackerState == ActiveTrackerState.IDLE) {
+                            "Start Workout or Log Activity"
+                        } else {
+                            "Open Active ${liveSession.activityType} Tracker"
+                        },
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Start Workout",
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
-        Text(
-            text = "Your Overview",
-            color = text,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
+        // 2x2 Pastel / Tonal Metric Cards with Segmented Ring Gauge (matching Photo 4 dashboard)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatCard(
-                title = "Calories",
-                value = totalCalories.toString(),
-                unit = "kcal",
-                icon = Icons.Default.LocalFireDepartment,
-                cardColor = card,
-                textColor = text,
-                secondaryColor = secondary,
+            SegmentedRingMetricCard(
+                percentage = distancePct,
+                title = "Activity Goal",
+                subtitle = String.format(Locale.US, "%.1f / %.0f km", totalDistanceKm, distanceGoal),
+                cardBg = if (isDark) Color(0xFF1E2D24) else Color(0xFFB5DEC8),
+                contentColor = if (isDark) Color(0xFFB8F3D2) else Color(0xFF14281D),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("stat_card_distance_goal")
+            )
+            SegmentedRingMetricCard(
+                percentage = caloriePct,
+                title = "Energy Burn",
+                subtitle = "$totalCalories / $calorieGoal kcal",
+                cardBg = if (isDark) Color(0xFF31231C) else Color(0xFFF7B186),
+                contentColor = if (isDark) Color(0xFFFFC9A8) else Color(0xFF2B170C),
                 modifier = Modifier
                     .weight(1f)
                     .testTag("stat_card_calories")
             )
-            StatCard(
-                title = "Duration",
-                value = totalDurationMin.toString(),
-                unit = "min",
-                icon = Icons.Default.Timer,
-                cardColor = card,
-                textColor = text,
-                secondaryColor = secondary,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("stat_card_duration")
-            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatCard(
-                title = "Steps",
-                value = totalSteps.toString(),
-                unit = "steps",
-                icon = Icons.Default.DirectionsWalk,
-                cardColor = card,
-                textColor = text,
-                secondaryColor = secondary,
+            SegmentedRingMetricCard(
+                percentage = focusSatisfactionPct,
+                title = "Focus Balance",
+                subtitle = "${selectedCategoryIds.size} active cards",
+                cardBg = if (isDark) Color(0xFF262235) else Color(0xFFCBBDF2),
+                contentColor = if (isDark) Color(0xFFDCD2FF) else Color(0xFF1E1733),
                 modifier = Modifier
                     .weight(1f)
                     .testTag("stat_card_steps")
             )
-            StatCard(
-                title = "Workouts",
-                value = totalWorkouts.toString(),
-                unit = "sessions",
-                icon = Icons.Default.FitnessCenter,
-                cardColor = card,
-                textColor = text,
-                secondaryColor = secondary,
+            SegmentedRingMetricCard(
+                percentage = wellnessIndexPct,
+                title = "Wellness Index",
+                subtitle = "${workouts.size} workouts • ${totalDurationMin}m",
+                cardBg = if (isDark) Color(0xFF332026) else Color(0xFFF3A7B8),
+                contentColor = if (isDark) Color(0xFFFFC4D1) else Color(0xFF2E1219),
                 modifier = Modifier
                     .weight(1f)
                     .testTag("stat_card_workouts")
@@ -268,67 +326,186 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(26.dp))
 
-        Text(
-            text = "Choose Your Activity",
-            color = text,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold
+        // Stoic-style 3-column Monochrome Personalizable Focus & Activity Selector Grid (matching user's 1st attachment)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    text = "Personalize Your Focus & Activities",
+                    color = text,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Tap cards to select • Tap + to create your own • Tap Personalize to edit",
+                    color = secondary,
+                    fontSize = 12.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        PersonalizeCategoryGrid(
+            tiles = categoryTiles,
+            selectedIds = selectedCategoryIds,
+            isEditMode = isCategoryEditMode,
+            isDark = isDark,
+            onToggleTile = onToggleCategory,
+            onToggleEditMode = onToggleCategoryEditMode,
+            onAddCustomTile = onAddCustomCategory,
+            onRemoveTile = onRemoveCategory,
+            onContinueAction = onStartWorkoutClick
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+}
 
-        ActivityTile(
-            title = "Running",
-            subtitle = "Track distance and pace",
-            icon = Icons.Default.DirectionsRun,
-            cardColor = card,
-            textColor = text,
-            secondaryColor = secondary,
-            badgeText = "GPS",
-            modifier = Modifier.testTag("home_activity_running")
-        ) {
-            onSelectActivityType("Running")
+@Composable
+private fun WeekDayCalendarStrip(
+    isDark: Boolean,
+    text: Color,
+    secondary: Color
+) {
+    val calendar = remember { Calendar.getInstance() }
+    val todayDayOfWeek = remember { calendar.get(Calendar.DAY_OF_WEEK) }
+    val dayNames = listOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
+
+    val weekDays = remember {
+        val tempCal = Calendar.getInstance()
+        tempCal.set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY)
+        (0..6).map { idx ->
+            val dayNum = tempCal.get(Calendar.DAY_OF_MONTH)
+            val dow = idx + 1
+            tempCal.add(Calendar.DAY_OF_MONTH, 1)
+            Triple(dayNames[idx], dayNum, dow == todayDayOfWeek)
         }
+    }
 
-        ActivityTile(
-            title = "Gym Workout",
-            subtitle = "Sets, reps and weights",
-            icon = Icons.Default.FitnessCenter,
-            cardColor = card,
-            textColor = text,
-            secondaryColor = secondary,
-            badgeText = "STRENGTH",
-            modifier = Modifier.testTag("home_activity_gym")
-        ) {
-            onSelectActivityType("Gym")
+    var selectedIndex by remember {
+        mutableIntStateOf(weekDays.indexOfFirst { it.third }.coerceAtLeast(0))
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        weekDays.forEachIndexed { idx, (label, dateNum, _) ->
+            val isSelected = idx == selectedIndex
+            val pillBorderColor = if (isSelected) {
+                if (isDark) AstraLime else Color(0xFF141414)
+            } else {
+                Color.Transparent
+            }
+
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(24.dp))
+                    .border(1.5.dp, pillBorderColor, RoundedCornerShape(24.dp))
+                    .clickable { selectedIndex = idx }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = label,
+                    color = if (isSelected) text else secondary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isSelected) {
+                                if (isDark) AstraLime else Color(0xFF141414)
+                            } else {
+                                Color.Transparent
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = dateNum.toString(),
+                        color = if (isSelected) {
+                            if (isDark) Color.Black else Color.White
+                        } else {
+                            text
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
+    }
+}
 
-        ActivityTile(
-            title = "Walking",
-            subtitle = "Track your daily walks",
-            icon = Icons.Default.DirectionsWalk,
-            cardColor = card,
-            textColor = text,
-            secondaryColor = secondary,
-            badgeText = "STEPS",
-            modifier = Modifier.testTag("home_activity_walking")
-        ) {
-            onSelectActivityType("Walking")
+@Composable
+private fun SegmentedRingMetricCard(
+    percentage: Int,
+    title: String,
+    subtitle: String,
+    cardBg: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = cardBg)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "$percentage%",
+                    color = contentColor,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                // Segmented circular ring gauge matching Photo 4
+                Canvas(modifier = Modifier.size(34.dp)) {
+                    val strokeW = 4.5.dp.toPx()
+                    val segments = 8
+                    val sweepPerSeg = 360f / segments - 10f
+                    val activeSegments = ((percentage / 100f) * segments).toInt().coerceIn(1, segments)
+
+                    for (i in 0 until segments) {
+                        val startAngle = -90f + i * (360f / segments)
+                        drawArc(
+                            color = if (i < activeSegments) contentColor else contentColor.copy(alpha = 0.22f),
+                            startAngle = startAngle,
+                            sweepAngle = sweepPerSeg,
+                            useCenter = false,
+                            style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = title,
+                color = contentColor,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp
+            )
+            Text(
+                text = subtitle,
+                color = contentColor.copy(alpha = 0.78f),
+                fontSize = 11.sp
+            )
         }
-
-        ActivityTile(
-            title = "Cycling",
-            subtitle = "Track your cycling sessions",
-            icon = Icons.Default.DirectionsBike,
-            cardColor = card,
-            textColor = text,
-            secondaryColor = secondary,
-            badgeText = "SPEED",
-            modifier = Modifier.testTag("home_activity_cycling")
-        ) {
-            onSelectActivityType("Cycling")
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
     }
 }

@@ -24,6 +24,8 @@ import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.meyastra.astrafit.data.AstraFitRepository
+import com.meyastra.astrafit.data.models.CustomCategoryTile
+import com.meyastra.astrafit.data.models.DefaultCategoriesCatalog
 import com.meyastra.astrafit.data.models.GpsCoordinatePoint
 import com.meyastra.astrafit.data.models.GymExerciseSet
 import com.meyastra.astrafit.data.models.UserProfile
@@ -79,8 +81,10 @@ data class LiveGpsSessionState(
     val caloriesKcal: Long = 0L,
     val stepsCount: Long = 0L,
     val currentSpeedKmh: Double = 0.0,
+    val lastKnownLat: Double? = null,
+    val lastKnownLng: Double? = null,
     val routePoints: List<GpsCoordinatePoint> = emptyList(),
-    val locationStatusMessage: String = "Ready for GPS lock"
+    val locationStatusMessage: String = "Ready for real GPS lock"
 ) {
     val formattedPace: String
         get() {
@@ -130,7 +134,12 @@ class AstraFitViewModel(
 
     val profileState: StateFlow<UiState<UserProfile?>> =
         repository.observeUserProfile(currentUserId)
-            .map<UserProfile?, UiState<UserProfile?>> { UiState.Success(it) }
+            .map<UserProfile?, UiState<UserProfile?>> { profile ->
+                if (profile != null) {
+                    syncCategoriesFromProfile(profile)
+                }
+                UiState.Success(profile)
+            }
             .catch { error ->
                 val firestoreError = generateSequence(error) { it.cause }
                     .filterIsInstance<FirebaseFirestoreException>()
@@ -145,6 +154,20 @@ class AstraFitViewModel(
                 started = SharingStarted.WhileSubscribed(5000L),
                 initialValue = UiState.Loading
             )
+
+    private val _selectedCategoryIds = MutableStateFlow(
+        setOf("Running", "Gym", "Self-care", "Chores", "Learning", "Fitness")
+    )
+    val selectedCategoryIds: StateFlow<Set<String>> = _selectedCategoryIds.asStateFlow()
+
+    private val _customCategoryTiles = MutableStateFlow<List<CustomCategoryTile>>(emptyList())
+    val customCategoryTiles: StateFlow<List<CustomCategoryTile>> = _customCategoryTiles.asStateFlow()
+
+    private val _hiddenBuiltInIds = MutableStateFlow<Set<String>>(emptySet())
+    val hiddenBuiltInIds: StateFlow<Set<String>> = _hiddenBuiltInIds.asStateFlow()
+
+    private val _isCategoryEditMode = MutableStateFlow(false)
+    val isCategoryEditMode: StateFlow<Boolean> = _isCategoryEditMode.asStateFlow()
 
     private val _actionError = MutableStateFlow<String?>(null)
     val actionError: StateFlow<String?> = _actionError.asStateFlow()
@@ -168,6 +191,95 @@ class AstraFitViewModel(
     private var fusedLocationClient: FusedLocationProviderClient? = null
     private var locationCallback: LocationCallback? = null
 
+    private fun syncCategoriesFromProfile(profile: UserProfile) {
+        if (profile.selectedCategoriesCsv.isNotBlank()) {
+            val parsedSelected = profile.selectedCategoriesCsv.split(",")
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .toSet()
+            if (parsedSelected.isNotEmpty()) {
+                _selectedCategoryIds.value = parsedSelected
+            }
+        }
+        if (profile.customCategoriesCsv.isNotBlank()) {
+            _customCategoryTiles.value = DefaultCategoriesCatalog.parseCustomTiles(profile.customCategoriesCsv)
+        }
+    }
+
+    fun getAllVisibleCategoryTiles(): List<CustomCategoryTile> {
+        val hidden = _hiddenBuiltInIds.value
+        val builtInVisible = DefaultCategoriesCatalog.builtInTiles.filter { it.id !in hidden }
+        return builtInVisible + _customCategoryTiles.value
+    }
+
+    fun toggleCategorySelection(tileId: String) {
+        val current = _selectedCategoryIds.value.toMutableSet()
+        if (tileId in current) {
+            if (current.size > 1) current.remove(tileId)
+        } else {
+            current.add(tileId)
+        }
+        _selectedCategoryIds.value = current
+
+        // If it's an athletic activity type, also update the active tracker selection
+        if (tileId in setOf("Running", "Gym", "Walking", "Cycling") || _customCategoryTiles.value.any { it.id == tileId }) {
+            selectLiveActivityType(tileId)
+        }
+        persistCategoryPreferencesSilently()
+    }
+
+    fun toggleCategoryEditMode() {
+        _isCategoryEditMode.value = !_isCategoryEditMode.value
+    }
+
+    fun addCustomCategoryTile(title: String, iconKey: String) {
+        val cleanTitle = title.trim().replace(",", "").replace(":", "").take(28)
+        if (cleanTitle.isBlank()) return
+        val newTile = CustomCategoryTile(
+            id = cleanTitle,
+            title = cleanTitle,
+            iconKey = iconKey,
+            isBuiltIn = false
+        )
+        val currentCustom = _customCategoryTiles.value.filter { !it.id.equals(cleanTitle, ignoreCase = true) }
+        _customCategoryTiles.value = currentCustom + newTile
+        _selectedCategoryIds.value = _selectedCategoryIds.value + cleanTitle
+        _actionMessage.value = "Added '$cleanTitle' to your personal cards!"
+        persistCategoryPreferencesSilently()
+    }
+
+    fun removeCategoryTile(tileId: String) {
+        val customMatch = _customCategoryTiles.value.any { it.id == tileId }
+        if (customMatch) {
+            _customCategoryTiles.value = _customCategoryTiles.value.filter { it.id != tileId }
+        } else {
+            _hiddenBuiltInIds.value = _hiddenBuiltInIds.value + tileId
+        }
+        _selectedCategoryIds.value = _selectedCategoryIds.value - tileId
+        persistCategoryPreferencesSilently()
+    }
+
+    private fun persistCategoryPreferencesSilently() {
+        val currentProfile = (profileState.value as? UiState.Success)?.data
+        val isExisting = currentProfile != null
+        val selectedCsv = _selectedCategoryIds.value.joinToString(",")
+        val customCsv = DefaultCategoriesCatalog.encodeCustomTiles(_customCategoryTiles.value)
+
+        viewModelScope.launch {
+            repository.saveUserProfile(
+                displayName = currentProfile?.displayName ?: "AstraFit Athlete",
+                weeklyDistanceGoalKm = currentProfile?.weeklyDistanceGoalKm ?: 25.0,
+                weeklyCalorieGoalKcal = currentProfile?.weeklyCalorieGoalKcal ?: 2000L,
+                githubOwner = currentProfile?.githubOwner ?: "meyastra",
+                githubRepo = currentProfile?.githubRepo ?: "AstraFit",
+                releaseChannel = currentProfile?.releaseChannel ?: "Stable",
+                selectedCategoriesCsv = selectedCsv,
+                customCategoriesCsv = customCsv,
+                isExisting = isExisting
+            )
+        }
+    }
+
     private fun createAiModel(modelName: String, level: ThinkingLevel): GenerativeModel =
         Firebase.ai.generativeModel(
             modelName = modelName,
@@ -178,7 +290,6 @@ class AstraFitViewModel(
             }
         )
 
-    // Primary high-thinking model requested in feature specification with automatic failover
     private val primaryHighThinkingModel by lazy {
         createAiModel(modelName = "gemini-4-carbon", level = ThinkingLevel.HIGH)
     }
@@ -241,25 +352,27 @@ class AstraFitViewModel(
     fun generateAiCoachInsights(customQuestion: String = "") {
         val currentWorkouts = (workoutsState.value as? UiState.Success)?.data.orEmpty()
         val profile = (profileState.value as? UiState.Success)?.data
+        val activeFocusTags = _selectedCategoryIds.value.joinToString(", ")
 
         val workoutSummary = if (currentWorkouts.isEmpty()) {
-            "The user has not recorded any workouts yet, and is starting Phase 1/2 of their fitness journey."
+            "The user has not recorded any workouts yet, and has selected focus pillars: $activeFocusTags."
         } else {
             currentWorkouts.take(8).joinToString("\n") { w ->
-                "- ${w.activityType}: '${w.title}' | ${String.format(Locale.US, "%.2f", w.distanceKm)} km | ${w.durationMinutes} min | ${w.caloriesKcal} kcal | Pace: ${w.paceMinPerKm} | Gym: ${w.gymSetsSummary}"
+                "- ${w.activityType}: '${w.title}' | ${String.format(Locale.US, "%.2f", w.distanceKm)} km | ${w.durationMinutes} min | ${w.caloriesKcal} kcal | Pace: ${w.paceMinPerKm} | Gym: ${w.gymSetsSummary} | Focus: ${w.notes}"
             }
         }
 
         val prompt = buildString {
-            appendLine("You are the AstraFit High-Thinking Performance Coach.")
+            appendLine("You are the AstraFit High-Thinking Performance & Life Balance Coach.")
             appendLine("Athlete: ${profile?.displayName ?: "AstraFit Athlete"}")
+            appendLine("Selected Personal Focus Pillars: $activeFocusTags")
             appendLine("Weekly Goals: ${profile?.weeklyDistanceGoalKm ?: 25.0} km, ${profile?.weeklyCalorieGoalKcal ?: 2000} kcal")
             appendLine("Recent Workout Log:")
             appendLine(workoutSummary)
             if (customQuestion.isNotBlank()) {
                 appendLine("\nAthlete Question: $customQuestion")
             } else {
-                appendLine("\nAnalyze my recent training volume, balance across Running, Gym, Walking, and Cycling, recovery readiness, and give 3 concrete next workout recommendations.")
+                appendLine("\nAnalyze my recent training volume, recovery readiness, and alignment with my selected focus cards ($activeFocusTags). Give 3 concrete next steps.")
             }
             appendLine("Keep the response concise, motivating, and structured with clear bullet points.")
         }
@@ -302,6 +415,28 @@ class AstraFitViewModel(
     }
 
     @SuppressLint("MissingPermission")
+    fun refreshCurrentGpsFix(context: Context) {
+        try {
+            val client = LocationServices.getFusedLocationProviderClient(context.applicationContext)
+            client.lastLocation.addOnSuccessListener { loc ->
+                if (loc != null) {
+                    _liveGpsState.value = _liveGpsState.value.copy(
+                        lastKnownLat = loc.latitude,
+                        lastKnownLng = loc.longitude,
+                        locationStatusMessage = String.format(
+                            Locale.US,
+                            "GPS Locked: %.4f, %.4f",
+                            loc.latitude,
+                            loc.longitude
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    @SuppressLint("MissingPermission")
     fun startGpsWorkout(context: Context, hasLocationPermission: Boolean) {
         val current = _liveGpsState.value
         if (current.trackerState == ActiveTrackerState.RUNNING) return
@@ -309,9 +444,9 @@ class AstraFitViewModel(
         _liveGpsState.value = current.copy(
             trackerState = ActiveTrackerState.RUNNING,
             locationStatusMessage = if (hasLocationPermission) {
-                "GPS tracking active • Recording route"
+                "Live GPS tracking active"
             } else {
-                "Timer active • Grant Location permission for live GPS route"
+                "Timer active • Grant GPS for street map track"
             }
         )
 
@@ -352,11 +487,13 @@ class AstraFitViewModel(
         val session = _liveGpsState.value
         val durationMin = (session.elapsedSeconds / 60L).coerceAtLeast(1L)
         val title = customTitle.ifBlank {
-            "GPS ${session.activityType} Session"
+            "GPS ${session.activityType} Track"
         }
-        val routeEncoded = session.routePoints.takeLast(120).joinToString(";") {
+        val routeEncoded = session.routePoints.takeLast(180).joinToString(";") {
             String.format(Locale.US, "%.5f,%.5f", it.latitude, it.longitude)
         }
+        val focusPillarSummary = _selectedCategoryIds.value.take(5).joinToString(", ")
+
         val workout = WorkoutSession(
             userId = currentUserId,
             activityType = session.activityType,
@@ -368,24 +505,22 @@ class AstraFitViewModel(
             paceMinPerKm = session.formattedPace,
             routeSummary = routeEncoded,
             gymSetsSummary = "",
-            notes = "Recorded with AstraFit GPS Tracker (${session.routePoints.size} route points)"
+            notes = "Focus: $focusPillarSummary • (${session.routePoints.size} GPS pts)"
         )
 
         viewModelScope.launch {
             val result = repository.addWorkout(workout)
             result.onSuccess {
-                _actionMessage.value = "Saved ${workout.title} to your cloud log!"
-                _liveGpsState.value = LiveGpsSessionState(activityType = session.activityType)
+                _actionMessage.value = "Saved ${workout.title} to your cloud journal!"
+                _liveGpsState.value = LiveGpsSessionState(
+                    activityType = session.activityType,
+                    lastKnownLat = session.lastKnownLat,
+                    lastKnownLng = session.lastKnownLng
+                )
             }.onFailure { err ->
                 _actionError.value = err.localizedMessage ?: "Failed to save GPS workout."
             }
         }
-    }
-
-    fun cancelGpsWorkout() {
-        timerJob?.cancel()
-        detachLocationUpdates()
-        _liveGpsState.value = LiveGpsSessionState(activityType = _liveGpsState.value.activityType)
     }
 
     private fun startElapsedTimer() {
@@ -420,8 +555,8 @@ class AstraFitViewModel(
             val client = LocationServices.getFusedLocationProviderClient(appContext)
             fusedLocationClient = client
 
-            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2500L)
-                .setMinUpdateIntervalMillis(1500L)
+            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000L)
+                .setMinUpdateIntervalMillis(1000L)
                 .build()
 
             val callback = object : LocationCallback() {
@@ -434,7 +569,7 @@ class AstraFitViewModel(
             client.requestLocationUpdates(request, callback, Looper.getMainLooper())
 
             client.lastLocation.addOnSuccessListener { lastLoc ->
-                if (lastLoc != null && _liveGpsState.value.routePoints.isEmpty()) {
+                if (lastLoc != null) {
                     onNewGpsLocation(lastLoc.latitude, lastLoc.longitude, lastLoc.speed)
                 }
             }
@@ -460,9 +595,16 @@ class AstraFitViewModel(
 
     fun onNewGpsLocation(lat: Double, lng: Double, speedMetersPerSec: Float = 0f) {
         val current = _liveGpsState.value
-        if (current.trackerState != ActiveTrackerState.RUNNING) return
-
         val newPoint = GpsCoordinatePoint(latitude = lat, longitude = lng)
+
+        if (current.trackerState != ActiveTrackerState.RUNNING) {
+            _liveGpsState.value = current.copy(
+                lastKnownLat = lat,
+                lastKnownLng = lng
+            )
+            return
+        }
+
         val existingPoints = current.routePoints
         val deltaKm = if (existingPoints.isNotEmpty()) {
             val prev = existingPoints.last()
@@ -471,7 +613,6 @@ class AstraFitViewModel(
             0.0
         }
 
-        // Ignore unrealistic single-jump GPS noise (> 2 km in 1 tick)
         val validDeltaKm = if (deltaKm in 0.0005..2.0) deltaKm else 0.0
         val updatedDistKm = current.distanceKm + validDeltaKm
         val addedSteps = if (current.activityType == "Cycling") {
@@ -491,6 +632,8 @@ class AstraFitViewModel(
             distanceKm = updatedDistKm,
             stepsCount = current.stepsCount + addedSteps,
             currentSpeedKmh = speedKmh,
+            lastKnownLat = lat,
+            lastKnownLng = lng,
             routePoints = existingPoints + newPoint,
             locationStatusMessage = String.format(
                 Locale.US,
@@ -531,6 +674,7 @@ class AstraFitViewModel(
         val summary = setsList.joinToString(" | ") { it.formatLine() }
         val safeDuration = durationMinutes.coerceIn(5L, 360L)
         val estimatedKcal = (safeDuration * 7L) + (totalSets * 12L)
+        val focusPillarSummary = _selectedCategoryIds.value.take(5).joinToString(", ")
 
         val workout = WorkoutSession(
             userId = currentUserId,
@@ -543,14 +687,14 @@ class AstraFitViewModel(
             paceMinPerKm = "$totalSets sets",
             routeSummary = "",
             gymSetsSummary = summary,
-            notes = notes
+            notes = if (notes.isNotBlank()) notes else "Focus: $focusPillarSummary"
         )
 
         viewModelScope.launch {
             val res = repository.addWorkout(workout)
             res.onSuccess {
                 _gymDraftSets.value = emptyList()
-                _actionMessage.value = "Gym workout saved to your cloud history!"
+                _actionMessage.value = "Gym workout saved to your cloud journal!"
             }.onFailure { err ->
                 _actionError.value = err.localizedMessage ?: "Failed to save gym workout."
             }
@@ -578,7 +722,7 @@ class AstraFitViewModel(
         val workout = WorkoutSession(
             userId = currentUserId,
             activityType = activityType,
-            title = title.ifBlank { "$activityType Workout" },
+            title = title.ifBlank { "$activityType Session" },
             distanceKm = distanceKm,
             durationMinutes = durationMinutes,
             caloriesKcal = caloriesKcal,
@@ -617,6 +761,9 @@ class AstraFitViewModel(
         releaseChannel: String
     ) {
         val isExisting = (profileState.value as? UiState.Success)?.data != null
+        val selectedCsv = _selectedCategoryIds.value.joinToString(",")
+        val customCsv = DefaultCategoriesCatalog.encodeCustomTiles(_customCategoryTiles.value)
+
         viewModelScope.launch {
             val res = repository.saveUserProfile(
                 displayName = displayName,
@@ -625,6 +772,8 @@ class AstraFitViewModel(
                 githubOwner = githubOwner,
                 githubRepo = githubRepo,
                 releaseChannel = releaseChannel,
+                selectedCategoriesCsv = selectedCsv,
+                customCategoriesCsv = customCsv,
                 isExisting = isExisting
             )
             res.onSuccess {

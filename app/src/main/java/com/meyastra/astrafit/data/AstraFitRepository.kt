@@ -152,6 +152,8 @@ class AstraFitRepository(private val db: FirebaseFirestore) {
         githubOwner: String,
         githubRepo: String,
         releaseChannel: String,
+        selectedCategoriesCsv: String,
+        customCategoriesCsv: String,
         isExisting: Boolean
     ): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
@@ -163,6 +165,8 @@ class AstraFitRepository(private val db: FirebaseFirestore) {
             val safeOwner = githubOwner.trim().ifBlank { "meyastra" }.take(100)
             val safeRepo = githubRepo.trim().ifBlank { "AstraFit" }.take(100)
             val safeChannel = if (releaseChannel == "Beta") "Beta" else "Stable"
+            val safeSelectedCsv = selectedCategoriesCsv.take(2000)
+            val safeCustomCsv = customCategoriesCsv.take(2000)
 
             val docRef = db.collection("users").document(uid)
             docPath = docRef.path
@@ -175,6 +179,8 @@ class AstraFitRepository(private val db: FirebaseFirestore) {
                         "githubOwner" to safeOwner,
                         "githubRepo" to safeRepo,
                         "releaseChannel" to safeChannel,
+                        "selectedCategoriesCsv" to safeSelectedCsv,
+                        "customCategoriesCsv" to safeCustomCsv,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
@@ -188,6 +194,8 @@ class AstraFitRepository(private val db: FirebaseFirestore) {
                         "githubOwner" to safeOwner,
                         "githubRepo" to safeRepo,
                         "releaseChannel" to safeChannel,
+                        "selectedCategoriesCsv" to safeSelectedCsv,
+                        "customCategoriesCsv" to safeCustomCsv,
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
@@ -210,15 +218,14 @@ class AstraFitRepository(private val db: FirebaseFirestore) {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/workouts"
         return try {
             val uid = requireUserId()
-            val allowedTypes = setOf("Running", "Gym", "Walking", "Cycling")
-            val safeType = if (workout.activityType in allowedTypes) workout.activityType else "Running"
+            val safeType = workout.activityType.trim().ifBlank { "Running" }.take(60)
             val safeTitle = workout.title.trim().ifBlank { "$safeType Session" }.take(120)
             val safeDistance = workout.distanceKm.coerceIn(0.0, 2000.0)
             val safeDuration = workout.durationMinutes.coerceIn(0L, 10080L)
             val safeCalories = workout.caloriesKcal.coerceIn(0L, 50000L)
             val safeSteps = workout.stepsCount.coerceIn(0L, 500000L)
             val safePace = workout.paceMinPerKm.take(40)
-            val safeRoute = workout.routeSummary.take(4000)
+            val safeRoute = workout.routeSummary.take(8000)
             val safeGym = workout.gymSetsSummary.take(4000)
             val safeNotes = workout.notes.take(2000)
 

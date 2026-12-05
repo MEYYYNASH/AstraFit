@@ -33,6 +33,8 @@ service cloud.firestore {
              data.githubOwner is string && data.githubOwner.size() >= 1 && data.githubOwner.size() <= 100 &&
              data.githubRepo is string && data.githubRepo.size() >= 1 && data.githubRepo.size() <= 100 &&
              data.releaseChannel is string && (data.releaseChannel == 'Stable' || data.releaseChannel == 'Beta') &&
+             (!('selectedCategoriesCsv' in data) || (data.selectedCategoriesCsv is string && data.selectedCategoriesCsv.size() <= 2000)) &&
+             (!('customCategoriesCsv' in data) || (data.customCategoriesCsv is string && data.customCategoriesCsv.size() <= 2000)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -40,8 +42,7 @@ service cloud.firestore {
     function isValidWorkoutSession(data) {
       return data.userId is string &&
              data.userId == request.auth.uid &&
-             data.activityType is string &&
-             (data.activityType == 'Running' || data.activityType == 'Gym' || data.activityType == 'Walking' || data.activityType == 'Cycling') &&
+             data.activityType is string && data.activityType.size() >= 1 && data.activityType.size() <= 60 &&
              data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
              (data.distanceKm is int || data.distanceKm is float) &&
              data.distanceKm >= 0 && data.distanceKm <= 2000 &&
@@ -49,7 +50,7 @@ service cloud.firestore {
              data.caloriesKcal is int && data.caloriesKcal >= 0 && data.caloriesKcal <= 50000 &&
              data.stepsCount is int && data.stepsCount >= 0 && data.stepsCount <= 500000 &&
              data.paceMinPerKm is string && data.paceMinPerKm.size() <= 40 &&
-             data.routeSummary is string && data.routeSummary.size() <= 4000 &&
+             data.routeSummary is string && data.routeSummary.size() <= 8000 &&
              data.gymSetsSummary is string && data.gymSetsSummary.size() <= 4000 &&
              data.notes is string && data.notes.size() <= 2000 &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
@@ -71,7 +72,8 @@ service cloud.firestore {
                        incoming().keys().hasOnly([
                          'userId', 'displayName', 'weeklyDistanceGoalKm',
                          'weeklyCalorieGoalKcal', 'githubOwner', 'githubRepo',
-                         'releaseChannel', 'createdAt', 'updatedAt'
+                         'releaseChannel', 'selectedCategoriesCsv', 'customCategoriesCsv',
+                         'createdAt', 'updatedAt'
                        ]) &&
                        isValidUserProfile(incoming());
 
@@ -84,7 +86,8 @@ service cloud.firestore {
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'displayName', 'weeklyDistanceGoalKm',
                          'weeklyCalorieGoalKcal', 'githubOwner', 'githubRepo',
-                         'releaseChannel', 'updatedAt'
+                         'releaseChannel', 'selectedCategoriesCsv', 'customCategoriesCsv',
+                         'updatedAt'
                        ]);
 
       allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;

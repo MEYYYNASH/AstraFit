@@ -2,7 +2,7 @@
   "entities": {
     "WorkoutSession": {
       "title": "WorkoutSession",
-      "description": "A recorded fitness activity session (Running, Gym, Walking, Cycling) with distance, duration, calories, steps, GPS telemetry, and strength sets.",
+      "description": "A recorded fitness activity session with distance, duration, calories, steps, real GPS coordinates, and strength sets.",
       "type": "object",
       "properties": {
         "userId": {
@@ -11,8 +11,7 @@
         },
         "activityType": {
           "type": "string",
-          "enum": ["Running", "Gym", "Walking", "Cycling"],
-          "description": "Type of fitness activity."
+          "description": "Type or custom category of fitness/life activity."
         },
         "title": {
           "type": "string",
@@ -40,7 +39,7 @@
         },
         "routeSummary": {
           "type": "string",
-          "description": "GPS coordinates or route summary for map rendering."
+          "description": "Semicolon-separated lat,lng GPS coordinates for real map track rendering."
         },
         "gymSetsSummary": {
           "type": "string",
@@ -48,7 +47,7 @@
         },
         "notes": {
           "type": "string",
-          "description": "Optional user notes or AI coaching summary."
+          "description": "Optional user notes or focus tags."
         },
         "createdAt": {
           "type": "string",
@@ -79,7 +78,7 @@
     },
     "UserProfile": {
       "title": "UserProfile",
-      "description": "User fitness profile, goals, and update channel preferences.",
+      "description": "User fitness profile, goals, personalized focus categories, and update channel preferences.",
       "type": "object",
       "properties": {
         "userId": {
@@ -111,6 +110,14 @@
           "enum": ["Stable", "Beta"],
           "description": "Preferred release update channel."
         },
+        "selectedCategoriesCsv": {
+          "type": "string",
+          "description": "Comma-separated list of selected focus/activity cards."
+        },
+        "customCategoriesCsv": {
+          "type": "string",
+          "description": "Comma-separated list of user-created custom activity cards (format: Name:IconKey)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -138,7 +145,7 @@
   "firestore": {
     "/users/{userId}": {
       "schema": "UserProfile",
-      "description": "Stores user fitness profile, weekly goals, and GitHub updater configuration."
+      "description": "Stores user fitness profile, weekly goals, personalized category selections, and GitHub updater configuration."
     },
     "/users/{userId}/workouts/{workoutId}": {
       "schema": "WorkoutSession",

@@ -65,7 +65,7 @@ test("Unauthenticated user cannot read or write user profiles or workouts", asyn
         caloriesKcal: 340,
         stepsCount: 6200,
         paceMinPerKm: "5:00 /km",
-        routeSummary: "37.7749,-122.4194 -> 37.7849,-122.4094",
+        routeSummary: "37.7749,-122.4194;37.7849,-122.4094",
         gymSetsSummary: "",
         notes: "Felt strong",
         createdAt: new Date(Date.now() - 1000),
@@ -74,7 +74,7 @@ test("Unauthenticated user cannot read or write user profiles or workouts", asyn
   );
 });
 
-test("Authenticated owner: valid UserProfile create & partial update succeed, extra keys fail", async () => {
+test("Authenticated owner: valid UserProfile with custom categories create & partial update succeed", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const created = new Date(Date.now() - 5000);
 
@@ -87,6 +87,8 @@ test("Authenticated owner: valid UserProfile create & partial update succeed, ex
       githubOwner: "meyastra",
       githubRepo: "AstraFit",
       releaseChannel: "Stable",
+      selectedCategoriesCsv: "Running,Gym,Self-care,Nature,Fitness",
+      customCategoriesCsv: "Trail Run:nature,Boxing:fitness",
       createdAt: created,
       updatedAt: created,
     })
@@ -94,9 +96,8 @@ test("Authenticated owner: valid UserProfile create & partial update succeed, ex
 
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).update({
-      displayName: "Elite AstraFit Athlete",
-      weeklyDistanceGoalKm: 42.2,
-      releaseChannel: "Beta",
+      selectedCategoriesCsv: "Running,Gym,Trail Run,Health",
+      customCategoriesCsv: "Trail Run:nature,Boxing:fitness,Meditation:rest",
       updatedAt: new Date(Date.now() - 1000),
     })
   );
@@ -110,11 +111,10 @@ test("Authenticated owner: valid UserProfile create & partial update succeed, ex
   );
 });
 
-test("Authenticated owner: valid WorkoutSession create, list, partial update, and delete succeed", async () => {
+test("Authenticated owner: valid WorkoutSession with custom activityType create, list, update, and delete succeed", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const created = new Date(Date.now() - 10000);
 
-  // Create workout matching AstraFitRepository.addWorkout payload (no @DocumentId id key)
   await assertSucceeds(
     aliceDb
       .collection("users")
@@ -123,8 +123,8 @@ test("Authenticated owner: valid WorkoutSession create, list, partial update, an
       .doc("w_run_1")
       .set({
         userId: ALICE_UID,
-        activityType: "Running",
-        title: "Golden Gate GPS Run",
+        activityType: "Trail Run",
+        title: "Ridge Trail GPS Run",
         distanceKm: 6.42,
         durationMinutes: 32,
         caloriesKcal: 425,
@@ -132,18 +132,16 @@ test("Authenticated owner: valid WorkoutSession create, list, partial update, an
         paceMinPerKm: "4:59 /km",
         routeSummary: "37.7749,-122.4194;37.7790,-122.4150;37.7830,-122.4110",
         gymSetsSummary: "",
-        notes: "Great cadence on hill climb",
+        notes: "Focus: Nature, Self-care, Fitness",
         createdAt: created,
         updatedAt: created,
       })
   );
 
-  // Query workouts subcollection (matches AstraFitRepository.observeWorkouts)
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).collection("workouts").get()
   );
 
-  // Partial update of notes
   await assertSucceeds(
     aliceDb
       .collection("users")
@@ -156,7 +154,6 @@ test("Authenticated owner: valid WorkoutSession create, list, partial update, an
       })
   );
 
-  // Reject @DocumentId 'id' field in payload
   await assertFails(
     aliceDb
       .collection("users")
@@ -181,7 +178,6 @@ test("Authenticated owner: valid WorkoutSession create, list, partial update, an
       })
   );
 
-  // Delete workout
   await assertSucceeds(
     aliceDb
       .collection("users")
