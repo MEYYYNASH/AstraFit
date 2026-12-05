@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -24,14 +25,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DirectionsBike
 import androidx.compose.material.icons.outlined.DirectionsRun
+import androidx.compose.material.icons.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Pause
@@ -40,17 +47,22 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,8 +81,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.meyastra.astrafit.data.models.GpsCoordinatePoint
 import com.meyastra.astrafit.data.models.WorkoutSession
+import com.meyastra.astrafit.tracking.RouteCodec
 import com.meyastra.astrafit.ui.components.LivePulseDot
 import com.meyastra.astrafit.ui.components.MapTileStyle
 import com.meyastra.astrafit.ui.components.NativeInteractiveStreetMap
@@ -78,8 +90,10 @@ import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.theme.AstraLime
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
+import java.text.SimpleDateFormat
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapScreen(
     card: Color,
@@ -88,6 +102,9 @@ fun MapScreen(
     isDark: Boolean,
     liveSession: LiveGpsSessionState,
     recentWorkouts: List<WorkoutSession>,
+    selectedHistoryWorkoutId: String? = null,
+    onSelectHistoryWorkout: (String?) -> Unit = {},
+    onShareWorkoutGpx: (WorkoutSession) -> Unit = {},
     onStartGps: (Boolean) -> Unit,
     onPauseGps: () -> Unit,
     onResumeGps: (Boolean) -> Unit,
@@ -96,6 +113,8 @@ fun MapScreen(
 ) {
     val context = LocalContext.current
     val reducedMotion = rememberReducedMotion()
+    val dateFormatter = remember { SimpleDateFormat("MMM d · HH:mm", Locale.US) }
+
     var hasLocationPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
@@ -107,6 +126,19 @@ fun MapScreen(
                     Manifest.permission.ACCESS_COARSE_LOCATION
                 ) == PackageManager.PERMISSION_GRANTED
         )
+    }
+
+    val requiredTrackingPermissions = remember {
+        buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                add(Manifest.permission.ACTIVITY_RECOGNITION)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }.toTypedArray()
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -133,42 +165,97 @@ fun MapScreen(
     var recenterTrigger by remember { mutableIntStateOf(0) }
     var replayRouteTrigger by remember { mutableIntStateOf(0) }
     var zoomDeltaTrigger by remember { mutableStateOf(0 to 0.0) }
+    var showHistorySheet by remember { mutableStateOf(false) }
 
-    val latestSavedWorkout = remember(recentWorkouts) {
-        recentWorkouts.firstOrNull { it.routeSummary.isNotBlank() }
+    val savedRouteWorkouts = remember(recentWorkouts) {
+        recentWorkouts.filter { it.routeSummary.isNotBlank() }
     }
 
-    val latestSavedRoutePoints = remember(latestSavedWorkout) {
-        parseRoutePoints(latestSavedWorkout?.routeSummary.orEmpty())
+    val selectedHistoryWorkout = remember(savedRouteWorkouts, selectedHistoryWorkoutId) {
+        if (selectedHistoryWorkoutId != null) {
+            savedRouteWorkouts.firstOrNull { it.id == selectedHistoryWorkoutId }
+        } else {
+            null
+        }
     }
 
-    val isShowingLive = liveSession.trackerState != ActiveTrackerState.IDLE ||
+    val fallbackLatestSavedWorkout = remember(savedRouteWorkouts) {
+        savedRouteWorkouts.firstOrNull()
+    }
+
+    val isLiveActive = liveSession.trackerState != ActiveTrackerState.IDLE ||
         liveSession.routePoints.isNotEmpty()
 
-    val activePoints = if (liveSession.routePoints.isNotEmpty()) {
-        liveSession.routePoints
-    } else {
-        latestSavedRoutePoints
+    val inspectingHistory = selectedHistoryWorkout != null
+    val displayedSavedWorkout = selectedHistoryWorkout ?: if (!isLiveActive) fallbackLatestSavedWorkout else null
+
+    val displayedSavedPoints = remember(displayedSavedWorkout) {
+        RouteCodec.decodeRoute(displayedSavedWorkout?.routeSummary.orEmpty())
     }
 
-    val displayDuration = if (isShowingLive) {
+    val activePoints = when {
+        inspectingHistory -> displayedSavedPoints
+        liveSession.routePoints.isNotEmpty() -> liveSession.routePoints
+        else -> displayedSavedPoints
+    }
+
+    // Recenter & replay route draw when user selects a different historical workout
+    LaunchedEffect(selectedHistoryWorkoutId) {
+        if (selectedHistoryWorkoutId != null) {
+            recenterTrigger++
+            replayRouteTrigger++
+        }
+    }
+
+    val displayDuration = if (!inspectingHistory && isLiveActive) {
         liveSession.formattedDuration
-    } else if (latestSavedWorkout != null) {
-        "${latestSavedWorkout.durationMinutes} min"
+    } else if (displayedSavedWorkout != null) {
+        "${displayedSavedWorkout.durationMinutes} min"
     } else {
         "00:00"
     }
 
-    val displayDistanceKm = if (isShowingLive) {
+    val displayDistanceKm = if (!inspectingHistory && isLiveActive) {
         liveSession.distanceKm
     } else {
-        latestSavedWorkout?.distanceKm ?: 0.0
+        displayedSavedWorkout?.distanceKm ?: 0.0
     }
 
-    val displayPace = if (isShowingLive) {
+    val displayPace = if (!inspectingHistory && isLiveActive) {
         liveSession.formattedPace
     } else {
-        latestSavedWorkout?.paceMinPerKm?.takeIf { it.isNotBlank() && it != "--" } ?: "--:-- /km"
+        displayedSavedWorkout?.paceMinPerKm?.takeIf { it.isNotBlank() && it != "--" } ?: "--:-- /km"
+    }
+
+    val displaySteps = if (!inspectingHistory && isLiveActive) {
+        liveSession.stepsCount
+    } else {
+        displayedSavedWorkout?.stepsCount ?: 0L
+    }
+
+    val displayAvgSpeedKmh = if (!inspectingHistory && isLiveActive) {
+        liveSession.averageSpeedKmh
+    } else if (displayedSavedWorkout != null && displayedSavedWorkout.durationMinutes > 0L) {
+        (displayedSavedWorkout.distanceKm / (displayedSavedWorkout.durationMinutes / 60.0)).coerceIn(0.0, 90.0)
+    } else {
+        0.0
+    }
+
+    if (showHistorySheet) {
+        SavedRoutesHistorySheet(
+            isDark = isDark,
+            savedRoutes = savedRouteWorkouts,
+            selectedWorkoutId = displayedSavedWorkout?.id,
+            dateFormatter = dateFormatter,
+            onDismiss = { showHistorySheet = false },
+            onSelectRoute = { workout ->
+                onSelectHistoryWorkout(workout.id)
+                showHistorySheet = false
+            },
+            onShareRoute = { workout ->
+                onShareWorkoutGpx(workout)
+            }
+        )
     }
 
     Column(
@@ -223,24 +310,33 @@ fun MapScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             LivePulseDot(
-                                color = if (liveSession.trackerState == ActiveTrackerState.RUNNING) {
+                                color = if (!inspectingHistory && liveSession.trackerState == ActiveTrackerState.RUNNING) {
                                     AstraLime
                                 } else if (activePoints.isNotEmpty()) {
-                                    AstraLime.copy(alpha = 0.8f)
+                                    AstraLime.copy(alpha = 0.85f)
                                 } else {
                                     Color(0xFF969D90)
                                 },
-                                isPulsing = liveSession.trackerState == ActiveTrackerState.RUNNING,
+                                isPulsing = !inspectingHistory && liveSession.trackerState == ActiveTrackerState.RUNNING,
                                 dotSize = 7.dp
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (liveSession.trackerState == ActiveTrackerState.RUNNING) {
-                                    "LIVE GPS · ${liveSession.activityType.uppercase()}"
-                                } else if (activePoints.isNotEmpty()) {
-                                    "LAST TRACK · ${activePoints.size} PTS"
-                                } else {
-                                    liveSession.locationStatusMessage
+                                text = when {
+                                    inspectingHistory && selectedHistoryWorkout != null -> {
+                                        val dateStr = selectedHistoryWorkout.createdAt?.toDate()
+                                            ?.let { dateFormatter.format(it) } ?: "Saved"
+                                        "HISTORY · $dateStr"
+                                    }
+                                    liveSession.trackerState == ActiveTrackerState.RUNNING -> {
+                                        if (liveSession.isBackgroundServiceActive) {
+                                            "BG GPS · ${liveSession.activityType.uppercase()}"
+                                        } else {
+                                            "LIVE GPS · ${liveSession.activityType.uppercase()}"
+                                        }
+                                    }
+                                    activePoints.isNotEmpty() -> "SAVED TRACK · ${activePoints.size} PTS"
+                                    else -> liveSession.locationStatusMessage
                                 },
                                 color = Color.White,
                                 fontSize = 11.sp,
@@ -251,38 +347,94 @@ fun MapScreen(
                         }
                     }
 
-                    // Street / Sat / Dark keyless layer switcher
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = Color(0xFF141613).copy(alpha = 0.88f),
-                        shadowElevation = 4.dp
+                    // Street / Sat / Dark layer switcher + Saved Routes History pill
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color(0xFF141613).copy(alpha = 0.88f),
+                            shadowElevation = 4.dp
                         ) {
-                            MapStyleChip(
-                                label = "Street",
-                                selected = mapStyle == MapTileStyle.STREET,
-                                reducedMotion = reducedMotion,
-                                tag = "map_style_street",
-                                onClick = { mapStyle = MapTileStyle.STREET }
-                            )
-                            MapStyleChip(
-                                label = "Sat",
-                                selected = mapStyle == MapTileStyle.SATELLITE,
-                                reducedMotion = reducedMotion,
-                                tag = "map_style_satellite",
-                                onClick = { mapStyle = MapTileStyle.SATELLITE }
-                            )
-                            MapStyleChip(
-                                label = "Dark",
-                                selected = mapStyle == MapTileStyle.DARK,
-                                reducedMotion = reducedMotion,
-                                tag = "map_style_dark",
-                                onClick = { mapStyle = MapTileStyle.DARK }
-                            )
+                            Row(
+                                modifier = Modifier.padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                MapStyleChip(
+                                    label = "Street",
+                                    selected = mapStyle == MapTileStyle.STREET,
+                                    reducedMotion = reducedMotion,
+                                    tag = "map_style_street",
+                                    onClick = { mapStyle = MapTileStyle.STREET }
+                                )
+                                MapStyleChip(
+                                    label = "Sat",
+                                    selected = mapStyle == MapTileStyle.SATELLITE,
+                                    reducedMotion = reducedMotion,
+                                    tag = "map_style_satellite",
+                                    onClick = { mapStyle = MapTileStyle.SATELLITE }
+                                )
+                                MapStyleChip(
+                                    label = "Dark",
+                                    selected = mapStyle == MapTileStyle.DARK,
+                                    reducedMotion = reducedMotion,
+                                    tag = "map_style_dark",
+                                    onClick = { mapStyle = MapTileStyle.DARK }
+                                )
+                            }
+                        }
+                    }
+
+                    // Saved Routes History Button (and Back to Live pill when inspecting history)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            onClick = { showHistorySheet = true },
+                            shape = RoundedCornerShape(50),
+                            color = if (inspectingHistory) AstraLime else Color(0xFF141613).copy(alpha = 0.88f),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.testTag("map_saved_routes_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.History,
+                                    contentDescription = "Saved Map History",
+                                    tint = if (inspectingHistory) Color(0xFF121411) else AstraLime,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Routes (${savedRouteWorkouts.size})",
+                                    color = if (inspectingHistory) Color(0xFF121411) else Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        if (inspectingHistory) {
+                            Surface(
+                                onClick = {
+                                    onSelectHistoryWorkout(null)
+                                    recenterTrigger++
+                                },
+                                shape = RoundedCornerShape(50),
+                                color = Color(0xFF141613).copy(alpha = 0.88f),
+                                shadowElevation = 4.dp,
+                                modifier = Modifier.testTag("map_back_to_live_button")
+                            ) {
+                                Text(
+                                    text = "Back to Live",
+                                    color = AstraLime,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -305,12 +457,7 @@ fun MapScreen(
                                 if (hasLocationPermission) {
                                     onRefreshCurrentLocation()
                                 } else {
-                                    permissionLauncher.launch(
-                                        arrayOf(
-                                            Manifest.permission.ACCESS_FINE_LOCATION,
-                                            Manifest.permission.ACCESS_COARSE_LOCATION
-                                        )
-                                    )
+                                    permissionLauncher.launch(requiredTrackingPermissions)
                                 }
                             },
                             modifier = Modifier
@@ -393,7 +540,7 @@ fun MapScreen(
                 }
             }
 
-            // Bottom Last Track Summary Card (28dp)
+            // Bottom Route Summary / Live Control Card (28dp)
             Card(
                 shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.cardColors(
@@ -422,6 +569,13 @@ fun MapScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val routeIcon = when (
+                            (displayedSavedWorkout?.activityType ?: liveSession.activityType).lowercase()
+                        ) {
+                            "cycling" -> Icons.Outlined.DirectionsBike
+                            "walking" -> Icons.Outlined.DirectionsWalk
+                            else -> Icons.Outlined.DirectionsRun
+                        }
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
@@ -430,7 +584,7 @@ fun MapScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.DirectionsRun,
+                                imageVector = routeIcon,
                                 contentDescription = null,
                                 tint = Color(0xFF121411),
                                 modifier = Modifier.size(24.dp)
@@ -441,12 +595,14 @@ fun MapScreen(
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (liveSession.trackerState == ActiveTrackerState.RUNNING) {
-                                    "LIVE TRACKING"
-                                } else if (latestSavedWorkout != null) {
-                                    "LAST ${latestSavedWorkout.activityType.uppercase()} SUMMARY"
-                                } else {
-                                    "ROUTE SUMMARY"
+                                text = when {
+                                    inspectingHistory && selectedHistoryWorkout != null ->
+                                        "SAVED ${selectedHistoryWorkout.activityType.uppercase()} ROUTE"
+                                    liveSession.trackerState == ActiveTrackerState.RUNNING ->
+                                        if (liveSession.isAutoPaused) "AUTO-PAUSED" else "BACKGROUND GPS ACTIVE"
+                                    displayedSavedWorkout != null ->
+                                        "LAST ${displayedSavedWorkout.activityType.uppercase()} ROUTE"
+                                    else -> "ROUTE SUMMARY"
                                 },
                                 color = secondary,
                                 fontSize = 10.sp,
@@ -455,13 +611,16 @@ fun MapScreen(
                             )
 
                             Text(
-                                text = when (liveSession.trackerState) {
-                                    ActiveTrackerState.RUNNING -> "Tracking ${liveSession.activityType}"
-                                    ActiveTrackerState.PAUSED -> "${liveSession.activityType} paused"
-                                    ActiveTrackerState.IDLE -> {
-                                        latestSavedWorkout?.title?.ifBlank { "Last recorded route" }
+                                text = when {
+                                    inspectingHistory && selectedHistoryWorkout != null ->
+                                        selectedHistoryWorkout.title.ifBlank { "Saved Route" }
+                                    liveSession.trackerState == ActiveTrackerState.RUNNING ->
+                                        "Tracking ${liveSession.activityType}"
+                                    liveSession.trackerState == ActiveTrackerState.PAUSED ->
+                                        "${liveSession.activityType} paused"
+                                    else ->
+                                        displayedSavedWorkout?.title?.ifBlank { "Last recorded route" }
                                             ?: "Ready for GPS route"
-                                    }
                                 },
                                 color = text,
                                 fontWeight = FontWeight.Bold,
@@ -474,7 +633,7 @@ fun MapScreen(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -482,9 +641,9 @@ fun MapScreen(
                                         imageVector = Icons.Outlined.Schedule,
                                         contentDescription = null,
                                         tint = secondary,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(13.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Spacer(modifier = Modifier.width(3.dp))
                                     Text(
                                         text = displayDuration,
                                         color = secondary,
@@ -498,19 +657,22 @@ fun MapScreen(
                                         imageVector = Icons.Outlined.Place,
                                         contentDescription = null,
                                         tint = secondary,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(13.dp)
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
                                     Text(
                                         text = String.format(
                                             Locale.US,
-                                            "%.2f km · %s",
+                                            "%.2f km · %.1f km/h · %d steps",
                                             displayDistanceKm,
-                                            displayPace
+                                            displayAvgSpeedKmh,
+                                            displaySteps
                                         ),
                                         color = text,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -520,7 +682,7 @@ fun MapScreen(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     AnimatedContent(
-                        targetState = liveSession.trackerState,
+                        targetState = if (inspectingHistory) "HISTORY" else liveSession.trackerState.name,
                         transitionSpec = {
                             if (reducedMotion) {
                                 fadeIn(snap()) togetherWith fadeOut(snap())
@@ -529,21 +691,53 @@ fun MapScreen(
                             }
                         },
                         label = "mapTrackerButtons"
-                    ) { trackerState ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            when (trackerState) {
-                                ActiveTrackerState.IDLE -> {
+                    ) { mode ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            when (mode) {
+                                "HISTORY" -> {
+                                    Button(
+                                        onClick = { replayRouteTrigger++ },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = AstraLime,
+                                            contentColor = Color(0xFF121411)
+                                        ),
+                                        shape = RoundedCornerShape(18.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.Replay, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Replay Track", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+
+                                    if (selectedHistoryWorkout != null) {
+                                        OutlinedButton(
+                                            onClick = { onShareWorkoutGpx(selectedHistoryWorkout) },
+                                            shape = RoundedCornerShape(18.dp),
+                                            modifier = Modifier
+                                                .height(48.dp)
+                                                .testTag("map_share_gpx_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Share,
+                                                contentDescription = "Share GPX",
+                                                tint = text,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(5.dp))
+                                            Text("GPX", color = text, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+
+                                ActiveTrackerState.IDLE.name -> {
                                     Button(
                                         onClick = {
                                             if (hasLocationPermission) {
                                                 onStartGps(true)
                                             } else {
-                                                permissionLauncher.launch(
-                                                    arrayOf(
-                                                        Manifest.permission.ACCESS_FINE_LOCATION,
-                                                        Manifest.permission.ACCESS_COARSE_LOCATION
-                                                    )
-                                                )
+                                                permissionLauncher.launch(requiredTrackingPermissions)
                                             }
                                         },
                                         colors = ButtonDefaults.buttonColors(
@@ -560,9 +754,26 @@ fun MapScreen(
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text("Start GPS Track", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     }
+
+                                    if (displayedSavedWorkout != null && activePoints.isNotEmpty()) {
+                                        OutlinedButton(
+                                            onClick = { onShareWorkoutGpx(displayedSavedWorkout) },
+                                            shape = RoundedCornerShape(18.dp),
+                                            modifier = Modifier
+                                                .height(48.dp)
+                                                .testTag("map_share_last_gpx_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Share,
+                                                contentDescription = "Share GPX route",
+                                                tint = text,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
                                 }
 
-                                ActiveTrackerState.RUNNING -> {
+                                ActiveTrackerState.RUNNING.name -> {
                                     OutlinedButton(
                                         onClick = onPauseGps,
                                         shape = RoundedCornerShape(18.dp),
@@ -593,7 +804,7 @@ fun MapScreen(
                                     }
                                 }
 
-                                ActiveTrackerState.PAUSED -> {
+                                else -> {
                                     OutlinedButton(
                                         onClick = { onResumeGps(hasLocationPermission) },
                                         shape = RoundedCornerShape(18.dp),
@@ -663,6 +874,158 @@ fun MapScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SavedRoutesHistorySheet(
+    isDark: Boolean,
+    savedRoutes: List<WorkoutSession>,
+    selectedWorkoutId: String?,
+    dateFormatter: SimpleDateFormat,
+    onDismiss: () -> Unit,
+    onSelectRoute: (WorkoutSession) -> Unit,
+    onShareRoute: (WorkoutSession) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val surfaceColor = if (isDark) Color(0xFF171A15) else Color.White
+    val primaryText = MaterialTheme.colorScheme.onSurface
+    val secondaryText = MaterialTheme.colorScheme.onSurfaceVariant
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = surfaceColor,
+        contentColor = primaryText
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 22.dp)
+                .padding(bottom = 22.dp)
+        ) {
+            Text(
+                text = "Saved Map History",
+                color = primaryText,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Select any past GPS track to view and replay the route on the map.",
+                color = secondaryText,
+                fontSize = 12.sp
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            if (savedRoutes.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "No saved GPS routes yet. Start a GPS track and tap Finish to save your route history.",
+                        color = secondaryText,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(18.dp)
+                    )
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(savedRoutes, key = { it.id.ifBlank { it.title + it.durationMinutes } }) { route ->
+                        val isSelected = route.id == selectedWorkoutId
+                        val icon = when (route.activityType.lowercase()) {
+                            "cycling" -> Icons.Outlined.DirectionsBike
+                            "walking" -> Icons.Outlined.DirectionsWalk
+                            else -> Icons.Outlined.DirectionsRun
+                        }
+                        val formattedDate = route.createdAt?.toDate()?.let { dateFormatter.format(it) } ?: "Saved"
+                        val ptsCount = remember(route.routeSummary) {
+                            RouteCodec.decodeRoute(route.routeSummary).size
+                        }
+
+                        Surface(
+                            onClick = { onSelectRoute(route) },
+                            shape = RoundedCornerShape(22.dp),
+                            color = if (isSelected) {
+                                AstraLime.copy(alpha = if (isDark) 0.20f else 0.35f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("saved_route_item_${route.id}")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isSelected) AstraLime else surfaceColor),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = route.activityType,
+                                        tint = if (isSelected) Color(0xFF121411) else primaryText,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(12.dp))
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = route.title.ifBlank { "${route.activityType} Route" },
+                                        color = primaryText,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = String.format(
+                                            Locale.US,
+                                            "%s · %.2f km · %d min · %d steps · %d pts",
+                                            formattedDate,
+                                            route.distanceKm,
+                                            route.durationMinutes,
+                                            route.stepsCount,
+                                            ptsCount
+                                        ),
+                                        color = secondaryText,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                IconButton(onClick = { onShareRoute(route) }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Share,
+                                        contentDescription = "Share GPX",
+                                        tint = secondaryText,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun MapStyleChip(
     label: String,
@@ -698,19 +1061,5 @@ private fun MapStyleChip(
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold
         )
-    }
-}
-
-private fun parseRoutePoints(encoded: String): List<GpsCoordinatePoint> {
-    if (encoded.isBlank()) return emptyList()
-    return encoded.split(";").mapNotNull { pair ->
-        val parts = pair.split(",")
-        if (parts.size == 2) {
-            val lat = parts[0].toDoubleOrNull()
-            val lng = parts[1].toDoubleOrNull()
-            if (lat != null && lng != null) {
-                GpsCoordinatePoint(lat, lng)
-            } else null
-        } else null
     }
 }

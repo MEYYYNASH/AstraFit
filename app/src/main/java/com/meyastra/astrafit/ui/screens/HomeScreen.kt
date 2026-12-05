@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.material.icons.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
@@ -107,7 +108,8 @@ fun HomeScreen(
     onAddCustomCategory: (String, String) -> Unit,
     onRemoveCategory: (String) -> Unit,
     onStartWorkoutClick: () -> Unit,
-    onOpenLiveMapClick: () -> Unit
+    onOpenLiveMapClick: () -> Unit,
+    onOpenSavedRoute: (String) -> Unit = {}
 ) {
     val totalDistanceKm = workouts.sumOf { it.distanceKm } + liveSession.distanceKm
     val totalCalories = workouts.sumOf { it.caloriesKcal } + liveSession.caloriesKcal
@@ -443,7 +445,7 @@ fun HomeScreen(
                                 isDark = isDark,
                                 onClick = {
                                     if (session.routeSummary.isNotBlank()) {
-                                        onOpenLiveMapClick()
+                                        onOpenSavedRoute(session.id)
                                     } else {
                                         onStartWorkoutClick()
                                     }
@@ -577,10 +579,42 @@ private fun RecentSessionRowCard(
                             append(String.format(Locale.US, " · %.2f km", session.distanceKm))
                         }
                         append(" · ${session.durationMinutes} min")
+                        if (session.stepsCount > 0L) {
+                            append(" · ${session.stepsCount} steps")
+                        }
                     },
                     color = secondary,
-                    fontSize = 12.sp
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+            }
+
+            if (session.routeSummary.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = AstraLime,
+                    modifier = Modifier.padding(end = 6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Map,
+                            contentDescription = "View saved map route",
+                            tint = Color(0xFF121411),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = "Map",
+                            color = Color(0xFF121411),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
 
             Surface(

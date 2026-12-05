@@ -33,7 +33,7 @@ data class UserProfile(
     val displayName: String = "AstraFit Athlete",
     val weeklyDistanceGoalKm: Double = 25.0,
     val weeklyCalorieGoalKcal: Long = 2000L,
-    val githubOwner: String = "meyastra",
+    val githubOwner: String = "MEYYYNASH",
     val githubRepo: String = "AstraFit",
     val releaseChannel: String = "Stable",
     val selectedCategoriesCsv: String = "Running,Gym,Self-care,Chores,Learning,Fitness",

@@ -162,7 +162,7 @@ class AstraFitRepository(private val db: FirebaseFirestore) {
             val safeName = displayName.trim().ifBlank { "AstraFit Athlete" }.take(80)
             val safeDist = weeklyDistanceGoalKm.coerceIn(0.0, 1000.0)
             val safeCal = weeklyCalorieGoalKcal.coerceIn(0L, 100000L)
-            val safeOwner = githubOwner.trim().ifBlank { "meyastra" }.take(100)
+            val safeOwner = githubOwner.trim().ifBlank { "MEYYYNASH" }.take(100)
             val safeRepo = githubRepo.trim().ifBlank { "AstraFit" }.take(100)
             val safeChannel = if (releaseChannel == "Beta") "Beta" else "Stable"
             val safeSelectedCsv = selectedCategoriesCsv.take(2000)

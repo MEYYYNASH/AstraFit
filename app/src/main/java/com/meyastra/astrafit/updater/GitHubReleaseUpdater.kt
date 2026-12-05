@@ -16,7 +16,7 @@ import java.net.URL
 
 object GitHubReleaseUpdater {
 
-    private const val DEFAULT_OWNER = "meyastra"
+    private const val DEFAULT_OWNER = "MEYYYNASH"
     private const val DEFAULT_REPO = "AstraFit"
 
     suspend fun checkForUpdate(

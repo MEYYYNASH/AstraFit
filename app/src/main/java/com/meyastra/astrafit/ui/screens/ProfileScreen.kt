@@ -96,7 +96,9 @@ fun ProfileScreen(
     var calorieGoal by remember { mutableStateOf((profile?.weeklyCalorieGoalKcal ?: 2000L).toString()) }
     var releaseChannel by remember { mutableStateOf(profile?.releaseChannel ?: "Stable") }
 
-    val githubOwner = profile?.githubOwner?.ifBlank { "meyastra" } ?: "meyastra"
+    val githubOwner = profile?.githubOwner
+        ?.takeIf { it.isNotBlank() && !it.equals("meyastra", ignoreCase = true) }
+        ?: "MEYYYNASH"
     val githubRepo = profile?.githubRepo?.ifBlank { "AstraFit" } ?: "AstraFit"
 
     LaunchedEffect(profile) {

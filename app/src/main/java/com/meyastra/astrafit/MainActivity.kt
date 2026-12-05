@@ -183,6 +183,7 @@ fun AstraFitAuthenticatedApp(
     val workoutsState by viewModel.workoutsState.collectAsStateWithLifecycle()
     val profileState by viewModel.profileState.collectAsStateWithLifecycle()
     val liveSession by viewModel.liveGpsState.collectAsStateWithLifecycle()
+    val selectedHistoryWorkoutId by viewModel.selectedHistoryWorkoutId.collectAsStateWithLifecycle()
     val gymDraftSets by viewModel.gymDraftSets.collectAsStateWithLifecycle()
     val aiCoachState by viewModel.aiCoachState.collectAsStateWithLifecycle()
     val updateCheckResult by viewModel.updateCheckResult.collectAsStateWithLifecycle()
@@ -356,6 +357,11 @@ fun AstraFitAuthenticatedApp(
                                     selectedTab = AppTab.ACTIVITY
                                 },
                                 onOpenLiveMapClick = {
+                                    viewModel.selectHistoryWorkoutForMap(null)
+                                    selectedTab = AppTab.MAP
+                                },
+                                onOpenSavedRoute = { workoutId ->
+                                    viewModel.selectHistoryWorkoutForMap(workoutId)
                                     selectedTab = AppTab.MAP
                                 }
                             )
@@ -375,14 +381,20 @@ fun AstraFitAuthenticatedApp(
                                     viewModel.selectLiveActivityType(selectedActivityType)
                                     viewModel.startGpsWorkout(context, hasPermission)
                                 },
-                                onPauseGps = { viewModel.pauseGpsWorkout() },
+                                onPauseGps = { viewModel.pauseGpsWorkout(context) },
                                 onResumeGps = { hasPermission ->
                                     viewModel.resumeGpsWorkout(context, hasPermission)
                                 },
                                 onFinishGps = { customTitle ->
-                                    viewModel.finishAndSaveGpsWorkout(customTitle)
+                                    viewModel.finishAndSaveGpsWorkout(context, customTitle)
                                 },
-                                onOpenMapScreen = { selectedTab = AppTab.MAP },
+                                onToggleAutoPause = { enabled ->
+                                    viewModel.toggleAutoPause(enabled)
+                                },
+                                onOpenMapScreen = {
+                                    viewModel.selectHistoryWorkoutForMap(null)
+                                    selectedTab = AppTab.MAP
+                                },
                                 onAddGymSet = { ex, s, r, w ->
                                     viewModel.addGymSetToDraft(ex, s, r, w)
                                 },
@@ -412,17 +424,24 @@ fun AstraFitAuthenticatedApp(
                                 isDark = isDark,
                                 liveSession = liveSession,
                                 recentWorkouts = workoutsList,
+                                selectedHistoryWorkoutId = selectedHistoryWorkoutId,
+                                onSelectHistoryWorkout = { workoutId ->
+                                    viewModel.selectHistoryWorkoutForMap(workoutId)
+                                },
+                                onShareWorkoutGpx = { workout ->
+                                    viewModel.exportWorkoutGpx(context, workout)
+                                },
                                 onStartGps = { hasPermission ->
                                     viewModel.startGpsWorkout(context, hasPermission)
                                 },
                                 onPauseGps = {
-                                    viewModel.pauseGpsWorkout()
+                                    viewModel.pauseGpsWorkout(context)
                                 },
                                 onResumeGps = { hasPermission ->
                                     viewModel.resumeGpsWorkout(context, hasPermission)
                                 },
                                 onFinishGps = {
-                                    viewModel.finishAndSaveGpsWorkout()
+                                    viewModel.finishAndSaveGpsWorkout(context)
                                 },
                                 onRefreshCurrentLocation = {
                                     viewModel.refreshCurrentGpsFix(context)
@@ -446,6 +465,13 @@ fun AstraFitAuthenticatedApp(
                                 },
                                 onEditGoalClick = {
                                     selectedTab = AppTab.PROFILE
+                                },
+                                onOpenSavedRoute = { workoutId ->
+                                    viewModel.selectHistoryWorkoutForMap(workoutId)
+                                    selectedTab = AppTab.MAP
+                                },
+                                onShareWorkoutGpx = { workout ->
+                                    viewModel.exportWorkoutGpx(context, workout)
                                 }
                             )
 

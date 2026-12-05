@@ -30,6 +30,8 @@ import androidx.compose.material.icons.outlined.DirectionsBike
 import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.material.icons.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -94,7 +96,9 @@ fun ProgressScreen(
     aiCoachState: AiCoachUiState,
     onRequestAiCoach: (String) -> Unit,
     onDeleteWorkout: (String) -> Unit,
-    onEditGoalClick: () -> Unit
+    onEditGoalClick: () -> Unit,
+    onOpenSavedRoute: (String) -> Unit = {},
+    onShareWorkoutGpx: (WorkoutSession) -> Unit = {}
 ) {
     val reducedMotion = rememberReducedMotion()
     var coachQuestionInput by remember { mutableStateOf("") }
@@ -510,7 +514,9 @@ fun ProgressScreen(
                             secondary = secondary,
                             isDark = isDark,
                             formattedDate = workout.createdAt?.toDate()?.let { dateFormatter.format(it) } ?: "Just now",
-                            onDelete = { onDeleteWorkout(workout.id) }
+                            onDelete = { onDeleteWorkout(workout.id) },
+                            onViewRoute = { onOpenSavedRoute(workout.id) },
+                            onShareGpx = { onShareWorkoutGpx(workout) }
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                     }
@@ -568,7 +574,9 @@ private fun WorkoutHistoryItemCard(
     secondary: Color,
     isDark: Boolean,
     formattedDate: String,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onViewRoute: () -> Unit,
+    onShareGpx: () -> Unit
 ) {
     val icon = when (workout.activityType) {
         "Gym" -> Icons.Outlined.FitnessCenter
@@ -576,6 +584,7 @@ private fun WorkoutHistoryItemCard(
         "Cycling" -> Icons.Outlined.DirectionsBike
         else -> Icons.Outlined.DirectionsRun
     }
+    val hasSavedRoute = workout.routeSummary.isNotBlank()
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -642,16 +651,76 @@ private fun WorkoutHistoryItemCard(
                     fontSize = 13.sp
                 )
                 Text(
-                    text = "${workout.caloriesKcal} kcal",
+                    text = "${workout.stepsCount} steps",
                     color = text,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp
                 )
                 Text(
-                    text = workout.paceMinPerKm,
+                    text = "${workout.caloriesKcal} kcal",
                     color = secondary,
                     fontSize = 12.sp
                 )
+            }
+
+            if (hasSavedRoute) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        onClick = onViewRoute,
+                        shape = RoundedCornerShape(50),
+                        color = AstraLime,
+                        modifier = Modifier.testTag("history_view_map_${workout.id}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Map,
+                                contentDescription = "View Route on Map",
+                                tint = Color(0xFF121411),
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "View Map Route",
+                                color = Color(0xFF121411),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = onShareGpx,
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.testTag("history_share_gpx_${workout.id}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = "Share GPX",
+                                tint = text,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "Export GPX",
+                                color = text,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
             }
 
             if (workout.gymSetsSummary.isNotBlank()) {

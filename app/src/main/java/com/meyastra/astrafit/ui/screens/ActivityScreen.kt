@@ -2,6 +2,7 @@ package com.meyastra.astrafit.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -94,6 +95,7 @@ fun ActivityScreen(
     onPauseGps: () -> Unit,
     onResumeGps: (Boolean) -> Unit,
     onFinishGps: (String) -> Unit,
+    onToggleAutoPause: (Boolean) -> Unit = {},
     onOpenMapScreen: () -> Unit,
     onAddGymSet: (String, Int, Int, Double) -> Unit,
     onRemoveGymSet: (Int) -> Unit,
@@ -113,6 +115,19 @@ fun ActivityScreen(
                     Manifest.permission.ACCESS_COARSE_LOCATION
                 ) == PackageManager.PERMISSION_GRANTED
         )
+    }
+
+    val requiredTrackingPermissions = remember {
+        buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                add(Manifest.permission.ACTIVITY_RECOGNITION)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }.toTypedArray()
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -243,20 +258,20 @@ fun ActivityScreen(
                         liveSession = liveSession,
                         hasLocationPermission = hasLocationPermission,
                         onStartClick = {
-                            if (hasLocationPermission) {
+                            val needsExtraPerms = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) ||
+                                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                            if (hasLocationPermission && !needsExtraPerms) {
                                 onStartGps(true)
                             } else {
-                                permissionLauncher.launch(
-                                    arrayOf(
-                                        Manifest.permission.ACCESS_FINE_LOCATION,
-                                        Manifest.permission.ACCESS_COARSE_LOCATION
-                                    )
-                                )
+                                permissionLauncher.launch(requiredTrackingPermissions)
                             }
                         },
                         onPauseClick = onPauseGps,
                         onResumeClick = { onResumeGps(hasLocationPermission) },
                         onFinishClick = onFinishGps,
+                        onToggleAutoPause = onToggleAutoPause,
                         onOpenMapScreen = onOpenMapScreen,
                         onLogQuickSession = onLogQuickSession
                     )
@@ -280,6 +295,7 @@ private fun GpsOutdoorTrackerCard(
     onPauseClick: () -> Unit,
     onResumeClick: () -> Unit,
     onFinishClick: (String) -> Unit,
+    onToggleAutoPause: (Boolean) -> Unit,
     onOpenMapScreen: () -> Unit,
     onLogQuickSession: (String, String, Double, Long, Long, Long, String) -> Unit
 ) {
@@ -322,9 +338,9 @@ private fun GpsOutdoorTrackerCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "$activityType Live GPS",
+                            text = "$activityType Background GPS",
                             color = text,
-                            fontSize = 19.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -343,6 +359,47 @@ private fun GpsOutdoorTrackerCard(
                         imageVector = Icons.Outlined.Map,
                         contentDescription = "Open Live Route Map",
                         tint = text
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Background service + Auto-pause status pills
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (liveSession.isBackgroundServiceActive) AstraLime else MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Text(
+                        text = if (liveSession.isBackgroundServiceActive) "Background Active" else "Screen-Off Ready",
+                        color = if (liveSession.isBackgroundServiceActive) Color(0xFF121411) else secondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+
+                Surface(
+                    onClick = { onToggleAutoPause(!liveSession.autoPauseEnabled) },
+                    shape = RoundedCornerShape(50),
+                    color = if (liveSession.autoPauseEnabled) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    modifier = Modifier.testTag("auto_pause_toggle_chip")
+                ) {
+                    Text(
+                        text = if (liveSession.autoPauseEnabled) "Auto-Pause On" else "Auto-Pause Off",
+                        color = text,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
             }
@@ -368,11 +425,31 @@ private fun GpsOutdoorTrackerCard(
                     secondary = secondary
                 )
                 TelemetryMetric(
-                    label = "PACE",
-                    value = liveSession.formattedPace.replace(" /km", ""),
-                    unit = "/KM",
+                    label = "STEPS",
+                    value = liveSession.stepsCount.toString(),
+                    unit = liveSession.stepSource.label.uppercase(),
                     text = text,
                     secondary = secondary
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Pace: ${liveSession.formattedPace}",
+                    color = secondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = String.format(Locale.US, "Avg %.1f km/h", liveSession.averageSpeedKmh),
+                    color = secondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
                 )
             }
 
