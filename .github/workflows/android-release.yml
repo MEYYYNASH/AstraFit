@@ -2,6 +2,8 @@ name: AstraFit Android Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*.*.*"
       - "[0-9]*.[0-9]*.[0-9]*"
@@ -17,6 +19,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: astrafit-release-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   release:
@@ -85,14 +91,21 @@ jobs:
             TAG="${{ github.event.inputs.tag_name }}"
           elif [ "${{ github.event_name }}" = "release" ]; then
             TAG="${{ github.event.release.tag_name }}"
-          else
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
             TAG="${GITHUB_REF_NAME}"
+          else
+            APP_VER="$(sed -nE 's/.*versionName.*"([0-9]+\.[0-9]+\.[0-9]+[^"]*)".*/\1/p' app/build.gradle.kts | head -n 1)"
+            if [ -z "$APP_VER" ]; then
+              APP_VER="1.2.0"
+            fi
+            TAG="v${APP_VER}"
           fi
           VERSION="${TAG#v}"
           IS_PRE="false"
           if [[ "$VERSION" == *-* ]]; then
             IS_PRE="true"
           fi
+          echo "Resolved tag=$TAG version=$VERSION prerelease=$IS_PRE"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "name=$VERSION" >> "$GITHUB_OUTPUT"
           echo "code=$((GITHUB_RUN_NUMBER + 10))" >> "$GITHUB_OUTPUT"
@@ -113,6 +126,7 @@ jobs:
           mkdir -p release
           cp app/build/outputs/apk/release/app-release.apk \
             "release/AstraFit-${{ steps.version.outputs.name }}.apk"
+          ls -lh "release/AstraFit-${{ steps.version.outputs.name }}.apk"
           cat > release/version.json <<EOF
           {
             "appName": "AstraFit",
@@ -135,9 +149,12 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: AstraFit v${{ steps.version.outputs.name }}
           prerelease: ${{ steps.version.outputs.prerelease == 'true' }}
+          make_latest: ${{ steps.version.outputs.prerelease != 'true' && 'true' || 'false' }}
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
             release/AstraFit-${{ steps.version.outputs.name }}.apk
             release/version.json
