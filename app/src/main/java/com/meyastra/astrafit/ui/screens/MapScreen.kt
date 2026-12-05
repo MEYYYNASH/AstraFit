@@ -553,7 +553,7 @@ fun MapScreen(
                                 ) {
                                     Icon(Icons.Default.Pause, contentDescription = null, tint = text, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Pause", color = text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text("Pause", color = text, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
                                 }
                                 Button(
                                     onClick = onFinishGps,
@@ -569,7 +569,7 @@ fun MapScreen(
                                 ) {
                                     Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Finish & Save", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text("Finish", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
                                 }
                             }
 

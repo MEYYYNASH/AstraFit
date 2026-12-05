@@ -20,6 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -42,6 +44,7 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.atan
 import kotlin.math.ceil
@@ -53,15 +56,27 @@ import kotlin.math.roundToInt
 import kotlin.math.sinh
 import kotlin.math.tan
 
-enum class MapTileStyle(val label: String, val folderKey: String) {
-    STREET("Street", "voyager"),
-    DARK("Dark", "darkmatter"),
-    SATELLITE("Satellite", "satellite")
+enum class MapTileStyle(val label: String, val cacheBucket: String) {
+    STREET("Street", "osm_street_v2"),
+    DARK("Dark", "osm_street_v2"),
+    SATELLITE("Satellite", "esri_sat_v2")
 }
+
+private val DarkMapColorFilter = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            -0.254f, -0.499f, -0.097f, 0f, 232f,
+            -0.254f, -0.499f, -0.097f, 0f, 236f,
+            -0.254f, -0.499f, -0.097f, 0f, 231f,
+            0f, 0f, 0f, 1f, 0f
+        )
+    )
+)
 
 private object MapTileLoader {
     private val memoryCache = object : LruCache<String, Bitmap>(160) {}
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
+    private val cleanedLegacyCache = AtomicBoolean(false)
 
     fun getCached(key: String): Bitmap? = memoryCache.get(key)
 
@@ -72,14 +87,21 @@ private object MapTileLoader {
         x: Int,
         y: Int
     ): Bitmap? {
-        val key = "${style.folderKey}_${z}_${x}_${y}"
+        val bucket = style.cacheBucket
+        val key = "${bucket}_${z}_${x}_${y}"
         memoryCache.get(key)?.let { return it }
 
         if (!inFlight.add(key)) return null
 
         return try {
             withContext(Dispatchers.IO) {
-                val tileDir = File(context.cacheDir, "astrafit_tiles/${style.folderKey}/$z/$x")
+                if (cleanedLegacyCache.compareAndSet(false, true)) {
+                    runCatching {
+                        File(context.cacheDir, "astrafit_tiles").deleteRecursively()
+                    }
+                }
+
+                val tileDir = File(context.cacheDir, "astrafit_tiles_v2/$bucket/$z/$x")
                 val diskFile = File(tileDir, "$y.png")
 
                 if (diskFile.exists() && diskFile.length() > 100) {
@@ -113,21 +135,16 @@ private object MapTileLoader {
     }
 
     private fun buildCandidateUrls(style: MapTileStyle, z: Int, x: Int, y: Int): List<String> {
-        val sub = listOf("a", "b", "c", "d")[((x + y) and 3)]
+        val hotSub = listOf("a", "b", "c")[((x + y).mod(3))]
         return when (style) {
-            MapTileStyle.STREET -> listOf(
-                "https://$sub.basemaps.cartocdn.com/rastertiles/voyager/$z/$x/$y@2x.png",
+            MapTileStyle.STREET, MapTileStyle.DARK -> listOf(
+                "https://tile.openstreetmap.org/$z/$x/$y.png",
                 "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/$z/$y/$x",
-                "https://tile.openstreetmap.org/$z/$x/$y.png"
-            )
-            MapTileStyle.DARK -> listOf(
-                "https://$sub.basemaps.cartocdn.com/dark_all/$z/$x/$y@2x.png",
-                "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/$z/$y/$x",
-                "https://tile.openstreetmap.org/$z/$x/$y.png"
+                "https://$hotSub.tile.openstreetmap.fr/hot/$z/$x/$y.png"
             )
             MapTileStyle.SATELLITE -> listOf(
                 "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x",
-                "https://$sub.basemaps.cartocdn.com/rastertiles/voyager/$z/$x/$y@2x.png"
+                "https://tile.openstreetmap.org/$z/$x/$y.png"
             )
         }
     }
@@ -137,7 +154,10 @@ private object MapTileLoader {
         return try {
             conn = URL(urlStr).openConnection() as HttpURLConnection
             conn.requestMethod = "GET"
-            conn.setRequestProperty("User-Agent", "AstraFit-Android/1.0 (com.meyastra.astrafit)")
+            conn.setRequestProperty(
+                "User-Agent",
+                "AstraFit/1.0 (Android; com.meyastra.astrafit)"
+            )
             conn.setRequestProperty("Accept", "image/png,image/jpeg,image/*")
             conn.connectTimeout = 8000
             conn.readTimeout = 8000
@@ -298,14 +318,15 @@ fun NativeInteractiveStreetMap(
                 )
             }
 
-            // Draw real map tiles
+            // Draw real keyless map tiles
+            val tileColorFilter = if (mapStyle == MapTileStyle.DARK) DarkMapColorFilter else null
             for (tx in minTx..maxTx) {
                 val wrappedTx = ((tx % maxTileIndex) + maxTileIndex) % maxTileIndex
                 val leftPx = ((width / 2.0) + (tx - centerTileX) * renderTilePx).roundToInt()
 
                 for (ty in minTy..maxTy) {
                     val topPx = ((height / 2.0) + (ty - centerTileY) * renderTilePx).roundToInt()
-                    val tileKey = "${mapStyle.folderKey}_${tileZ}_${wrappedTx}_${ty}"
+                    val tileKey = "${mapStyle.cacheBucket}_${tileZ}_${wrappedTx}_${ty}"
                     val cached = MapTileLoader.getCached(tileKey)
 
                     if (cached != null && !cached.isRecycled) {
@@ -313,7 +334,8 @@ fun NativeInteractiveStreetMap(
                         drawImage(
                             image = cached.asImageBitmap(),
                             dstOffset = IntOffset(leftPx, topPx),
-                            dstSize = IntSize(sizeInt, sizeInt)
+                            dstSize = IntSize(sizeInt, sizeInt),
+                            colorFilter = tileColorFilter
                         )
                     } else {
                         scope.launch {
@@ -361,7 +383,7 @@ fun NativeInteractiveStreetMap(
                     )
                 )
 
-                // Crisp high-contrast dashed track line (matching reference photo style)
+                // Crisp high-contrast dashed track line
                 drawPath(
                     path = trackPath,
                     color = if (mapStyle == MapTileStyle.STREET) Color(0xFF141414) else AstraLime,
