@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -11,6 +12,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -31,7 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
@@ -164,7 +166,7 @@ private object MapTileLoader {
             conn.requestMethod = "GET"
             conn.setRequestProperty(
                 "User-Agent",
-                "AstraFit/1.0 (Android; com.meyastra.astrafit)"
+                "AstraFit/1.2 (Android; com.meyastra.astrafit)"
             )
             conn.setRequestProperty("Accept", "image/png,image/jpeg,image/*")
             conn.connectTimeout = 8000
@@ -193,11 +195,13 @@ fun NativeInteractiveStreetMap(
     mapStyle: MapTileStyle,
     recenterTrigger: Int,
     zoomDeltaTrigger: Pair<Int, Double>,
+    replayRouteTrigger: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    val reducedMotion = rememberReducedMotion()
 
     val tileSizePx = remember(density) { with(density) { 256.dp.toPx().toDouble() } }
 
@@ -209,6 +213,28 @@ fun NativeInteractiveStreetMap(
     }
     var zoom by remember { mutableDoubleStateOf(15.5) }
     var tileRedrawTick by remember { mutableIntStateOf(0) }
+
+    // Self-drawing route animation progress (0f -> 1f on screen open, new route, or replay)
+    val routeStartKey = remember(points.firstOrNull()) {
+        points.firstOrNull()?.let { "${it.latitude},${it.longitude}" } ?: ""
+    }
+    val routeDrawAnim = remember { Animatable(if (reducedMotion) 1f else 0f) }
+
+    LaunchedEffect(routeStartKey, points.size >= 2, replayRouteTrigger, reducedMotion) {
+        if (points.size < 2) {
+            routeDrawAnim.snapTo(1f)
+            return@LaunchedEffect
+        }
+        if (reducedMotion) {
+            routeDrawAnim.snapTo(1f)
+        } else {
+            routeDrawAnim.snapTo(0f)
+            routeDrawAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 1150, easing = FastOutSlowInEasing)
+            )
+        }
+    }
 
     fun fitToTrackOrLocation() {
         when {
@@ -224,7 +250,6 @@ fun NativeInteractiveStreetMap(
 
                 val targetZoom = (ln(360.0 / (maxSpan * 2.4)) / ln(2.0)).coerceIn(11.0, 17.2)
                 zoom = targetZoom
-                // Offset center slightly south so the track stays visible above the bottom telemetry card
                 centerLat = (minLat + maxLat) / 2.0 - (latSpan * 0.22)
                 centerLng = (minLng + maxLng) / 2.0
             }
@@ -241,12 +266,10 @@ fun NativeInteractiveStreetMap(
         }
     }
 
-    // Auto-center when track points arrive or recenter button is pressed
     LaunchedEffect(points.size, currentLat, currentLng, recenterTrigger) {
         fitToTrackOrLocation()
     }
 
-    // Handle +/- zoom buttons
     LaunchedEffect(zoomDeltaTrigger.first) {
         if (zoomDeltaTrigger.first > 0) {
             zoom = (zoom + zoomDeltaTrigger.second).coerceIn(3.0, 18.0)
@@ -255,7 +278,7 @@ fun NativeInteractiveStreetMap(
 
     val animatedZoomFloat by animateFloatAsState(
         targetValue = zoom.toFloat(),
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 220, easing = FastOutSlowInEasing),
         label = "mapZoomAnim"
     )
     val renderZoom = animatedZoomFloat.toDouble()
@@ -277,6 +300,8 @@ fun NativeInteractiveStreetMap(
         MapTileStyle.SATELLITE -> Color(0xFF1A221C)
     }
 
+    val pathMeasure = remember { PathMeasure() }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -296,7 +321,6 @@ fun NativeInteractiveStreetMap(
             }
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            // Read tick so Compose redraws when async tiles finish loading
             val unusedTick = tileRedrawTick
             if (unusedTick < 0) return@Canvas
 
@@ -319,7 +343,6 @@ fun NativeInteractiveStreetMap(
             val minTy = (floor(centerTileY).toInt() - halfRows).coerceIn(0, maxTileIndex - 1)
             val maxTy = (floor(centerTileY).toInt() + halfRows).coerceIn(0, maxTileIndex - 1)
 
-            // Draw subtle grid while tiles stream in
             val gridLineColor = if (mapStyle == MapTileStyle.STREET) {
                 Color(0xFFD5DFD1)
             } else {
@@ -344,7 +367,7 @@ fun NativeInteractiveStreetMap(
                 )
             }
 
-            // Draw real keyless map tiles
+            // Keyless OpenStreetMap + Esri tiles
             val tileColorFilter = if (mapStyle == MapTileStyle.DARK) DarkMapColorFilter else null
             for (tx in minTx..maxTx) {
                 val wrappedTx = ((tx % maxTileIndex) + maxTileIndex) % maxTileIndex
@@ -374,7 +397,7 @@ fun NativeInteractiveStreetMap(
                 }
             }
 
-            // Project & draw real GPS route polyline + start & athlete markers
+            // Project & draw self-drawing GPS route polyline + start & end markers
             val worldPx = tileSizePx * 2.0.pow(renderZoom)
             val centerWorldX = lngToWorldX(centerLng, worldPx)
             val centerWorldY = latToWorldY(centerLat, worldPx)
@@ -387,20 +410,33 @@ fun NativeInteractiveStreetMap(
 
             if (points.size >= 2) {
                 val projected = points.map { project(it.latitude, it.longitude) }
-                val trackPath = Path().apply {
+                val fullPath = Path().apply {
                     moveTo(projected.first().x, projected.first().y)
                     for (i in 1 until projected.size) {
                         lineTo(projected[i].x, projected[i].y)
                     }
                 }
 
-                // Soft outer track glow
+                val drawFraction = routeDrawAnim.value.coerceIn(0f, 1f)
+                val visiblePath = if (drawFraction >= 0.999f) {
+                    fullPath
+                } else {
+                    val segment = Path()
+                    pathMeasure.setPath(fullPath, false)
+                    val len = pathMeasure.length
+                    if (len > 0f) {
+                        pathMeasure.getSegment(0f, len * drawFraction, segment, true)
+                    }
+                    segment
+                }
+
+                // Soft outer lime halo
                 drawPath(
-                    path = trackPath,
+                    path = visiblePath,
                     color = if (mapStyle == MapTileStyle.STREET) {
-                        AstraLime.copy(alpha = 0.65f)
+                        AstraLime.copy(alpha = 0.72f)
                     } else {
-                        AstraLime.copy(alpha = 0.35f)
+                        AstraLime.copy(alpha = 0.36f)
                     },
                     style = Stroke(
                         width = 11.dp.toPx(),
@@ -409,42 +445,52 @@ fun NativeInteractiveStreetMap(
                     )
                 )
 
-                // Crisp high-contrast dashed track line
+                // Crisp high-contrast animated route line
                 drawPath(
-                    path = trackPath,
-                    color = if (mapStyle == MapTileStyle.STREET) Color(0xFF141414) else AstraLime,
+                    path = visiblePath,
+                    color = if (mapStyle == MapTileStyle.STREET) Color(0xFF121411) else AstraLime,
                     style = Stroke(
-                        width = 3.8.dp.toPx(),
+                        width = 4.dp.toPx(),
                         cap = StrokeCap.Round,
-                        join = StrokeJoin.Round,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(22f, 14f), 0f)
+                        join = StrokeJoin.Round
                     )
                 )
 
                 // Start point marker
                 val startPt = projected.first()
-                drawCircle(color = Color(0xFF141414), radius = 8.dp.toPx(), center = startPt)
+                drawCircle(color = Color(0xFF121411), radius = 8.5.dp.toPx(), center = startPt)
                 drawCircle(color = Color.White, radius = 4.5.dp.toPx(), center = startPt)
 
-                // End / live current position marker with animated sonar halo
-                val endPt = projected.last()
-                val sonarRadius = (12f + 22f * sonarProgress).dp.toPx()
-                val sonarAlpha = (1f - sonarProgress) * 0.45f
-                drawCircle(color = AstraLime.copy(alpha = sonarAlpha), radius = sonarRadius, center = endPt)
-                drawCircle(color = AstraLime.copy(alpha = 0.28f), radius = 16.dp.toPx(), center = endPt)
-                drawCircle(color = Color(0xFF141414), radius = 10.dp.toPx(), center = endPt)
-                drawCircle(color = AstraLime, radius = 6.dp.toPx(), center = endPt)
+                // Animated head / End marker
+                val headPos = if (drawFraction >= 0.999f) {
+                    projected.last()
+                } else {
+                    pathMeasure.setPath(fullPath, false)
+                    val len = pathMeasure.length
+                    if (len > 0f) pathMeasure.getPosition(len * drawFraction) else projected.last()
+                }
+
+                if (!reducedMotion && drawFraction >= 0.98f) {
+                    val sonarRadius = (12f + 22f * sonarProgress).dp.toPx()
+                    val sonarAlpha = (1f - sonarProgress) * 0.45f
+                    drawCircle(color = AstraLime.copy(alpha = sonarAlpha), radius = sonarRadius, center = headPos)
+                }
+                drawCircle(color = AstraLime.copy(alpha = 0.28f), radius = 15.dp.toPx(), center = headPos)
+                drawCircle(color = Color(0xFF121411), radius = 9.5.dp.toPx(), center = headPos)
+                drawCircle(color = AstraLime, radius = 5.5.dp.toPx(), center = headPos)
             } else {
                 val singleLat = points.firstOrNull()?.latitude ?: currentLat
                 val singleLng = points.firstOrNull()?.longitude ?: currentLng
                 if (singleLat != null && singleLng != null) {
                     val pt = project(singleLat, singleLng)
-                    val sonarRadius = (12f + 24f * sonarProgress).dp.toPx()
-                    val sonarAlpha = (1f - sonarProgress) * 0.45f
-                    drawCircle(color = AstraLime.copy(alpha = sonarAlpha), radius = sonarRadius, center = pt)
-                    drawCircle(color = AstraLime.copy(alpha = 0.25f), radius = 18.dp.toPx(), center = pt)
-                    drawCircle(color = Color(0xFF141414), radius = 10.dp.toPx(), center = pt)
-                    drawCircle(color = AstraLime, radius = 6.dp.toPx(), center = pt)
+                    if (!reducedMotion) {
+                        val sonarRadius = (12f + 24f * sonarProgress).dp.toPx()
+                        val sonarAlpha = (1f - sonarProgress) * 0.45f
+                        drawCircle(color = AstraLime.copy(alpha = sonarAlpha), radius = sonarRadius, center = pt)
+                    }
+                    drawCircle(color = AstraLime.copy(alpha = 0.25f), radius = 17.dp.toPx(), center = pt)
+                    drawCircle(color = Color(0xFF121411), radius = 9.5.dp.toPx(), center = pt)
+                    drawCircle(color = AstraLime, radius = 5.5.dp.toPx(), center = pt)
                 }
             }
         }

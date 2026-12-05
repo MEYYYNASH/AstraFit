@@ -10,6 +10,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -60,6 +61,8 @@ import com.meyastra.astrafit.data.AstraFitRepository
 import com.meyastra.astrafit.ui.components.AppTab
 import com.meyastra.astrafit.ui.components.AstraFitBottomNavigation
 import com.meyastra.astrafit.ui.components.AstraFitNavigationRail
+import com.meyastra.astrafit.ui.components.QuickLogActivitySheet
+import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.screens.ActivityScreen
 import com.meyastra.astrafit.ui.screens.HomeScreen
 import com.meyastra.astrafit.ui.screens.MapScreen
@@ -73,7 +76,6 @@ import com.meyastra.astrafit.ui.theme.AstraLightBackground
 import com.meyastra.astrafit.ui.theme.AstraLightCard
 import com.meyastra.astrafit.ui.theme.AstraLightPrimaryText
 import com.meyastra.astrafit.ui.theme.AstraLightSecondaryText
-import com.meyastra.astrafit.updater.UpdateDialog
 import com.meyastra.astrafit.viewmodel.AstraFitViewModel
 import com.meyastra.astrafit.viewmodel.UiState
 
@@ -94,6 +96,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AstraFitRootApp() {
+    val reducedMotion = rememberReducedMotion()
     var isDark by remember { mutableStateOf(false) }
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
@@ -122,7 +125,7 @@ fun AstraFitRootApp() {
     AstraFitTheme(isDark = isDark) {
         Crossfade(
             targetState = currentUser,
-            animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+            animationSpec = if (reducedMotion) snap() else tween(durationMillis = 300, easing = FastOutSlowInEasing),
             label = "authCrossfade"
         ) { user ->
             if (user == null) {
@@ -157,6 +160,7 @@ fun AstraFitAuthenticatedApp(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val reducedMotion = rememberReducedMotion()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val viewModel: AstraFitViewModel = viewModel(
@@ -182,6 +186,7 @@ fun AstraFitAuthenticatedApp(
     val gymDraftSets by viewModel.gymDraftSets.collectAsStateWithLifecycle()
     val aiCoachState by viewModel.aiCoachState.collectAsStateWithLifecycle()
     val updateCheckResult by viewModel.updateCheckResult.collectAsStateWithLifecycle()
+    val updateDownloadState by viewModel.updateDownloadState.collectAsStateWithLifecycle()
     val selectedCategoryIds by viewModel.selectedCategoryIds.collectAsStateWithLifecycle()
     val customCategoryTiles by viewModel.customCategoryTiles.collectAsStateWithLifecycle()
     val hiddenBuiltInIds by viewModel.hiddenBuiltInIds.collectAsStateWithLifecycle()
@@ -195,6 +200,7 @@ fun AstraFitAuthenticatedApp(
 
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var selectedActivityType by remember { mutableStateOf("Running") }
+    var showQuickLogSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     BackHandler(enabled = selectedTab != AppTab.HOME) {
@@ -209,31 +215,50 @@ fun AstraFitAuthenticatedApp(
         }
     }
 
+    val themeColorSpec = if (reducedMotion) snap<Color>() else tween(durationMillis = 260)
     val background by animateColorAsState(
         targetValue = if (isDark) AstraDarkBackground else AstraLightBackground,
-        animationSpec = tween(durationMillis = 280),
+        animationSpec = themeColorSpec,
         label = "bgTheme"
     )
     val card by animateColorAsState(
         targetValue = if (isDark) AstraDarkCard else AstraLightCard,
-        animationSpec = tween(durationMillis = 280),
+        animationSpec = themeColorSpec,
         label = "cardTheme"
     )
     val textColor by animateColorAsState(
-        targetValue = if (isDark) Color.White else AstraLightPrimaryText,
-        animationSpec = tween(durationMillis = 280),
+        targetValue = if (isDark) Color(0xFFF7F9F5) else AstraLightPrimaryText,
+        animationSpec = themeColorSpec,
         label = "textTheme"
     )
     val secondary by animateColorAsState(
         targetValue = if (isDark) AstraDarkSecondaryText else AstraLightSecondaryText,
-        animationSpec = tween(durationMillis = 280),
+        animationSpec = themeColorSpec,
         label = "secondaryTheme"
     )
 
-    UpdateDialog(
-        result = updateCheckResult,
-        onDismiss = { viewModel.dismissUpdateDialog() }
-    )
+    if (showQuickLogSheet) {
+        QuickLogActivitySheet(
+            isDark = isDark,
+            onDismiss = { showQuickLogSheet = false },
+            onSaveActivity = { type, title, dist, dur, kcal, steps, notes ->
+                viewModel.logQuickActivitySession(
+                    activityType = type,
+                    title = title,
+                    distanceKm = dist,
+                    durationMinutes = dur,
+                    caloriesKcal = kcal,
+                    stepsCount = steps,
+                    notes = notes
+                )
+            },
+            onStartLiveTracker = { type ->
+                selectedActivityType = type
+                viewModel.selectLiveActivityType(type)
+                selectedTab = AppTab.ACTIVITY
+            }
+        )
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWideScreen = maxWidth >= 600.dp
@@ -251,9 +276,7 @@ fun AstraFitAuthenticatedApp(
                         textColor = textColor,
                         secondaryColor = secondary,
                         onSelectTab = { selectedTab = it },
-                        onQuickActionClick = {
-                            selectedTab = if (selectedTab == AppTab.ACTIVITY) AppTab.MAP else AppTab.ACTIVITY
-                        }
+                        onQuickActionClick = { showQuickLogSheet = true }
                     )
                 }
             }
@@ -281,181 +304,197 @@ fun AstraFitAuthenticatedApp(
                     AnimatedContent(
                         targetState = selectedTab,
                         transitionSpec = {
-                            val forward = targetState.ordinal >= initialState.ordinal
-                            val slideOffset = { fullWidth: Int ->
-                                if (forward) (fullWidth * 0.08f).toInt() else -(fullWidth * 0.08f).toInt()
+                            if (reducedMotion) {
+                                fadeIn(snap()) togetherWith fadeOut(snap())
+                            } else {
+                                val forward = targetState.ordinal >= initialState.ordinal
+                                val slideOffset = { fullWidth: Int ->
+                                    if (forward) (fullWidth * 0.08f).toInt() else -(fullWidth * 0.08f).toInt()
+                                }
+                                (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(tween(240, easing = FastOutSlowInEasing), slideOffset))
+                                    .togetherWith(
+                                        fadeOut(tween(150, easing = FastOutSlowInEasing)) +
+                                            slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { fullWidth ->
+                                                if (forward) -(fullWidth * 0.05f).toInt() else (fullWidth * 0.05f).toInt()
+                                            }
+                                    )
                             }
-                            (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
-                                slideInHorizontally(tween(240, easing = FastOutSlowInEasing), slideOffset))
-                                .togetherWith(
-                                    fadeOut(tween(150, easing = FastOutSlowInEasing)) +
-                                        slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { fullWidth ->
-                                            if (forward) -(fullWidth * 0.05f).toInt() else (fullWidth * 0.05f).toInt()
-                                        }
-                                )
                         },
                         label = "tabContentTransition"
                     ) { tab ->
                         when (tab) {
-                        AppTab.HOME -> HomeScreen(
-                            background = background,
-                            card = card,
-                            text = textColor,
-                            secondary = secondary,
-                            isDark = isDark,
-                            workouts = workoutsList,
-                            profile = userProfile,
-                            liveSession = liveSession,
-                            categoryTiles = visibleCategoryTiles,
-                            selectedCategoryIds = selectedCategoryIds,
-                            isCategoryEditMode = isCategoryEditMode,
-                            onToggleCategory = { tileId ->
-                                viewModel.toggleCategorySelection(tileId)
-                                if (tileId in setOf("Running", "Gym", "Walking", "Cycling")) {
-                                    selectedActivityType = tileId
+                            AppTab.HOME -> HomeScreen(
+                                background = background,
+                                card = card,
+                                text = textColor,
+                                secondary = secondary,
+                                isDark = isDark,
+                                workouts = workoutsList,
+                                isWorkoutsLoading = workoutsState is UiState.Loading,
+                                profile = userProfile,
+                                liveSession = liveSession,
+                                categoryTiles = visibleCategoryTiles,
+                                selectedCategoryIds = selectedCategoryIds,
+                                isCategoryEditMode = isCategoryEditMode,
+                                onToggleCategory = { tileId ->
+                                    viewModel.toggleCategorySelection(tileId)
+                                    if (tileId in setOf("Running", "Gym", "Walking", "Cycling")) {
+                                        selectedActivityType = tileId
+                                    }
+                                },
+                                onToggleCategoryEditMode = {
+                                    viewModel.toggleCategoryEditMode()
+                                },
+                                onAddCustomCategory = { name, iconKey ->
+                                    viewModel.addCustomCategoryTile(name, iconKey)
+                                },
+                                onRemoveCategory = { tileId ->
+                                    viewModel.removeCategoryTile(tileId)
+                                },
+                                onStartWorkoutClick = {
+                                    selectedTab = AppTab.ACTIVITY
+                                },
+                                onOpenLiveMapClick = {
+                                    selectedTab = AppTab.MAP
                                 }
-                            },
-                            onToggleCategoryEditMode = {
-                                viewModel.toggleCategoryEditMode()
-                            },
-                            onAddCustomCategory = { name, iconKey ->
-                                viewModel.addCustomCategoryTile(name, iconKey)
-                            },
-                            onRemoveCategory = { tileId ->
-                                viewModel.removeCategoryTile(tileId)
-                            },
-                            onStartWorkoutClick = {
-                                selectedTab = AppTab.ACTIVITY
-                            },
-                            onOpenLiveMapClick = {
-                                selectedTab = AppTab.MAP
-                            }
-                        )
+                            )
 
-                        AppTab.ACTIVITY -> ActivityScreen(
-                            card = card,
-                            text = textColor,
-                            secondary = secondary,
-                            selectedActivityType = selectedActivityType,
-                            liveSession = liveSession,
-                            gymDraftSets = gymDraftSets,
-                            onSelectActivityType = { type ->
-                                selectedActivityType = type
-                                viewModel.selectLiveActivityType(type)
-                            },
-                            onStartGps = { hasPermission ->
-                                viewModel.selectLiveActivityType(selectedActivityType)
-                                viewModel.startGpsWorkout(context, hasPermission)
-                            },
-                            onPauseGps = { viewModel.pauseGpsWorkout() },
-                            onResumeGps = { hasPermission ->
-                                viewModel.resumeGpsWorkout(context, hasPermission)
-                            },
-                            onFinishGps = { customTitle ->
-                                viewModel.finishAndSaveGpsWorkout(customTitle)
-                            },
-                            onOpenMapScreen = { selectedTab = AppTab.MAP },
-                            onAddGymSet = { ex, s, r, w ->
-                                viewModel.addGymSetToDraft(ex, s, r, w)
-                            },
-                            onRemoveGymSet = { idx ->
-                                viewModel.removeGymSetFromDraft(idx)
-                            },
-                            onSaveGymWorkout = { title, dur, notes ->
-                                viewModel.saveGymWorkoutSession(title, dur, notes)
-                            },
-                            onLogQuickSession = { type, title, dist, dur, kcal, steps, notes ->
-                                viewModel.logQuickActivitySession(
-                                    activityType = type,
-                                    title = title,
-                                    distanceKm = dist,
-                                    durationMinutes = dur,
-                                    caloriesKcal = kcal,
-                                    stepsCount = steps,
-                                    notes = notes
-                                )
-                            }
-                        )
+                            AppTab.ACTIVITY -> ActivityScreen(
+                                card = card,
+                                text = textColor,
+                                secondary = secondary,
+                                selectedActivityType = selectedActivityType,
+                                liveSession = liveSession,
+                                gymDraftSets = gymDraftSets,
+                                onSelectActivityType = { type ->
+                                    selectedActivityType = type
+                                    viewModel.selectLiveActivityType(type)
+                                },
+                                onStartGps = { hasPermission ->
+                                    viewModel.selectLiveActivityType(selectedActivityType)
+                                    viewModel.startGpsWorkout(context, hasPermission)
+                                },
+                                onPauseGps = { viewModel.pauseGpsWorkout() },
+                                onResumeGps = { hasPermission ->
+                                    viewModel.resumeGpsWorkout(context, hasPermission)
+                                },
+                                onFinishGps = { customTitle ->
+                                    viewModel.finishAndSaveGpsWorkout(customTitle)
+                                },
+                                onOpenMapScreen = { selectedTab = AppTab.MAP },
+                                onAddGymSet = { ex, s, r, w ->
+                                    viewModel.addGymSetToDraft(ex, s, r, w)
+                                },
+                                onRemoveGymSet = { idx ->
+                                    viewModel.removeGymSetFromDraft(idx)
+                                },
+                                onSaveGymWorkout = { title, dur, notes ->
+                                    viewModel.saveGymWorkoutSession(title, dur, notes)
+                                },
+                                onLogQuickSession = { type, title, dist, dur, kcal, steps, notes ->
+                                    viewModel.logQuickActivitySession(
+                                        activityType = type,
+                                        title = title,
+                                        distanceKm = dist,
+                                        durationMinutes = dur,
+                                        caloriesKcal = kcal,
+                                        stepsCount = steps,
+                                        notes = notes
+                                    )
+                                }
+                            )
 
-                        AppTab.MAP -> MapScreen(
-                            card = card,
-                            text = textColor,
-                            secondary = secondary,
-                            isDark = isDark,
-                            liveSession = liveSession,
-                            recentWorkouts = workoutsList,
-                            onStartGps = { hasPermission ->
-                                viewModel.startGpsWorkout(context, hasPermission)
-                            },
-                            onPauseGps = {
-                                viewModel.pauseGpsWorkout()
-                            },
-                            onResumeGps = { hasPermission ->
-                                viewModel.resumeGpsWorkout(context, hasPermission)
-                            },
-                            onFinishGps = {
-                                viewModel.finishAndSaveGpsWorkout()
-                            },
-                            onRefreshCurrentLocation = {
-                                viewModel.refreshCurrentGpsFix(context)
-                            }
-                        )
+                            AppTab.MAP -> MapScreen(
+                                card = card,
+                                text = textColor,
+                                secondary = secondary,
+                                isDark = isDark,
+                                liveSession = liveSession,
+                                recentWorkouts = workoutsList,
+                                onStartGps = { hasPermission ->
+                                    viewModel.startGpsWorkout(context, hasPermission)
+                                },
+                                onPauseGps = {
+                                    viewModel.pauseGpsWorkout()
+                                },
+                                onResumeGps = { hasPermission ->
+                                    viewModel.resumeGpsWorkout(context, hasPermission)
+                                },
+                                onFinishGps = {
+                                    viewModel.finishAndSaveGpsWorkout()
+                                },
+                                onRefreshCurrentLocation = {
+                                    viewModel.refreshCurrentGpsFix(context)
+                                }
+                            )
 
-                        AppTab.PROGRESS -> ProgressScreen(
-                            card = card,
-                            text = textColor,
-                            secondary = secondary,
-                            isDark = isDark,
-                            workoutsState = workoutsState,
-                            profile = userProfile,
-                            selectedCategoryIds = selectedCategoryIds,
-                            aiCoachState = aiCoachState,
-                            onRequestAiCoach = { question ->
-                                viewModel.generateAiCoachInsights(question)
-                            },
-                            onDeleteWorkout = { workoutId ->
-                                viewModel.deleteWorkout(workoutId)
-                            },
-                            onEditGoalClick = {
-                                selectedTab = AppTab.PROFILE
-                            }
-                        )
+                            AppTab.PROGRESS -> ProgressScreen(
+                                card = card,
+                                text = textColor,
+                                secondary = secondary,
+                                isDark = isDark,
+                                workoutsState = workoutsState,
+                                profile = userProfile,
+                                selectedCategoryIds = selectedCategoryIds,
+                                aiCoachState = aiCoachState,
+                                onRequestAiCoach = { question ->
+                                    viewModel.generateAiCoachInsights(question)
+                                },
+                                onDeleteWorkout = { workoutId ->
+                                    viewModel.deleteWorkout(workoutId)
+                                },
+                                onEditGoalClick = {
+                                    selectedTab = AppTab.PROFILE
+                                }
+                            )
 
-                        AppTab.PROFILE -> ProfileScreen(
-                            card = card,
-                            text = textColor,
-                            secondary = secondary,
-                            isDark = isDark,
-                            userEmail = userEmail,
-                            profile = userProfile,
-                            updateCheckResult = updateCheckResult,
-                            onThemeChange = onThemeChange,
-                            onSaveProfile = { name, distGoal, kcalGoal, owner, repo, channel ->
-                                viewModel.saveUserProfileSettings(
-                                    displayName = name,
-                                    weeklyDistanceGoalKm = distGoal,
-                                    weeklyCalorieGoalKcal = kcalGoal,
-                                    githubOwner = owner,
-                                    githubRepo = repo,
-                                    releaseChannel = channel
-                                )
-                            },
-                            onCheckForUpdate = { owner, repo ->
-                                viewModel.checkForGitHubUpdate(
-                                    currentVersionCode = BuildConfig.VERSION_CODE,
-                                    currentVersionName = BuildConfig.VERSION_NAME,
-                                    ownerOverride = owner,
-                                    repoOverride = repo
-                                )
-                            },
-                            onSignOut = {
-                                signOutUser(
-                                    credentialManager = credentialManager,
-                                    scope = scope,
-                                    onSignOutComplete = onSignedOut
-                                )
-                            }
-                        )
+                            AppTab.PROFILE -> ProfileScreen(
+                                card = card,
+                                text = textColor,
+                                secondary = secondary,
+                                isDark = isDark,
+                                userEmail = userEmail,
+                                profile = userProfile,
+                                updateCheckResult = updateCheckResult,
+                                updateDownloadState = updateDownloadState,
+                                onThemeChange = onThemeChange,
+                                onSaveProfile = { name, distGoal, kcalGoal, owner, repo, channel ->
+                                    viewModel.saveUserProfileSettings(
+                                        displayName = name,
+                                        weeklyDistanceGoalKm = distGoal,
+                                        weeklyCalorieGoalKcal = kcalGoal,
+                                        githubOwner = owner,
+                                        githubRepo = repo,
+                                        releaseChannel = channel
+                                    )
+                                },
+                                onChannelChange = { channel ->
+                                    viewModel.updateReleaseChannel(channel)
+                                },
+                                onCheckForUpdate = { owner, repo, channel ->
+                                    viewModel.checkForGitHubUpdate(
+                                        currentVersionCode = BuildConfig.VERSION_CODE,
+                                        currentVersionName = BuildConfig.VERSION_NAME,
+                                        ownerOverride = owner,
+                                        repoOverride = repo,
+                                        channelOverride = channel
+                                    )
+                                },
+                                onDownloadUpdate = { releaseInfo ->
+                                    viewModel.downloadReleaseApk(context, releaseInfo)
+                                },
+                                onInstallUpdate = {
+                                    viewModel.installDownloadedApk(context)
+                                },
+                                onSignOut = {
+                                    signOutUser(
+                                        credentialManager = credentialManager,
+                                        scope = scope,
+                                        onSignOutComplete = onSignedOut
+                                    )
+                                }
+                            )
                         }
                     }
                 }

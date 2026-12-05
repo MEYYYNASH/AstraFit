@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,16 +30,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.DirectionsRun
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DirectionsRun
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -72,6 +74,7 @@ import com.meyastra.astrafit.data.models.WorkoutSession
 import com.meyastra.astrafit.ui.components.LivePulseDot
 import com.meyastra.astrafit.ui.components.MapTileStyle
 import com.meyastra.astrafit.ui.components.NativeInteractiveStreetMap
+import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.theme.AstraLime
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
@@ -92,6 +95,7 @@ fun MapScreen(
     onRefreshCurrentLocation: () -> Unit
 ) {
     val context = LocalContext.current
+    val reducedMotion = rememberReducedMotion()
     var hasLocationPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
@@ -127,6 +131,7 @@ fun MapScreen(
         mutableStateOf(if (isDark) MapTileStyle.DARK else MapTileStyle.STREET)
     }
     var recenterTrigger by remember { mutableIntStateOf(0) }
+    var replayRouteTrigger by remember { mutableIntStateOf(0) }
     var zoomDeltaTrigger by remember { mutableStateOf(0 to 0.0) }
 
     val latestSavedWorkout = remember(recentWorkouts) {
@@ -172,14 +177,13 @@ fun MapScreen(
             .padding(horizontal = 18.dp, vertical = 12.dp)
             .testTag("map_screen_column")
     ) {
-        // Real Native Street / Satellite / Dark Interactive Map Container
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .clip(RoundedCornerShape(28.dp))
                 .border(
-                    width = 1.5.dp,
+                    width = 1.dp,
                     color = if (isDark) Color(0xFF2B3228) else Color(0xFFD5DCD0),
                     shape = RoundedCornerShape(28.dp)
                 )
@@ -192,10 +196,11 @@ fun MapScreen(
                 mapStyle = mapStyle,
                 recenterTrigger = recenterTrigger,
                 zoomDeltaTrigger = zoomDeltaTrigger,
+                replayRouteTrigger = replayRouteTrigger,
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Top Overlays: Live Status Pill + Map Style Switcher (left) and Recenter + Zoom (right)
+            // Top Overlays
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -210,7 +215,7 @@ fun MapScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = Color(0xFF141712).copy(alpha = 0.88f),
+                        color = Color(0xFF141613).copy(alpha = 0.90f),
                         shadowElevation = 6.dp
                     ) {
                         Row(
@@ -221,19 +226,19 @@ fun MapScreen(
                                 color = if (liveSession.trackerState == ActiveTrackerState.RUNNING) {
                                     AstraLime
                                 } else if (activePoints.isNotEmpty()) {
-                                    AstraLime.copy(alpha = 0.75f)
+                                    AstraLime.copy(alpha = 0.8f)
                                 } else {
-                                    Color(0xFF9BA294)
+                                    Color(0xFF969D90)
                                 },
                                 isPulsing = liveSession.trackerState == ActiveTrackerState.RUNNING,
-                                dotSize = 8.dp
+                                dotSize = 7.dp
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (liveSession.trackerState == ActiveTrackerState.RUNNING) {
-                                    "LIVE GPS • ${liveSession.activityType.uppercase()}"
+                                    "LIVE GPS · ${liveSession.activityType.uppercase()}"
                                 } else if (activePoints.isNotEmpty()) {
-                                    "RECORDED GPS TRACK (${activePoints.size} PTS)"
+                                    "LAST TRACK · ${activePoints.size} PTS"
                                 } else {
                                     liveSession.locationStatusMessage
                                 },
@@ -246,10 +251,10 @@ fun MapScreen(
                         }
                     }
 
-                    // Street / Satellite / Dark map layer switcher
+                    // Street / Sat / Dark keyless layer switcher
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = Color(0xFF141712).copy(alpha = 0.84f),
+                        color = Color(0xFF141613).copy(alpha = 0.88f),
                         shadowElevation = 4.dp
                     ) {
                         Row(
@@ -260,18 +265,21 @@ fun MapScreen(
                             MapStyleChip(
                                 label = "Street",
                                 selected = mapStyle == MapTileStyle.STREET,
+                                reducedMotion = reducedMotion,
                                 tag = "map_style_street",
                                 onClick = { mapStyle = MapTileStyle.STREET }
                             )
                             MapStyleChip(
                                 label = "Sat",
                                 selected = mapStyle == MapTileStyle.SATELLITE,
+                                reducedMotion = reducedMotion,
                                 tag = "map_style_satellite",
                                 onClick = { mapStyle = MapTileStyle.SATELLITE }
                             )
                             MapStyleChip(
                                 label = "Dark",
                                 selected = mapStyle == MapTileStyle.DARK,
+                                reducedMotion = reducedMotion,
                                 tag = "map_style_dark",
                                 onClick = { mapStyle = MapTileStyle.DARK }
                             )
@@ -281,14 +289,14 @@ fun MapScreen(
 
                 Spacer(modifier = Modifier.width(10.dp))
 
-                // Right column: Recenter GPS + Zoom +/- controls
+                // Right map controls
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFF141712).copy(alpha = 0.88f),
+                        color = Color(0xFF141613).copy(alpha = 0.90f),
                         shadowElevation = 6.dp
                     ) {
                         IconButton(
@@ -310,17 +318,39 @@ fun MapScreen(
                                 .testTag("recenter_gps_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.MyLocation,
-                                contentDescription = "Center on my real GPS location",
+                                imageVector = Icons.Outlined.MyLocation,
+                                contentDescription = "Center on GPS location",
                                 tint = AstraLime,
-                                modifier = Modifier.size(21.dp)
+                                modifier = Modifier.size(20.dp)
                             )
+                        }
+                    }
+
+                    if (activePoints.size >= 2) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFF141613).copy(alpha = 0.90f),
+                            shadowElevation = 6.dp
+                        ) {
+                            IconButton(
+                                onClick = { replayRouteTrigger++ },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("replay_route_animation_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Replay,
+                                    contentDescription = "Replay route animation",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
 
                     Surface(
                         shape = RoundedCornerShape(24.dp),
-                        color = Color(0xFF141712).copy(alpha = 0.88f),
+                        color = Color(0xFF141613).copy(alpha = 0.90f),
                         shadowElevation = 6.dp
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -333,7 +363,7 @@ fun MapScreen(
                                     .testTag("map_zoom_in_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Add,
+                                    imageVector = Icons.Outlined.Add,
                                     contentDescription = "Zoom in map",
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp)
@@ -352,7 +382,7 @@ fun MapScreen(
                                     .testTag("map_zoom_out_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Remove,
+                                    imageVector = Icons.Outlined.Remove,
                                     contentDescription = "Zoom out map",
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp)
@@ -363,27 +393,26 @@ fun MapScreen(
                 }
             }
 
-            // Bottom Sheet Card overlay inside Map
+            // Bottom Last Track Summary Card (28dp)
             Card(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isDark) Color(0xFF161914).copy(alpha = 0.96f) else Color.White.copy(alpha = 0.96f)
+                    containerColor = if (isDark) Color(0xFF171A15).copy(alpha = 0.96f) else Color.White.copy(alpha = 0.96f)
                 ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .padding(12.dp)
                     .testTag("live_map_telemetry_sheet")
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    // Sheet handle pill
+                Column(modifier = Modifier.padding(18.dp)) {
                     Box(
                         modifier = Modifier
-                            .width(38.dp)
+                            .width(36.dp)
                             .height(4.dp)
                             .clip(RoundedCornerShape(2.dp))
-                            .background(secondary.copy(alpha = 0.4f))
+                            .background(secondary.copy(alpha = 0.35f))
                             .align(Alignment.CenterHorizontally)
                     )
 
@@ -393,74 +422,50 @@ fun MapScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (isDark) Color(0xFF252B21) else Color(0xFFE9F2DF),
-                            modifier = Modifier.size(52.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(AstraLime),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.DirectionsRun,
-                                    contentDescription = null,
-                                    tint = if (isDark) AstraLime else Color(0xFF2E5710),
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Outlined.DirectionsRun,
+                                contentDescription = null,
+                                tint = Color(0xFF121411),
+                                modifier = Modifier.size(24.dp)
+                            )
                         }
 
                         Spacer(modifier = Modifier.width(12.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = if (liveSession.trackerState == ActiveTrackerState.RUNNING) {
-                                        "LIVE TRACKING"
-                                    } else if (latestSavedWorkout != null) {
-                                        "LAST ${latestSavedWorkout.activityType.uppercase()} TRACK"
-                                    } else {
-                                        "GPS TELEMETRY"
-                                    },
-                                    color = if (isDark) AstraLime else Color(0xFF3E7017),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = if (hasLocationPermission) "GPS READY" else "NO GPS PERM",
-                                        color = secondary,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(
-                                        imageVector = Icons.Default.BatteryChargingFull,
-                                        contentDescription = null,
-                                        tint = secondary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                            }
+                            Text(
+                                text = if (liveSession.trackerState == ActiveTrackerState.RUNNING) {
+                                    "LIVE TRACKING"
+                                } else if (latestSavedWorkout != null) {
+                                    "LAST ${latestSavedWorkout.activityType.uppercase()} SUMMARY"
+                                } else {
+                                    "ROUTE SUMMARY"
+                                },
+                                color = secondary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.2.sp
+                            )
 
                             Text(
                                 text = when (liveSession.trackerState) {
-                                    ActiveTrackerState.RUNNING -> "Active on a ${liveSession.activityType} track."
-                                    ActiveTrackerState.PAUSED -> "${liveSession.activityType} session paused."
+                                    ActiveTrackerState.RUNNING -> "Tracking ${liveSession.activityType}"
+                                    ActiveTrackerState.PAUSED -> "${liveSession.activityType} paused"
                                     ActiveTrackerState.IDLE -> {
-                                        if (latestSavedWorkout != null) {
-                                            latestSavedWorkout.title.ifBlank { "Last recorded GPS track" }
-                                        } else {
-                                            "Ready to record real GPS route."
-                                        }
+                                        latestSavedWorkout?.title?.ifBlank { "Last recorded route" }
+                                            ?: "Ready for GPS route"
                                     }
                                 },
                                 color = text,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
+                                fontSize = 16.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -469,12 +474,12 @@ fun MapScreen(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
-                                        imageVector = Icons.Default.Schedule,
+                                        imageVector = Icons.Outlined.Schedule,
                                         contentDescription = null,
                                         tint = secondary,
                                         modifier = Modifier.size(14.dp)
@@ -490,16 +495,16 @@ fun MapScreen(
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
-                                        imageVector = Icons.Default.LocationOn,
+                                        imageVector = Icons.Outlined.Place,
                                         contentDescription = null,
-                                        tint = if (isDark) AstraLime else Color(0xFF3E7017),
+                                        tint = secondary,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
                                     Text(
                                         text = String.format(
                                             Locale.US,
-                                            "%.2f km • %s",
+                                            "%.2f km · %s",
                                             displayDistanceKm,
                                             displayPace
                                         ),
@@ -517,135 +522,139 @@ fun MapScreen(
                     AnimatedContent(
                         targetState = liveSession.trackerState,
                         transitionSpec = {
-                            fadeIn(tween(200)) togetherWith fadeOut(tween(150))
+                            if (reducedMotion) {
+                                fadeIn(snap()) togetherWith fadeOut(snap())
+                            } else {
+                                fadeIn(tween(200)) togetherWith fadeOut(tween(150))
+                            }
                         },
                         label = "mapTrackerButtons"
                     ) { trackerState ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             when (trackerState) {
-                            ActiveTrackerState.IDLE -> {
-                                Button(
-                                    onClick = {
-                                        if (hasLocationPermission) {
-                                            onStartGps(true)
-                                        } else {
-                                            permissionLauncher.launch(
-                                                arrayOf(
-                                                    Manifest.permission.ACCESS_FINE_LOCATION,
-                                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                ActiveTrackerState.IDLE -> {
+                                    Button(
+                                        onClick = {
+                                            if (hasLocationPermission) {
+                                                onStartGps(true)
+                                            } else {
+                                                permissionLauncher.launch(
+                                                    arrayOf(
+                                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                                    )
                                                 )
-                                            )
-                                        }
-                                    },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (isDark) AstraLime else Color(0xFF141414),
-                                        contentColor = if (isDark) Color.Black else Color.White
-                                    ),
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("map_start_gps_button")
-                                ) {
-                                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Start Real GPS Track", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = AstraLime,
+                                            contentColor = Color(0xFF121411)
+                                        ),
+                                        shape = RoundedCornerShape(18.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .testTag("map_start_gps_button")
+                                    ) {
+                                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Start GPS Track", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                }
+
+                                ActiveTrackerState.RUNNING -> {
+                                    OutlinedButton(
+                                        onClick = onPauseGps,
+                                        shape = RoundedCornerShape(18.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .testTag("map_pause_gps_button")
+                                    ) {
+                                        Icon(Icons.Outlined.Pause, contentDescription = null, tint = text, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Pause", color = text, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                                    }
+                                    Button(
+                                        onClick = onFinishGps,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = AstraLime,
+                                            contentColor = Color(0xFF121411)
+                                        ),
+                                        shape = RoundedCornerShape(18.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .testTag("map_finish_gps_button")
+                                    ) {
+                                        Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Finish", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                                    }
+                                }
+
+                                ActiveTrackerState.PAUSED -> {
+                                    OutlinedButton(
+                                        onClick = { onResumeGps(hasLocationPermission) },
+                                        shape = RoundedCornerShape(18.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = text, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Resume", color = text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                    Button(
+                                        onClick = onFinishGps,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = AstraLime,
+                                            contentColor = Color(0xFF121411)
+                                        ),
+                                        shape = RoundedCornerShape(18.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Save", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
                                 }
                             }
 
-                            ActiveTrackerState.RUNNING -> {
-                                OutlinedButton(
-                                    onClick = onPauseGps,
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("map_pause_gps_button")
-                                ) {
-                                    Icon(Icons.Default.Pause, contentDescription = null, tint = text, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Pause", color = text, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
-                                }
-                                Button(
-                                    onClick = onFinishGps,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = AstraLime,
-                                        contentColor = Color.Black
-                                    ),
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("map_finish_gps_button")
-                                ) {
-                                    Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Finish", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
-                                }
+                            OutlinedButton(
+                                onClick = {
+                                    val targetLat = activePoints.lastOrNull()?.latitude ?: liveSession.lastKnownLat
+                                    val targetLng = activePoints.lastOrNull()?.longitude ?: liveSession.lastKnownLng
+                                    val uri = if (targetLat != null && targetLng != null) {
+                                        Uri.parse("geo:$targetLat,$targetLng?q=$targetLat,$targetLng(AstraFit+GPS+Track)")
+                                    } else {
+                                        Uri.parse("geo:0,0?q=running+track")
+                                    }
+                                    val mapIntent = Intent(Intent.ACTION_VIEW, uri)
+                                    try {
+                                        context.startActivity(mapIntent)
+                                    } catch (_: Exception) {
+                                        val browserIntent = Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse("https://www.google.com/maps")
+                                        )
+                                        context.startActivity(browserIntent)
+                                    }
+                                },
+                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("launch_google_maps_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.OpenInNew,
+                                    contentDescription = "Open external maps",
+                                    tint = text,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
-
-                            ActiveTrackerState.PAUSED -> {
-                                OutlinedButton(
-                                    onClick = { onResumeGps(hasLocationPermission) },
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                ) {
-                                    Icon(Icons.Default.PlayArrow, contentDescription = null, tint = text, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Resume", color = text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                }
-                                Button(
-                                    onClick = onFinishGps,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = AstraLime,
-                                        contentColor = Color.Black
-                                    ),
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                ) {
-                                    Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Save Track", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                }
-                            }
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                val targetLat = activePoints.lastOrNull()?.latitude ?: liveSession.lastKnownLat
-                                val targetLng = activePoints.lastOrNull()?.longitude ?: liveSession.lastKnownLng
-                                val uri = if (targetLat != null && targetLng != null) {
-                                    Uri.parse("geo:$targetLat,$targetLng?q=$targetLat,$targetLng(AstraFit+GPS+Track)")
-                                } else {
-                                    Uri.parse("geo:0,0?q=running+track")
-                                }
-                                val mapIntent = Intent(Intent.ACTION_VIEW, uri)
-                                try {
-                                    context.startActivity(mapIntent)
-                                } catch (_: Exception) {
-                                    val browserIntent = Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://www.google.com/maps")
-                                    )
-                                    context.startActivity(browserIntent)
-                                }
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .height(48.dp)
-                                .testTag("launch_google_maps_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.LocationOn,
-                                contentDescription = "Open Google Maps App",
-                                tint = if (isDark) AstraLime else Color(0xFF141414),
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
                         }
                     }
                 }
@@ -658,17 +667,19 @@ fun MapScreen(
 private fun MapStyleChip(
     label: String,
     selected: Boolean,
+    reducedMotion: Boolean,
     tag: String,
     onClick: () -> Unit
 ) {
+    val spec = if (reducedMotion) snap<Color>() else tween(200)
     val bgColor by animateColorAsState(
         targetValue = if (selected) AstraLime else Color.Transparent,
-        animationSpec = tween(200),
+        animationSpec = spec,
         label = "mapStyleBg"
     )
     val contentColor by animateColorAsState(
-        targetValue = if (selected) Color.Black else Color.White.copy(alpha = 0.85f),
-        animationSpec = tween(200),
+        targetValue = if (selected) Color(0xFF121411) else Color.White.copy(alpha = 0.85f),
+        animationSpec = spec,
         label = "mapStyleText"
     )
 

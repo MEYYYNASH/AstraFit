@@ -1,6 +1,15 @@
 package com.meyastra.astrafit.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,26 +20,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.InstallMobile
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -48,9 +63,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.meyastra.astrafit.data.models.UserProfile
+import com.meyastra.astrafit.ui.components.AnimatedProgressRing
 import com.meyastra.astrafit.ui.components.StaggeredSection
+import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.theme.AstraLime
+import com.meyastra.astrafit.updater.ReleaseInfo
 import com.meyastra.astrafit.updater.UpdateCheckResult
+import com.meyastra.astrafit.updater.UpdateDownloadState
+import java.util.Locale
 
 @Composable
 fun ProfileScreen(
@@ -61,26 +81,30 @@ fun ProfileScreen(
     userEmail: String?,
     profile: UserProfile?,
     updateCheckResult: UpdateCheckResult,
+    updateDownloadState: UpdateDownloadState = UpdateDownloadState.Idle,
     onThemeChange: (Boolean) -> Unit,
     onSaveProfile: (String, Double, Long, String, String, String) -> Unit,
-    onCheckForUpdate: (String, String) -> Unit,
+    onChannelChange: (String) -> Unit = {},
+    onCheckForUpdate: (String, String, String) -> Unit,
+    onDownloadUpdate: (ReleaseInfo) -> Unit = {},
+    onInstallUpdate: () -> Unit = {},
     onSignOut: () -> Unit
 ) {
-    var displayName by remember { mutableStateOf(profile?.displayName ?: "AstraFit User") }
+    val reducedMotion = rememberReducedMotion()
+    var displayName by remember { mutableStateOf(profile?.displayName ?: "AstraFit Athlete") }
     var distanceGoal by remember { mutableStateOf((profile?.weeklyDistanceGoalKm ?: 25.0).toString()) }
     var calorieGoal by remember { mutableStateOf((profile?.weeklyCalorieGoalKcal ?: 2000L).toString()) }
-    var githubOwner by remember { mutableStateOf(profile?.githubOwner ?: "meyastra") }
-    var githubRepo by remember { mutableStateOf(profile?.githubRepo ?: "AstraFit") }
     var releaseChannel by remember { mutableStateOf(profile?.releaseChannel ?: "Stable") }
+
+    val githubOwner = profile?.githubOwner?.ifBlank { "meyastra" } ?: "meyastra"
+    val githubRepo = profile?.githubRepo?.ifBlank { "AstraFit" } ?: "AstraFit"
 
     LaunchedEffect(profile) {
         if (profile != null) {
             displayName = profile.displayName
             distanceGoal = profile.weeklyDistanceGoalKm.toString()
             calorieGoal = profile.weeklyCalorieGoalKcal.toString()
-            githubOwner = profile.githubOwner
-            githubRepo = profile.githubRepo
-            releaseChannel = profile.releaseChannel
+            releaseChannel = profile.releaseChannel.ifBlank { "Stable" }
         }
     }
 
@@ -91,34 +115,51 @@ fun ProfileScreen(
             .padding(20.dp)
             .testTag("profile_screen_column")
     ) {
+        // Header + Athlete Card
         StaggeredSection(delayMillis = 0) {
             Column {
                 Text(
-                    text = "Profile",
+                    text = "PROFILE",
+                    color = secondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp
+                )
+                Text(
+                    text = "Settings & Updates",
                     color = text,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold
                 )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
                 Card(
                     colors = CardDefaults.cardColors(containerColor = card),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(18.dp),
+                            .padding(20.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = "User Profile",
-                            tint = AstraLime,
-                            modifier = Modifier.size(38.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(CircleShape)
+                                .background(AstraLime),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Person,
+                                contentDescription = "User Profile",
+                                tint = Color(0xFF121411),
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
 
                         Spacer(modifier = Modifier.width(14.dp))
 
@@ -127,10 +168,10 @@ fun ProfileScreen(
                                 text = displayName,
                                 color = text,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 17.sp
+                                fontSize = 18.sp
                             )
                             Text(
-                                text = userEmail ?: "Your fitness profile",
+                                text = userEmail ?: "Synced with AstraFit Cloud",
                                 color = secondary,
                                 fontSize = 12.sp
                             )
@@ -140,250 +181,657 @@ fun ProfileScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
-        // Light / Dark Theme Toggle
+        // Theme Switch Card (28dp)
         StaggeredSection(delayMillis = 60) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = card),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(28.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp),
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.DarkMode,
-                        contentDescription = "Dark Theme Toggle",
-                        tint = AstraLime
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isDark) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
+                            contentDescription = "Appearance theme",
+                            tint = text,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
 
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(14.dp))
 
-                    Text(
-                        text = "Dark Theme",
-                        color = text,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Dark Theme",
+                            color = text,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp
+                        )
+                        Text(
+                            text = if (isDark) "Dark mode enabled" else "Soft off-white light theme",
+                            color = secondary,
+                            fontSize = 12.sp
+                        )
+                    }
 
                     Switch(
                         checked = isDark,
                         onCheckedChange = onThemeChange,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color(0xFF121411),
+                            checkedTrackColor = AstraLime
+                        ),
                         modifier = Modifier.testTag("dark_theme_switch")
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
-        // GitHub Releases & In-App Automatic APK Update System Card
+        // Dark Updates Card (meyastra/AstraFit, circular version / download percent ring, Stable & Beta, Download & Install)
         StaggeredSection(delayMillis = 120) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = card),
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("github_updater_card")
-            ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.SystemUpdate,
-                        contentDescription = "GitHub Update System",
-                        tint = AstraLime
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = "GitHub Releases Update System",
-                            color = text,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
-                        Text(
-                            text = "Installed: v${BuildConfig.VERSION_NAME} (Code ${BuildConfig.VERSION_CODE}) • com.meyastra.astrafit",
-                            color = secondary,
-                            fontSize = 11.sp
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = githubOwner,
-                        onValueChange = { githubOwner = it },
-                        label = { Text("GitHub Owner") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("github_owner_input")
-                    )
-                    OutlinedTextField(
-                        value = githubRepo,
-                        onValueChange = { githubRepo = it },
-                        label = { Text("Repository") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("github_repo_input")
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text("Channel:", color = secondary, fontSize = 12.sp)
-                    listOf("Stable", "Beta").forEach { channel ->
-                        FilterChip(
-                            selected = releaseChannel == channel,
-                            onClick = { releaseChannel = channel },
-                            label = { Text(channel, fontSize = 12.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = AstraLime.copy(alpha = 0.25f),
-                                selectedLabelColor = text
-                            )
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Button(
-                    onClick = { onCheckForUpdate(githubOwner, githubRepo) },
-                    enabled = updateCheckResult !is UpdateCheckResult.Checking,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AstraLime,
-                        contentColor = Color.Black
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("check_github_updates_button")
-                ) {
-                    if (updateCheckResult is UpdateCheckResult.Checking) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            color = Color.Black,
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Checking GitHub Releases...", fontWeight = FontWeight.Bold)
-                    } else {
-                        Icon(Icons.Default.CloudDownload, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Check for Updates", fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
+            DarkUpdatesCard(
+                releaseChannel = releaseChannel,
+                repoSlug = "$githubOwner/$githubRepo",
+                updateCheckResult = updateCheckResult,
+                updateDownloadState = updateDownloadState,
+                reducedMotion = reducedMotion,
+                onSelectChannel = { newChannel ->
+                    releaseChannel = newChannel
+                    onChannelChange(newChannel)
+                },
+                onCheckForUpdate = {
+                    onCheckForUpdate(githubOwner, githubRepo, releaseChannel)
+                },
+                onDownloadUpdate = onDownloadUpdate,
+                onInstallUpdate = onInstallUpdate
+            )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
-        // Athlete Goals & Cloud Profile Card
+        // Goals Card (28dp)
         StaggeredSection(delayMillis = 180) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = card),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(28.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Text(
-                    text = "Fitness Goals & Profile Settings",
-                    color = text,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                OutlinedTextField(
-                    value = displayName,
-                    onValueChange = { displayName = it },
-                    label = { Text("Display Name") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("profile_name_input")
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = distanceGoal,
-                        onValueChange = { distanceGoal = it },
-                        label = { Text("Weekly KM Goal") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        text = "Weekly Goals",
+                        color = text,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp
                     )
-                    OutlinedTextField(
-                        value = calorieGoal,
-                        onValueChange = { calorieGoal = it },
-                        label = { Text("Weekly Kcal Goal") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
+                    Text(
+                        text = "Customize your name and weekly training targets.",
+                        color = secondary,
+                        fontSize = 12.sp
                     )
-                }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                OutlinedButton(
-                    onClick = {
-                        onSaveProfile(
-                            displayName,
-                            distanceGoal.toDoubleOrNull() ?: 25.0,
-                            calorieGoal.toLongOrNull() ?: 2000L,
-                            githubOwner,
-                            githubRepo,
-                            releaseChannel
+                    OutlinedTextField(
+                        value = displayName,
+                        onValueChange = { displayName = it },
+                        label = { Text("Display Name") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("profile_name_input")
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = distanceGoal,
+                            onValueChange = { distanceGoal = it },
+                            label = { Text("Distance (km)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier.weight(1f)
                         )
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("save_profile_button")
-                ) {
-                    Text("Save Cloud Profile", color = text, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(
+                            value = calorieGoal,
+                            onValueChange = { calorieGoal = it },
+                            label = { Text("Energy (kcal)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Button(
+                        onClick = {
+                            onSaveProfile(
+                                displayName,
+                                distanceGoal.toDoubleOrNull() ?: 25.0,
+                                calorieGoal.toLongOrNull() ?: 2000L,
+                                githubOwner,
+                                githubRepo,
+                                releaseChannel
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AstraLime,
+                            contentColor = Color(0xFF121411)
+                        ),
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("save_profile_button")
+                    ) {
+                        Text("Save Goals", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
-        }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
         OutlinedButton(
             onClick = onSignOut,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(18.dp),
             modifier = Modifier
                 .fillMaxWidth()
+                .height(50.dp)
                 .testTag("sign_out_button")
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.Logout,
+                imageVector = Icons.AutoMirrored.Outlined.Logout,
                 contentDescription = "Sign Out",
-                tint = Color(0xFFFF6B6B)
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Sign Out of AstraFit",
-                color = Color(0xFFFF6B6B),
-                fontWeight = FontWeight.Bold
+                text = "Sign Out",
+                color = MaterialTheme.colorScheme.error,
+                fontWeight = FontWeight.SemiBold
             )
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun DarkUpdatesCard(
+    releaseChannel: String,
+    repoSlug: String,
+    updateCheckResult: UpdateCheckResult,
+    updateDownloadState: UpdateDownloadState,
+    reducedMotion: Boolean,
+    onSelectChannel: (String) -> Unit,
+    onCheckForUpdate: () -> Unit,
+    onDownloadUpdate: (ReleaseInfo) -> Unit,
+    onInstallUpdate: () -> Unit
+) {
+    val cardBg = Color(0xFF141613)
+    val cardInnerSurface = Color(0xFF1E221C)
+    val primaryWhite = Color(0xFFF6F8F3)
+    val mutedText = Color(0xFF969D90)
+
+    val ringProgress = when (updateDownloadState) {
+        is UpdateDownloadState.Downloading -> updateDownloadState.progress.coerceIn(0.02f, 1f)
+        is UpdateDownloadState.ReadyToInstall -> 1f
+        else -> when (updateCheckResult) {
+            is UpdateCheckResult.UpdateAvailable -> 0.72f
+            is UpdateCheckResult.UpToDate -> 1f
+            else -> 0.85f
+        }
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = cardBg),
+        shape = RoundedCornerShape(28.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(
+                animationSpec = if (reducedMotion) snap() else spring(
+                    dampingRatio = 0.85f,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+            .testTag("github_updater_card")
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            // Top row: Circular Progress Ring + Title / Repo info
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Circular ring showing installed version or live download percent
+                Box(contentAlignment = Alignment.Center) {
+                    if (updateCheckResult is UpdateCheckResult.Checking) {
+                        Box(
+                            modifier = Modifier.size(78.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = AstraLime,
+                                trackColor = Color.White.copy(alpha = 0.14f),
+                                strokeWidth = 5.dp,
+                                modifier = Modifier.size(72.dp)
+                            )
+                            Text(
+                                text = "v${BuildConfig.VERSION_NAME}",
+                                color = primaryWhite,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    } else {
+                        AnimatedProgressRing(
+                            progress = ringProgress,
+                            size = 78.dp,
+                            strokeWidth = 5.5.dp,
+                            activeColor = AstraLime,
+                            trackColor = Color.White.copy(alpha = 0.14f),
+                            durationMillis = if (updateDownloadState is UpdateDownloadState.Downloading) 180 else 720
+                        ) {
+                            when (updateDownloadState) {
+                                is UpdateDownloadState.Downloading -> {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            text = "${updateDownloadState.percent}%",
+                                            color = AstraLime,
+                                            fontSize = 17.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "APK",
+                                            color = mutedText,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                                is UpdateDownloadState.ReadyToInstall -> {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = "Ready to install",
+                                        tint = AstraLime,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                                else -> {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            text = "v${BuildConfig.VERSION_NAME}",
+                                            color = primaryWhite,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = releaseChannel,
+                                            color = mutedText,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "UPDATES",
+                        color = AstraLime,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.6.sp
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = when {
+                            updateDownloadState is UpdateDownloadState.ReadyToInstall ->
+                                "Ready to Install"
+                            updateDownloadState is UpdateDownloadState.Downloading ->
+                                "Downloading Update..."
+                            updateCheckResult is UpdateCheckResult.UpdateAvailable ->
+                                "Update Available"
+                            updateCheckResult is UpdateCheckResult.UpToDate ->
+                                "Up to Date"
+                            else ->
+                                "AstraFit v${BuildConfig.VERSION_NAME}"
+                        },
+                        color = primaryWhite,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "GitHub · $repoSlug",
+                        color = mutedText,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Stable / Beta channel switch
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = cardInnerSurface,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf("Stable", "Beta").forEach { channel ->
+                        val selected = releaseChannel.equals(channel, ignoreCase = true)
+                        val spec = if (reducedMotion) snap<Color>() else tween(200)
+                        val bg by animateColorAsState(
+                            targetValue = if (selected) AstraLime else Color.Transparent,
+                            animationSpec = spec,
+                            label = "channelBg"
+                        )
+                        val labelColor by animateColorAsState(
+                            targetValue = if (selected) Color(0xFF121411) else primaryWhite.copy(alpha = 0.8f),
+                            animationSpec = spec,
+                            label = "channelText"
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(50))
+                                .background(bg)
+                                .clickable { onSelectChannel(channel) }
+                                .padding(vertical = 10.dp)
+                                .testTag("update_channel_${channel.lowercase()}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = channel,
+                                color = labelColor,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Inline release details (version, APK size, changelog, Download -> Install flow)
+            when (updateCheckResult) {
+                is UpdateCheckResult.UpdateAvailable -> {
+                    val info = updateCheckResult.releaseInfo
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = cardInnerSurface,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "v${info.versionName}",
+                                        color = AstraLime,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    if (info.isPrerelease) {
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = AstraLime.copy(alpha = 0.16f)
+                                        ) {
+                                            Text(
+                                                text = "BETA",
+                                                color = AstraLime,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Text(
+                                    text = info.formattedApkSize,
+                                    color = mutedText,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            Text(
+                                text = info.releaseNotes.ifBlank {
+                                    "Performance upgrades, map improvements, and latest fixes."
+                                },
+                                color = primaryWhite.copy(alpha = 0.85f),
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp
+                            )
+
+                            if (updateDownloadState is UpdateDownloadState.Downloading) {
+                                val dlMb = updateDownloadState.downloadedBytes / 1_048_576.0
+                                val totMb = updateDownloadState.totalBytes / 1_048_576.0
+                                val sizeProgress = if (totMb > 0.05) {
+                                    String.format(Locale.US, "%.1f / %.1f MB", dlMb, totMb)
+                                } else {
+                                    "${updateDownloadState.percent}%"
+                                }
+                                Text(
+                                    text = "Downloading APK · $sizeProgress",
+                                    color = AstraLime,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            if (updateDownloadState is UpdateDownloadState.Error) {
+                                Text(
+                                    text = updateDownloadState.message,
+                                    color = Color(0xFFFF7B7B),
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    when (updateDownloadState) {
+                        is UpdateDownloadState.ReadyToInstall -> {
+                            Button(
+                                onClick = onInstallUpdate,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = AstraLime,
+                                    contentColor = Color(0xFF121411)
+                                ),
+                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .testTag("install_apk_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.InstallMobile,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Install v${info.versionName}", fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        is UpdateDownloadState.Downloading -> {
+                            Button(
+                                onClick = {},
+                                enabled = false,
+                                colors = ButtonDefaults.buttonColors(
+                                    disabledContainerColor = cardInnerSurface,
+                                    disabledContentColor = AstraLime
+                                ),
+                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                            ) {
+                                Text(
+                                    text = "Downloading ${updateDownloadState.percent}%...",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        else -> {
+                            Button(
+                                onClick = { onDownloadUpdate(info) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = AstraLime,
+                                    contentColor = Color(0xFF121411)
+                                ),
+                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .testTag("download_update_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CloudDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Download (${info.formattedApkSize})",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                is UpdateCheckResult.UpToDate -> {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "You are on the latest ${updateCheckResult.channel} release (v${updateCheckResult.currentVersionName}).",
+                        color = mutedText,
+                        fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    CheckUpdatesActionButton(
+                        isChecking = false,
+                        onClick = onCheckForUpdate
+                    )
+                }
+
+                is UpdateCheckResult.NoReleasesFound -> {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = updateCheckResult.message,
+                        color = Color(0xFFFF9B85),
+                        fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    CheckUpdatesActionButton(
+                        isChecking = false,
+                        onClick = onCheckForUpdate
+                    )
+                }
+
+                is UpdateCheckResult.Checking -> {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    CheckUpdatesActionButton(
+                        isChecking = true,
+                        onClick = onCheckForUpdate
+                    )
+                }
+
+                is UpdateCheckResult.Idle -> {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    CheckUpdatesActionButton(
+                        isChecking = false,
+                        onClick = onCheckForUpdate
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CheckUpdatesActionButton(
+    isChecking: Boolean,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        enabled = !isChecking,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = AstraLime,
+            contentColor = Color(0xFF121411),
+            disabledContainerColor = Color(0xFF232820),
+            disabledContentColor = Color(0xFF969D90)
+        ),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .testTag("check_github_updates_button")
+    ) {
+        if (isChecking) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                color = AstraLime,
+                strokeWidth = 2.dp
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Checking GitHub Releases...", fontWeight = FontWeight.Bold)
+        } else {
+            Icon(
+                imageVector = Icons.Outlined.Refresh,
+                contentDescription = null,
+                modifier = Modifier.size(19.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Check for Updates", fontWeight = FontWeight.Bold)
+        }
     }
 }

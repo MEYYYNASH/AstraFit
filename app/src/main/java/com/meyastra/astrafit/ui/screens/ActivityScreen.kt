@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -31,16 +32,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DirectionsBike
-import androidx.compose.material.icons.filled.DirectionsRun
-import androidx.compose.material.icons.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.DirectionsBike
+import androidx.compose.material.icons.outlined.DirectionsRun
+import androidx.compose.material.icons.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -49,6 +50,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -70,7 +72,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.meyastra.astrafit.data.models.GymExerciseSet
 import com.meyastra.astrafit.ui.components.ActivityTile
+import com.meyastra.astrafit.ui.components.LivePulseDot
 import com.meyastra.astrafit.ui.components.StaggeredSection
+import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.theme.AstraLime
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
@@ -97,6 +101,7 @@ fun ActivityScreen(
     onLogQuickSession: (String, String, Double, Long, Long, Long, String) -> Unit
 ) {
     val context = LocalContext.current
+    val reducedMotion = rememberReducedMotion()
     var hasLocationPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
@@ -129,16 +134,17 @@ fun ActivityScreen(
         StaggeredSection(delayMillis = 0) {
             Column {
                 Text(
-                    text = "Activities",
+                    text = "ACTIVITIES",
+                    color = secondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp
+                )
+                Text(
+                    text = "Train & Track",
                     color = text,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    text = "Choose how you want to move.",
-                    color = secondary,
-                    fontSize = 14.sp
                 )
             }
         }
@@ -149,25 +155,25 @@ fun ActivityScreen(
             Column {
                 ActivityTile(
                     title = "Running",
-                    subtitle = "GPS running tracker",
-                    icon = Icons.Default.DirectionsRun,
+                    subtitle = "Live GPS distance & pace",
+                    icon = Icons.Outlined.DirectionsRun,
                     cardColor = card,
                     textColor = text,
                     secondaryColor = secondary,
-                    badgeText = if (selectedActivityType == "Running") "ACTIVE" else null,
+                    badgeText = if (selectedActivityType == "Running") "Active" else null,
                     modifier = Modifier.testTag("activity_tile_running")
                 ) {
                     onSelectActivityType("Running")
                 }
 
                 ActivityTile(
-                    title = "Gym Workout",
-                    subtitle = "Strength and training",
-                    icon = Icons.Default.FitnessCenter,
+                    title = "Gym",
+                    subtitle = "Strength sets, reps & load",
+                    icon = Icons.Outlined.FitnessCenter,
                     cardColor = card,
                     textColor = text,
                     secondaryColor = secondary,
-                    badgeText = if (selectedActivityType == "Gym") "ACTIVE" else null,
+                    badgeText = if (selectedActivityType == "Gym") "Active" else null,
                     modifier = Modifier.testTag("activity_tile_gym")
                 ) {
                     onSelectActivityType("Gym")
@@ -175,12 +181,12 @@ fun ActivityScreen(
 
                 ActivityTile(
                     title = "Walking",
-                    subtitle = "Daily walking tracker",
-                    icon = Icons.Default.DirectionsWalk,
+                    subtitle = "Outdoor stride & steps",
+                    icon = Icons.Outlined.DirectionsWalk,
                     cardColor = card,
                     textColor = text,
                     secondaryColor = secondary,
-                    badgeText = if (selectedActivityType == "Walking") "ACTIVE" else null,
+                    badgeText = if (selectedActivityType == "Walking") "Active" else null,
                     modifier = Modifier.testTag("activity_tile_walking")
                 ) {
                     onSelectActivityType("Walking")
@@ -188,12 +194,12 @@ fun ActivityScreen(
 
                 ActivityTile(
                     title = "Cycling",
-                    subtitle = "Outdoor cycling tracker",
-                    icon = Icons.Default.DirectionsBike,
+                    subtitle = "Road & trail speed telemetry",
+                    icon = Icons.Outlined.DirectionsBike,
                     cardColor = card,
                     textColor = text,
                     secondaryColor = secondary,
-                    badgeText = if (selectedActivityType == "Cycling") "ACTIVE" else null,
+                    badgeText = if (selectedActivityType == "Cycling") "Active" else null,
                     modifier = Modifier.testTag("activity_tile_cycling")
                 ) {
                     onSelectActivityType("Cycling")
@@ -201,15 +207,19 @@ fun ActivityScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         StaggeredSection(delayMillis = 120) {
             AnimatedContent(
                 targetState = selectedActivityType == "Gym",
                 transitionSpec = {
-                    (fadeIn(tween(240, easing = FastOutSlowInEasing)) +
-                        slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 10 })
-                        .togetherWith(fadeOut(tween(150)))
+                    if (reducedMotion) {
+                        fadeIn(snap()) togetherWith fadeOut(snap())
+                    } else {
+                        (fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                            slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 12 })
+                            .togetherWith(fadeOut(tween(150)))
+                    }
                 },
                 label = "activityTrackerMode"
             ) { isGymMode ->
@@ -218,6 +228,7 @@ fun ActivityScreen(
                         card = card,
                         text = text,
                         secondary = secondary,
+                        reducedMotion = reducedMotion,
                         gymDraftSets = gymDraftSets,
                         onAddGymSet = onAddGymSet,
                         onRemoveGymSet = onRemoveGymSet,
@@ -273,7 +284,7 @@ private fun GpsOutdoorTrackerCard(
     onLogQuickSession: (String, String, Double, Long, Long, Long, String) -> Unit
 ) {
     var workoutTitleInput by remember(activityType) {
-        mutableStateOf("AstraFit $activityType Session")
+        mutableStateOf("$activityType Session")
     }
     var quickDistanceInput by remember(activityType) {
         mutableStateOf(
@@ -292,8 +303,9 @@ private fun GpsOutdoorTrackerCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("gps_outdoor_tracker_card"),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = card)
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = card),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Row(
@@ -301,13 +313,21 @@ private fun GpsOutdoorTrackerCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(
-                        text = "$activityType GPS Tracker",
-                        color = text,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LivePulseDot(
+                            color = MaterialTheme.colorScheme.primary,
+                            isPulsing = liveSession.trackerState == ActiveTrackerState.RUNNING,
+                            dotSize = 7.dp
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "$activityType Live GPS",
+                            color = text,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     Text(
                         text = liveSession.locationStatusMessage,
                         color = secondary,
@@ -320,14 +340,14 @@ private fun GpsOutdoorTrackerCard(
                     modifier = Modifier.testTag("open_live_map_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Map,
+                        imageVector = Icons.Outlined.Map,
                         contentDescription = "Open Live Route Map",
-                        tint = AstraLime
+                        tint = text
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -341,9 +361,9 @@ private fun GpsOutdoorTrackerCard(
                     secondary = secondary
                 )
                 TelemetryMetric(
-                    label = "DURATION",
+                    label = "TIME",
                     value = liveSession.formattedDuration,
-                    unit = "TIME",
+                    unit = "ELAPSED",
                     text = text,
                     secondary = secondary
                 )
@@ -356,13 +376,14 @@ private fun GpsOutdoorTrackerCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             OutlinedTextField(
                 value = workoutTitleInput,
                 onValueChange = { workoutTitleInput = it },
                 label = { Text("Session Title") },
                 singleLine = true,
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("gps_session_title_input")
@@ -376,21 +397,21 @@ private fun GpsOutdoorTrackerCard(
                         onClick = onStartClick,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AstraLime,
-                            contentColor = Color.Black
+                            contentColor = Color(0xFF121411)
                         ),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(18.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp)
+                            .height(52.dp)
                             .testTag("gps_start_button")
                     ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null)
+                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (hasLocationPermission) {
-                                "Start Live GPS $activityType"
+                                "Start Live $activityType"
                             } else {
-                                "Grant GPS & Start $activityType"
+                                "Enable GPS & Start"
                             },
                             fontWeight = FontWeight.Bold
                         )
@@ -401,32 +422,32 @@ private fun GpsOutdoorTrackerCard(
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedButton(
                             onClick = onPauseClick,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(18.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(50.dp)
+                                .height(52.dp)
                                 .testTag("gps_pause_button")
                         ) {
-                            Icon(Icons.Default.Pause, contentDescription = null, tint = AstraLime)
+                            Icon(Icons.Outlined.Pause, contentDescription = null, tint = text, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Pause", color = text)
+                            Text("Pause", color = text, fontWeight = FontWeight.SemiBold)
                         }
 
                         Button(
                             onClick = { onFinishClick(workoutTitleInput) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = AstraLime,
-                                contentColor = Color.Black
+                                contentColor = Color(0xFF121411)
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(18.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(50.dp)
+                                .height(52.dp)
                                 .testTag("gps_finish_button")
                         ) {
-                            Icon(Icons.Default.Stop, contentDescription = null)
+                            Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Finish & Save", fontWeight = FontWeight.Bold)
+                            Text("Finish", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -435,41 +456,41 @@ private fun GpsOutdoorTrackerCard(
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedButton(
                             onClick = onResumeClick,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(18.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(50.dp)
+                                .height(52.dp)
                                 .testTag("gps_resume_button")
                         ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null, tint = AstraLime)
+                            Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = text, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Resume", color = text)
+                            Text("Resume", color = text, fontWeight = FontWeight.SemiBold)
                         }
 
                         Button(
                             onClick = { onFinishClick(workoutTitleInput) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = AstraLime,
-                                contentColor = Color.Black
+                                contentColor = Color(0xFF121411)
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(18.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(50.dp)
+                                .height(52.dp)
                                 .testTag("gps_finish_paused_button")
                         ) {
-                            Icon(Icons.Default.Stop, contentDescription = null)
+                            Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Finish & Save", fontWeight = FontWeight.Bold)
+                            Text("Finish", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
             Text(
-                text = "Or Log Completed $activityType Session",
+                text = "Log Completed $activityType",
                 color = text,
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp
@@ -481,9 +502,10 @@ private fun GpsOutdoorTrackerCard(
                 OutlinedTextField(
                     value = quickDistanceInput,
                     onValueChange = { quickDistanceInput = it },
-                    label = { Text("Distance (KM)") },
+                    label = { Text("Distance (km)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("quick_distance_input")
@@ -492,9 +514,10 @@ private fun GpsOutdoorTrackerCard(
                 OutlinedTextField(
                     value = quickDurationInput,
                     onValueChange = { quickDurationInput = it },
-                    label = { Text("Duration (Min)") },
+                    label = { Text("Duration (min)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("quick_duration_input")
@@ -519,14 +542,15 @@ private fun GpsOutdoorTrackerCard(
                         "Logged completed $activityType session"
                     )
                 },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(48.dp)
                     .testTag("save_quick_session_button")
             ) {
-                Icon(Icons.Default.Add, contentDescription = null, tint = AstraLime)
+                Icon(Icons.Outlined.Add, contentDescription = null, tint = text, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Save $activityType Session to Cloud", color = text, fontWeight = FontWeight.Bold)
+                Text("Save $activityType Session", color = text, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -538,13 +562,14 @@ private fun GymWorkoutLoggerCard(
     card: Color,
     text: Color,
     secondary: Color,
+    reducedMotion: Boolean,
     gymDraftSets: List<GymExerciseSet>,
     onAddGymSet: (String, Int, Int, Double) -> Unit,
     onRemoveGymSet: (Int) -> Unit,
     onSaveGymWorkout: (String, Long, String) -> Unit
 ) {
     val presetExercises = listOf("Bench Press", "Barbell Squat", "Deadlift", "Overhead Press", "Pull-Ups", "Dumbbell Row")
-    var sessionTitle by remember { mutableStateOf("Strength & Hypertrophy Session") }
+    var sessionTitle by remember { mutableStateOf("Strength Session") }
     var exerciseName by remember { mutableStateOf("Bench Press") }
     var setsInput by remember { mutableStateOf("3") }
     var repsInput by remember { mutableStateOf("10") }
@@ -556,24 +581,25 @@ private fun GymWorkoutLoggerCard(
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize(
-                animationSpec = spring(
+                animationSpec = if (reducedMotion) snap() else spring(
                     dampingRatio = 0.85f,
                     stiffness = Spring.StiffnessMediumLow
                 )
             )
             .testTag("gym_workout_logger_card"),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = card)
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = card),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
                 text = "Gym Strength Logger",
                 color = text,
-                fontSize = 20.sp,
+                fontSize = 19.sp,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Add exercises, sets, reps, and weights, then save your workout.",
+                text = "Add exercises, sets, reps, and load to record your session.",
                 color = secondary,
                 fontSize = 12.sp
             )
@@ -583,8 +609,9 @@ private fun GymWorkoutLoggerCard(
             OutlinedTextField(
                 value = sessionTitle,
                 onValueChange = { sessionTitle = it },
-                label = { Text("Workout Session Title") },
+                label = { Text("Workout Title") },
                 singleLine = true,
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("gym_session_title_input")
@@ -602,8 +629,8 @@ private fun GymWorkoutLoggerCard(
                         onClick = { exerciseName = preset },
                         label = { Text(preset, fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = AstraLime.copy(alpha = 0.25f),
-                            selectedLabelColor = text
+                            selectedContainerColor = AstraLime,
+                            selectedLabelColor = Color(0xFF121411)
                         )
                     )
                 }
@@ -614,8 +641,9 @@ private fun GymWorkoutLoggerCard(
             OutlinedTextField(
                 value = exerciseName,
                 onValueChange = { exerciseName = it },
-                label = { Text("Exercise Name") },
+                label = { Text("Exercise") },
                 singleLine = true,
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("gym_exercise_name_input")
@@ -630,6 +658,7 @@ private fun GymWorkoutLoggerCard(
                     label = { Text("Sets") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("gym_sets_input")
@@ -640,6 +669,7 @@ private fun GymWorkoutLoggerCard(
                     label = { Text("Reps") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("gym_reps_input")
@@ -647,9 +677,10 @@ private fun GymWorkoutLoggerCard(
                 OutlinedTextField(
                     value = weightInput,
                     onValueChange = { weightInput = it },
-                    label = { Text("Weight (kg)") },
+                    label = { Text("kg") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("gym_weight_input")
@@ -667,20 +698,21 @@ private fun GymWorkoutLoggerCard(
                         weightInput.toDoubleOrNull() ?: 40.0
                     )
                 },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(48.dp)
                     .testTag("gym_add_set_button")
             ) {
-                Icon(Icons.Default.Add, contentDescription = null, tint = AstraLime)
+                Icon(Icons.Outlined.Add, contentDescription = null, tint = text, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Add Exercise Set", color = text, fontWeight = FontWeight.Bold)
+                Text("Add Exercise Set", color = text, fontWeight = FontWeight.SemiBold)
             }
 
             if (gymDraftSets.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
-                    text = "Current Session Exercises (${gymDraftSets.size})",
+                    text = "Exercises (${gymDraftSets.size})",
                     color = text,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp
@@ -689,8 +721,8 @@ private fun GymWorkoutLoggerCard(
 
                 gymDraftSets.forEachIndexed { idx, item ->
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = AstraLime.copy(alpha = 0.1f),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 6.dp)
@@ -698,7 +730,7 @@ private fun GymWorkoutLoggerCard(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
@@ -710,10 +742,10 @@ private fun GymWorkoutLoggerCard(
                             )
                             IconButton(
                                 onClick = { onRemoveGymSet(idx) },
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(32.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Delete,
+                                    imageVector = Icons.Outlined.DeleteOutline,
                                     contentDescription = "Remove set",
                                     tint = secondary,
                                     modifier = Modifier.size(18.dp)
@@ -733,14 +765,16 @@ private fun GymWorkoutLoggerCard(
                     label = { Text("Duration (min)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
                     value = notesInput,
                     onValueChange = { notesInput = it },
-                    label = { Text("Notes (optional)") },
+                    label = { Text("Notes") },
                     singleLine = true,
-                    modifier = Modifier.weight(1.5f)
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.weight(1.4f)
                 )
             }
 
@@ -753,15 +787,15 @@ private fun GymWorkoutLoggerCard(
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AstraLime,
-                    contentColor = Color.Black
+                    contentColor = Color(0xFF121411)
                 ),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .height(52.dp)
                     .testTag("gym_save_workout_button")
             ) {
-                Text("Save Gym Workout to Cloud", fontWeight = FontWeight.Bold)
+                Text("Save Gym Workout", fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -780,7 +814,8 @@ private fun TelemetryMetric(
             text = label,
             color = secondary,
             fontSize = 10.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
@@ -791,9 +826,9 @@ private fun TelemetryMetric(
         )
         Text(
             text = unit,
-            color = AstraLime,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold
+            color = secondary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold
         )
     }
 }

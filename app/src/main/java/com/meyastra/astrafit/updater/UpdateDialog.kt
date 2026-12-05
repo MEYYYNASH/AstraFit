@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,9 +48,10 @@ fun UpdateDialog(
             val info = result.releaseInfo
             AlertDialog(
                 onDismissRequest = onDismiss,
+                shape = RoundedCornerShape(28.dp),
                 icon = {
                     Icon(
-                        imageVector = Icons.Default.CloudDownload,
+                        imageVector = Icons.Outlined.CloudDownload,
                         contentDescription = null,
                         tint = AstraLime
                     )
@@ -65,7 +66,7 @@ fun UpdateDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Surface(
                             color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(14.dp)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -74,14 +75,14 @@ fun UpdateDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Build #${info.versionCode}",
+                                    text = info.formattedApkSize,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
-                                    text = "Verified GitHub Release Asset",
+                                    text = if (info.isPrerelease) "Beta Release" else "Stable Release",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 12.sp
                                 )
@@ -89,13 +90,13 @@ fun UpdateDialog(
                         }
 
                         Text(
-                            text = "What's New:",
+                            text = "Changelog",
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
                         Text(
                             text = info.releaseNotes.ifBlank {
-                                "• Latest GPS tracking & Google Maps improvements\n• Strength workout logger enhancements\n• Performance and stability updates"
+                                "Latest GPS tracking, map polish, and performance improvements."
                             },
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -114,7 +115,7 @@ fun UpdateDialog(
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AstraLime,
-                            contentColor = Color.Black
+                            contentColor = Color(0xFF10120E)
                         ),
                         modifier = Modifier.testTag("download_update_button")
                     ) {
@@ -135,9 +136,10 @@ fun UpdateDialog(
         is UpdateCheckResult.UpToDate -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
+                shape = RoundedCornerShape(28.dp),
                 icon = {
                     Icon(
-                        imageVector = Icons.Default.CheckCircle,
+                        imageVector = Icons.Outlined.CheckCircle,
                         contentDescription = null,
                         tint = AstraLime
                     )
@@ -148,12 +150,12 @@ fun UpdateDialog(
                 text = {
                     Column {
                         Text(
-                            text = "You are running AstraFit v${result.currentVersionName} (Build ${result.currentVersionCode}).",
+                            text = "You are running AstraFit v${result.currentVersionName} (${result.channel}).",
                             fontSize = 14.sp
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Repository: github.com/${result.repoSlug}\nChannel: Official GitHub Releases",
+                            text = "Source: github.com/${result.repoSlug}",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -164,11 +166,11 @@ fun UpdateDialog(
                         onClick = onDismiss,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AstraLime,
-                            contentColor = Color.Black
+                            contentColor = Color(0xFF10120E)
                         ),
                         modifier = Modifier.testTag("up_to_date_ok_button")
                     ) {
-                        Text("Great", fontWeight = FontWeight.Bold)
+                        Text("Done", fontWeight = FontWeight.Bold)
                     }
                 }
             )
@@ -177,9 +179,10 @@ fun UpdateDialog(
         is UpdateCheckResult.NoReleasesFound -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
+                shape = RoundedCornerShape(28.dp),
                 icon = {
                     Icon(
-                        imageVector = Icons.Default.Info,
+                        imageVector = Icons.Outlined.Info,
                         contentDescription = null,
                         tint = AstraLime
                     )
@@ -188,25 +191,14 @@ fun UpdateDialog(
                     Text("GitHub Release Status", fontWeight = FontWeight.Bold)
                 },
                 text = {
-                    Column {
-                        Text(
-                            text = result.message,
-                            fontSize = 14.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Push a tag matching v*.*.* (e.g., git tag v1.0.1 && git push origin v1.0.1) to trigger .github/workflows/android-release.yml on ${result.repoSlug}.",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(text = result.message, fontSize = 14.sp)
                 },
                 confirmButton = {
                     Button(
                         onClick = onDismiss,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AstraLime,
-                            contentColor = Color.Black
+                            contentColor = Color(0xFF10120E)
                         )
                     ) {
                         Text("OK", fontWeight = FontWeight.Bold)

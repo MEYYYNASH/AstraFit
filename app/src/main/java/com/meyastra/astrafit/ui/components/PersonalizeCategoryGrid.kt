@@ -10,6 +10,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -17,7 +18,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,28 +38,28 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Assignment
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Celebration
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DirectionsBike
-import androidx.compose.material.icons.filled.DirectionsRun
-import androidx.compose.material.icons.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.Eco
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LocalHospital
-import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.SelfImprovement
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Work
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Celebration
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DirectionsBike
+import androidx.compose.material.icons.outlined.DirectionsRun
+import androidx.compose.material.icons.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.Eco
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LocalHospital
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.SelfImprovement
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -79,7 +79,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -97,24 +96,24 @@ import com.meyastra.astrafit.ui.theme.AstraLime
 
 fun iconForCategoryKey(key: String): ImageVector {
     return when (key.lowercase()) {
-        "running" -> Icons.Default.DirectionsRun
-        "walking" -> Icons.Default.DirectionsWalk
-        "cycling" -> Icons.Default.DirectionsBike
-        "fitness", "gym" -> Icons.Default.FitnessCenter
-        "work" -> Icons.Default.Work
-        "self_care" -> Icons.Default.Favorite
-        "people", "family" -> Icons.Default.Groups
-        "hobbies" -> Icons.Default.Palette
-        "chores" -> Icons.Default.Home
-        "learning" -> Icons.Default.MenuBook
-        "fun" -> Icons.Default.Celebration
-        "rest" -> Icons.Default.Bedtime
-        "nature" -> Icons.Default.Eco
-        "health" -> Icons.Default.LocalHospital
-        "productivity" -> Icons.Default.Assignment
-        "finances" -> Icons.Default.Payments
-        "spirituality" -> Icons.Default.SelfImprovement
-        else -> Icons.Default.Star
+        "running" -> Icons.Outlined.DirectionsRun
+        "walking" -> Icons.Outlined.DirectionsWalk
+        "cycling" -> Icons.Outlined.DirectionsBike
+        "fitness", "gym" -> Icons.Outlined.FitnessCenter
+        "work" -> Icons.Outlined.WorkOutline
+        "self_care" -> Icons.Outlined.FavoriteBorder
+        "people", "family" -> Icons.Outlined.Groups
+        "hobbies" -> Icons.Outlined.Palette
+        "chores" -> Icons.Outlined.Home
+        "learning" -> Icons.Outlined.MenuBook
+        "fun" -> Icons.Outlined.Celebration
+        "rest" -> Icons.Outlined.Bedtime
+        "nature" -> Icons.Outlined.Eco
+        "health" -> Icons.Outlined.LocalHospital
+        "productivity" -> Icons.Outlined.Assignment
+        "finances" -> Icons.Outlined.Payments
+        "spirituality" -> Icons.Outlined.SelfImprovement
+        else -> Icons.Outlined.StarOutline
     }
 }
 
@@ -131,6 +130,7 @@ fun PersonalizeCategoryGrid(
     onContinueAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val reducedMotion = rememberReducedMotion()
     var showAddDialog by remember { mutableStateOf(false) }
 
     if (showAddDialog) {
@@ -143,14 +143,14 @@ fun PersonalizeCategoryGrid(
         )
     }
 
-    val allItemsCount = tiles.size + 1 // +1 for the dashed "+" tile
+    val allItemsCount = tiles.size + 1
     val rows = (allItemsCount + 2) / 3
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize(
-                animationSpec = spring(
+                animationSpec = if (reducedMotion) snap() else spring(
                     dampingRatio = 0.82f,
                     stiffness = Spring.StiffnessMediumLow
                 )
@@ -174,6 +174,7 @@ fun PersonalizeCategoryGrid(
                                     isSelected = isSelected,
                                     isEditMode = isEditMode,
                                     isDark = isDark,
+                                    reducedMotion = reducedMotion,
                                     onClick = { onToggleTile(tile.id) },
                                     onDelete = { onRemoveTile(tile.id) }
                                 )
@@ -193,9 +194,8 @@ fun PersonalizeCategoryGrid(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
-        // Bottom Personalize pill bar & circular ">" action button matching the Stoic reference UI
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -205,11 +205,11 @@ fun PersonalizeCategoryGrid(
                 onClick = onToggleEditMode,
                 shape = RoundedCornerShape(50),
                 color = if (isEditMode) {
-                    if (isDark) AstraLime else Color(0xFF141414)
+                    AstraLime
                 } else {
-                    if (isDark) Color(0xFF1E221C) else Color.White
+                    if (isDark) Color(0xFF171A15) else Color.White
                 },
-                shadowElevation = 2.dp,
+                shadowElevation = 1.dp,
                 modifier = Modifier.testTag("personalize_toggle_button")
             ) {
                 Row(
@@ -217,22 +217,22 @@ fun PersonalizeCategoryGrid(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Edit,
+                        imageVector = Icons.Outlined.Edit,
                         contentDescription = "Personalize",
                         tint = if (isEditMode) {
-                            if (isDark) Color.Black else Color.White
+                            Color(0xFF121411)
                         } else {
-                            if (isDark) Color.White else Color(0xFF141414)
+                            if (isDark) Color.White else Color(0xFF121411)
                         },
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isEditMode) "Done Personalizing" else "Personalize",
+                        text = if (isEditMode) "Done" else "Personalize",
                         color = if (isEditMode) {
-                            if (isDark) Color.Black else Color.White
+                            Color(0xFF121411)
                         } else {
-                            if (isDark) Color.White else Color(0xFF141414)
+                            if (isDark) Color.White else Color(0xFF121411)
                         },
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp
@@ -244,18 +244,18 @@ fun PersonalizeCategoryGrid(
                 Surface(
                     onClick = onContinueAction,
                     shape = CircleShape,
-                    color = if (isDark) AstraLime else Color(0xFF141414),
-                    shadowElevation = 4.dp,
+                    color = AstraLime,
+                    shadowElevation = 2.dp,
                     modifier = Modifier
                         .size(48.dp)
                         .testTag("category_continue_fab")
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                             contentDescription = "Start with selected categories",
-                            tint = if (isDark) Color.Black else Color.White,
-                            modifier = Modifier.size(26.dp)
+                            tint = Color(0xFF121411),
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
@@ -270,51 +270,39 @@ private fun SelectableSquircleTile(
     isSelected: Boolean,
     isEditMode: Boolean,
     isDark: Boolean,
+    reducedMotion: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
-    // High-contrast monochrome Stoic aesthetic:
-    // Light mode: Selected = Pure Dark Charcoal (#141414) with White text/icon; Unselected = Pure White (#FFFFFF) with grey/black text.
-    // Dark mode: Selected = Pure Crisp White (#FFFFFF) with Black text/icon; Unselected = Soft Charcoal (#1C201A) with muted light text.
     val targetBg = when {
-        isSelected && !isDark -> Color(0xFF141414)
-        isSelected && isDark -> Color(0xFFFFFFFF)
+        isSelected && !isDark -> Color(0xFF141613)
+        isSelected && isDark -> AstraLime
         !isSelected && !isDark -> Color(0xFFFFFFFF)
-        else -> Color(0xFF1C201A)
+        else -> Color(0xFF171A15)
     }
 
     val targetContent = when {
-        isSelected && !isDark -> Color.White
+        isSelected && !isDark -> AstraLime
         isSelected && isDark -> Color(0xFF121411)
-        !isSelected && !isDark -> Color(0xFF2B2E29)
+        !isSelected && !isDark -> Color(0xFF121411)
         else -> Color(0xFFD5DBD0)
     }
 
     val targetLabelColor = when {
         isSelected && !isDark -> Color.White
         isSelected && isDark -> Color(0xFF121411)
-        !isSelected && !isDark -> Color(0xFF757A71)
-        else -> Color(0xFF9BA294)
+        !isSelected && !isDark -> Color(0xFF6B7066)
+        else -> Color(0xFF969D90)
     }
 
-    val bgColor by animateColorAsState(
-        targetValue = targetBg,
-        animationSpec = tween(durationMillis = 200),
-        label = "tileBg"
-    )
-    val contentColor by animateColorAsState(
-        targetValue = targetContent,
-        animationSpec = tween(durationMillis = 200),
-        label = "tileContent"
-    )
-    val labelColor by animateColorAsState(
-        targetValue = targetLabelColor,
-        animationSpec = tween(durationMillis = 200),
-        label = "tileLabel"
-    )
+    val colorSpec = if (reducedMotion) snap<Color>() else tween(200)
+    val bgColor by animateColorAsState(targetValue = targetBg, animationSpec = colorSpec, label = "tileBg")
+    val contentColor by animateColorAsState(targetValue = targetContent, animationSpec = colorSpec, label = "tileContent")
+    val labelColor by animateColorAsState(targetValue = targetLabelColor, animationSpec = colorSpec, label = "tileLabel")
+
     val tileScale by animateFloatAsState(
         targetValue = if (isSelected) 1.02f else 0.99f,
-        animationSpec = spring(
+        animationSpec = if (reducedMotion) snap() else spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
         ),
@@ -323,10 +311,10 @@ private fun SelectableSquircleTile(
 
     val wiggleTransition = rememberInfiniteTransition(label = "editWiggle")
     val wiggleAngle by wiggleTransition.animateFloat(
-        initialValue = -1.35f,
-        targetValue = 1.35f,
+        initialValue = -1.2f,
+        targetValue = 1.2f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 150, easing = LinearEasing),
+            animation = tween(durationMillis = 160, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "wiggleAngle"
@@ -335,20 +323,20 @@ private fun SelectableSquircleTile(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(0.95f)
+            .aspectRatio(0.96f)
             .graphicsLayer {
                 scaleX = tileScale
                 scaleY = tileScale
-                rotationZ = if (isEditMode) wiggleAngle else 0f
+                rotationZ = if (isEditMode && !reducedMotion) wiggleAngle else 0f
             }
     ) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(26.dp),
             color = bgColor,
-            shadowElevation = if (isSelected) 5.dp else 1.dp,
+            shadowElevation = if (isSelected) 3.dp else 0.dp,
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(26.dp))
                 .clickable(onClick = onClick)
                 .testTag("category_tile_${tile.id.lowercase().replace(" ", "_")}")
         ) {
@@ -363,13 +351,13 @@ private fun SelectableSquircleTile(
                     imageVector = iconForCategoryKey(tile.iconKey),
                     contentDescription = tile.title,
                     tint = contentColor,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(26.dp)
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = tile.title,
                     color = labelColor,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -380,8 +368,8 @@ private fun SelectableSquircleTile(
 
         AnimatedVisibility(
             visible = isEditMode,
-            enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(tween(150)),
-            exit = scaleOut(tween(120)) + fadeOut(tween(120)),
+            enter = if (reducedMotion) fadeIn(snap()) else scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(tween(150)),
+            exit = if (reducedMotion) fadeOut(snap()) else scaleOut(tween(120)) + fadeOut(tween(120)),
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .offset(x = 4.dp, y = (-4).dp)
@@ -390,17 +378,17 @@ private fun SelectableSquircleTile(
                 onClick = onDelete,
                 shape = CircleShape,
                 color = if (isDark) Color(0xFF2D332A) else Color(0xFFE5E8E2),
-                shadowElevation = 3.dp,
+                shadowElevation = 2.dp,
                 modifier = Modifier
                     .size(26.dp)
-                    .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape)
+                    .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape)
                     .testTag("remove_tile_${tile.id.lowercase()}")
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        imageVector = Icons.Outlined.Close,
                         contentDescription = "Remove ${tile.title}",
-                        tint = if (isDark) Color.White else Color(0xFF141414),
+                        tint = if (isDark) Color.White else Color(0xFF121411),
                         modifier = Modifier.size(14.dp)
                     )
                 }
@@ -414,35 +402,35 @@ private fun DashedAddTile(
     isDark: Boolean,
     onClick: () -> Unit
 ) {
-    val strokeColor = if (isDark) Color(0xFF3E453B) else Color(0xFFD0D5CC)
-    val plusColor = if (isDark) Color.White else Color(0xFF141414)
+    val strokeColor = if (isDark) Color(0xFF3A4136) else Color(0xFFD0D5CC)
+    val plusColor = if (isDark) Color.White else Color(0xFF121411)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(0.95f)
-            .clip(RoundedCornerShape(24.dp))
+            .aspectRatio(0.96f)
+            .clip(RoundedCornerShape(26.dp))
             .clickable(onClick = onClick)
             .testTag("add_custom_category_tile"),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val stroke = Stroke(
-                width = 2.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 14f), 0f)
+                width = 1.6.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 12f), 0f)
             )
             drawRoundRect(
                 color = strokeColor,
-                cornerRadius = CornerRadius(24.dp.toPx(), 24.dp.toPx()),
+                cornerRadius = CornerRadius(26.dp.toPx(), 26.dp.toPx()),
                 style = stroke
             )
         }
 
         Icon(
-            imageVector = Icons.Default.Add,
+            imageVector = Icons.Outlined.Add,
             contentDescription = "Add Custom Activity or Focus Card",
             tint = plusColor,
-            modifier = Modifier.size(28.dp)
+            modifier = Modifier.size(26.dp)
         )
     }
 }
@@ -471,6 +459,7 @@ private fun AddCustomCategoryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
         title = {
             Text(
                 text = "Create Custom Card",
@@ -480,7 +469,7 @@ private fun AddCustomCategoryDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Add a personalized activity, workout type, or daily focus tile to your grid.",
+                    text = "Add a personalized activity or daily focus tile to your grid.",
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -488,15 +477,16 @@ private fun AddCustomCategoryDialog(
                 OutlinedTextField(
                     value = titleInput,
                     onValueChange = { titleInput = it },
-                    label = { Text("Card Name (e.g., Trail Run, Boxing, Yoga)") },
+                    label = { Text("Card Name") },
                     singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("custom_category_name_input")
                 )
 
                 Text(
-                    text = "Choose Icon:",
+                    text = "Icon",
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp
                 )
@@ -518,7 +508,9 @@ private fun AddCustomCategoryDialog(
                             },
                             label = { Text(label, fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = AstraLime.copy(alpha = 0.25f)
+                                selectedContainerColor = AstraLime,
+                                selectedLabelColor = Color(0xFF121411),
+                                selectedLeadingIconColor = Color(0xFF121411)
                             )
                         )
                     }
@@ -536,7 +528,7 @@ private fun AddCustomCategoryDialog(
                 enabled = titleInput.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AstraLime,
-                    contentColor = Color.Black
+                    contentColor = Color(0xFF121411)
                 ),
                 modifier = Modifier.testTag("confirm_add_custom_category_button")
             ) {

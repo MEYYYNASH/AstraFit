@@ -31,7 +31,9 @@ import com.meyastra.astrafit.data.models.GymExerciseSet
 import com.meyastra.astrafit.data.models.UserProfile
 import com.meyastra.astrafit.data.models.WorkoutSession
 import com.meyastra.astrafit.updater.GitHubReleaseUpdater
+import com.meyastra.astrafit.updater.ReleaseInfo
 import com.meyastra.astrafit.updater.UpdateCheckResult
+import com.meyastra.astrafit.updater.UpdateDownloadState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
@@ -187,7 +189,11 @@ class AstraFitViewModel(
     private val _updateCheckResult = MutableStateFlow<UpdateCheckResult>(UpdateCheckResult.Idle)
     val updateCheckResult: StateFlow<UpdateCheckResult> = _updateCheckResult.asStateFlow()
 
+    private val _updateDownloadState = MutableStateFlow<UpdateDownloadState>(UpdateDownloadState.Idle)
+    val updateDownloadState: StateFlow<UpdateDownloadState> = _updateDownloadState.asStateFlow()
+
     private var timerJob: Job? = null
+    private var downloadJob: Job? = null
     private var fusedLocationClient: FusedLocationProviderClient? = null
     private var locationCallback: LocationCallback? = null
 
@@ -788,11 +794,16 @@ class AstraFitViewModel(
         currentVersionCode: Int,
         currentVersionName: String,
         ownerOverride: String? = null,
-        repoOverride: String? = null
+        repoOverride: String? = null,
+        channelOverride: String? = null
     ) {
         val profile = (profileState.value as? UiState.Success)?.data
         val owner = ownerOverride?.ifBlank { null } ?: profile?.githubOwner ?: "meyastra"
         val repo = repoOverride?.ifBlank { null } ?: profile?.githubRepo ?: "AstraFit"
+        val channel = channelOverride?.ifBlank { null } ?: profile?.releaseChannel ?: "Stable"
+
+        downloadJob?.cancel()
+        _updateDownloadState.value = UpdateDownloadState.Idle
 
         viewModelScope.launch {
             _updateCheckResult.value = UpdateCheckResult.Checking
@@ -800,9 +811,85 @@ class AstraFitViewModel(
                 currentVersionCode = currentVersionCode,
                 currentVersionName = currentVersionName,
                 owner = owner,
-                repo = repo
+                repo = repo,
+                channel = channel
             )
             _updateCheckResult.value = result
+        }
+    }
+
+    fun downloadReleaseApk(context: Context, releaseInfo: ReleaseInfo) {
+        if (_updateDownloadState.value is UpdateDownloadState.Downloading) return
+        val appContext = context.applicationContext
+        downloadJob?.cancel()
+        downloadJob = viewModelScope.launch {
+            _updateDownloadState.value = UpdateDownloadState.Downloading(
+                progress = 0f,
+                percent = 0,
+                downloadedBytes = 0L,
+                totalBytes = releaseInfo.apkSizeBytes
+            )
+            val result = GitHubReleaseUpdater.downloadApk(
+                context = appContext,
+                releaseInfo = releaseInfo
+            ) { progress, percent, downloaded, total ->
+                _updateDownloadState.value = UpdateDownloadState.Downloading(
+                    progress = progress,
+                    percent = percent,
+                    downloadedBytes = downloaded,
+                    totalBytes = total
+                )
+            }
+            result.onSuccess { file ->
+                _updateDownloadState.value = UpdateDownloadState.ReadyToInstall(
+                    apkFile = file,
+                    versionName = releaseInfo.versionName
+                )
+            }.onFailure { err ->
+                if (err is CancellationException) throw err
+                _updateDownloadState.value = UpdateDownloadState.Error(
+                    err.localizedMessage ?: "APK download failed."
+                )
+            }
+        }
+    }
+
+    fun installDownloadedApk(context: Context) {
+        val ready = _updateDownloadState.value as? UpdateDownloadState.ReadyToInstall ?: return
+        val res = GitHubReleaseUpdater.launchApkInstaller(context, ready.apkFile)
+        res.onFailure { err ->
+            _actionError.value = err.localizedMessage ?: "Unable to launch package installer."
+        }
+    }
+
+    fun resetUpdateDownload() {
+        downloadJob?.cancel()
+        _updateDownloadState.value = UpdateDownloadState.Idle
+    }
+
+    fun updateReleaseChannel(channel: String) {
+        val normalized = if (channel.equals("Beta", ignoreCase = true)) "Beta" else "Stable"
+        downloadJob?.cancel()
+        _updateDownloadState.value = UpdateDownloadState.Idle
+        _updateCheckResult.value = UpdateCheckResult.Idle
+
+        val currentProfile = (profileState.value as? UiState.Success)?.data
+        val isExisting = currentProfile != null
+        val selectedCsv = _selectedCategoryIds.value.joinToString(",")
+        val customCsv = DefaultCategoriesCatalog.encodeCustomTiles(_customCategoryTiles.value)
+
+        viewModelScope.launch {
+            repository.saveUserProfile(
+                displayName = currentProfile?.displayName ?: "AstraFit Athlete",
+                weeklyDistanceGoalKm = currentProfile?.weeklyDistanceGoalKm ?: 25.0,
+                weeklyCalorieGoalKcal = currentProfile?.weeklyCalorieGoalKcal ?: 2000L,
+                githubOwner = currentProfile?.githubOwner ?: "meyastra",
+                githubRepo = currentProfile?.githubRepo ?: "AstraFit",
+                releaseChannel = normalized,
+                selectedCategoriesCsv = selectedCsv,
+                customCategoriesCsv = customCsv,
+                isExisting = isExisting
+            )
         }
     }
 
@@ -818,6 +905,7 @@ class AstraFitViewModel(
     override fun onCleared() {
         super.onCleared()
         timerJob?.cancel()
+        downloadJob?.cancel()
         detachLocationUpdates()
     }
 

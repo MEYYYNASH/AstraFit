@@ -1,13 +1,16 @@
-# AstraFit Changelog
+# Changelog
 
-All notable changes to the **AstraFit** Android application are documented in this file.
+All notable changes to **AstraFit** are documented in this file.
+
+## [1.2.0] - 2026-12-05
+### Redesign & Features
+- Premium Material 3 redesign with soft off-white light surfaces, deep obsidian dark theme, `28dp` rounded cards, `#C6F24E` lime accent, pastel stat tiles (Mint, Peach, Lilac, Rose), single geometric font (`Plus Jakarta Sans`), and thin line icons with zero emojis.
+- Floating dark bottom bar with a spring-driven sliding lime pill under the active icon and a lime `+` button opening a quick activity logger bottom sheet.
+- Redesigned Home screen with week strip, today summary card, 4 animated pastel goal ring tiles, shimmer loading placeholders, and recent sessions feed.
+- Native self-drawing GPS route animation on keyless OpenStreetMap & Esri satellite tiles (eliminating Carto API key errors).
+- Upgraded Progress screen with animated weekly goal and category bars plus suggested AI Coach prompt chips.
+- New dark Updates card in Profile featuring a circular version & download progress ring, Stable/Beta channel switch, GitHub Releases (`meyastra/AstraFit`) changelog & APK size inspection, streaming APK download, and direct Android package install.
+- System-wide reduced-motion support respecting Android's `ANIMATOR_DURATION_SCALE`.
 
 ## [1.0.0] - 2026-12-05
-### Added
-- **Phase 1 Foundation**: Jetpack Compose Material 3 UI with Dark (`#10120F`) and Light (`#F5F7F2`) themes and Neon Lime (`#B7F36B`) accents.
-- **Navigation Architecture**: 5-tab bottom navigation (`Home`, `Activity`, `Map`, `Progress`, `Profile`) plus adaptive NavigationRail support on tablets/foldables.
-- **Real GPS & Route Map Integration**: FusedLocationProviderClient real-time GPS distance, pace, speed, duration, and interactive route polyline canvas with Google Maps launching.
-- **Strength & Gym Workout System**: Interactive exercise, sets, reps, and weight logger synced to cloud storage.
-- **Cloud Persistence & Google Sign-In**: Zero-trust Firebase Firestore workout & profile synchronization authenticated with Jetpack Credential Manager.
-- **High-Thinking AI Coach**: Personalized training analysis and recovery recommendations powered by Firebase AI Logic.
-- **GitHub Releases & In-App Update System**: Automated `.github/workflows/android-ci.yml` and `.github/workflows/android-release.yml` workflows paired with `GitHubReleaseUpdater` in-app version checker.
+- Initial AstraFit release with Firebase Cloud Firestore, Google Sign-In, live GPS tracking, Gym strength logger, and AI Coach.

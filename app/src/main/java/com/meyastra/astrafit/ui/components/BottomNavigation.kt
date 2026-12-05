@@ -2,7 +2,9 @@ package com.meyastra.astrafit.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -11,13 +13,16 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,16 +30,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationRail
@@ -59,15 +59,14 @@ import com.meyastra.astrafit.ui.theme.AstraLimeLightMode
 
 enum class AppTab(
     val label: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
+    val icon: ImageVector,
     val tag: String
 ) {
-    HOME("Home", Icons.Default.Home, Icons.Outlined.Home, "nav_tab_home"),
-    ACTIVITY("Activity", Icons.Default.FitnessCenter, Icons.Outlined.FitnessCenter, "nav_tab_activity"),
-    MAP("Map", Icons.Default.Explore, Icons.Outlined.Explore, "nav_tab_map"),
-    PROGRESS("Journal", Icons.Default.Insights, Icons.Outlined.Insights, "nav_tab_progress"),
-    PROFILE("Profile", Icons.Default.Person, Icons.Outlined.Person, "nav_tab_profile")
+    HOME("Home", Icons.Outlined.Home, "nav_tab_home"),
+    ACTIVITY("Activities", Icons.Outlined.DirectionsRun, "nav_tab_activity"),
+    MAP("Map", Icons.Outlined.Map, "nav_tab_map"),
+    PROGRESS("Progress", Icons.Outlined.BarChart, "nav_tab_progress"),
+    PROFILE("Profile", Icons.Outlined.Person, "nav_tab_profile")
 }
 
 @Composable
@@ -80,86 +79,105 @@ fun AstraFitBottomNavigation(
     onSelectTab: (AppTab) -> Unit,
     onQuickActionClick: (() -> Unit)? = null
 ) {
-    val capsuleColor = if (isDark) Color(0xFF171A15) else Color(0xFF181A17)
+    val reducedMotion = rememberReducedMotion()
+    val capsuleColor = if (isDark) Color(0xFF171A15) else Color(0xFF141613)
+    val tabs = AppTab.entries
+    val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            // Sleek Floating Capsule HOMEBAR with spring active indicator
+            // Floating dark bottom bar with spring-sliding lime pill under active icon
             Surface(
                 shape = RoundedCornerShape(50),
                 color = capsuleColor,
-                shadowElevation = 10.dp,
+                shadowElevation = 12.dp,
                 modifier = Modifier
+                    .weight(1f)
                     .height(64.dp)
-                    .weight(1f, fill = false)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 6.dp, vertical = 6.dp)
                 ) {
-                    AppTab.entries.forEach { tab ->
-                        val isSelected = selectedTab == tab
-                        val circleColor by animateColorAsState(
-                            targetValue = if (isSelected) Color.White else Color.Transparent,
-                            animationSpec = tween(durationMillis = 220),
-                            label = "homebarCircle"
-                        )
-                        val iconTint by animateColorAsState(
-                            targetValue = if (isSelected) Color(0xFF121411) else Color(0xFFE0E5DC),
-                            animationSpec = tween(durationMillis = 220),
-                            label = "homebarIcon"
-                        )
-                        val pillScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1f else 0.88f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            ),
-                            label = "homebarPillScale"
-                        )
-                        val iconScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.12f else 1f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            ),
-                            label = "homebarIconScale"
-                        )
+                    val slotWidth = maxWidth / tabs.size
+                    val pillTargetOffset = slotWidth * selectedIndex
+                    val pillOffset by animateDpAsState(
+                        targetValue = pillTargetOffset,
+                        animationSpec = if (reducedMotion) snap() else spring(
+                            dampingRatio = 0.72f,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        label = "slidingLimePillOffset"
+                    )
 
-                        Box(
-                            modifier = Modifier
-                                .size(50.dp)
-                                .graphicsLayer {
-                                    scaleX = pillScale
-                                    scaleY = pillScale
-                                }
-                                .clip(CircleShape)
-                                .background(circleColor)
-                                .clickable { onSelectTab(tab) }
-                                .testTag(tab.tag),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                                contentDescription = tab.label,
-                                tint = iconTint,
-                                modifier = Modifier
-                                    .size(23.dp)
-                                    .graphicsLayer {
-                                        scaleX = iconScale
-                                        scaleY = iconScale
-                                    }
+                    // Sliding lime pill indicator
+                    Box(
+                        modifier = Modifier
+                            .offset(x = pillOffset)
+                            .width(slotWidth)
+                            .fillMaxHeight()
+                            .padding(horizontal = 2.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(AstraLime)
+                    )
+
+                    // Thin line tab icons
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        tabs.forEach { tab ->
+                            val isSelected = tab == selectedTab
+                            val iconTint by animateColorAsState(
+                                targetValue = if (isSelected) Color(0xFF121411) else Color(0xFFD5DBD0),
+                                animationSpec = if (reducedMotion) snap() else tween(200),
+                                label = "navIconTint"
                             )
+                            val iconScale by animateFloatAsState(
+                                targetValue = if (isSelected) 1.08f else 1f,
+                                animationSpec = if (reducedMotion) snap() else spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium
+                                ),
+                                label = "navIconScale"
+                            )
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = { onSelectTab(tab) }
+                                    )
+                                    .testTag(tab.tag),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = tab.label,
+                                    tint = iconTint,
+                                    modifier = Modifier
+                                        .size(23.dp)
+                                        .graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        }
+                                )
+                            }
                         }
                     }
                 }
@@ -170,20 +188,12 @@ fun AstraFitBottomNavigation(
                 val fabInteraction = remember { MutableInteractionSource() }
                 val fabPressed by fabInteraction.collectIsPressedAsState()
                 val fabScale by animateFloatAsState(
-                    targetValue = if (fabPressed) 0.90f else 1f,
-                    animationSpec = spring(
+                    targetValue = if (!reducedMotion && fabPressed) 0.90f else 1f,
+                    animationSpec = if (reducedMotion) snap() else spring(
                         dampingRatio = Spring.DampingRatioMediumBouncy,
                         stiffness = Spring.StiffnessMedium
                     ),
                     label = "fabScale"
-                )
-                val fabRotation by animateFloatAsState(
-                    targetValue = if (selectedTab == AppTab.ACTIVITY) 45f else 0f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    ),
-                    label = "fabRotation"
                 )
 
                 Surface(
@@ -191,9 +201,9 @@ fun AstraFitBottomNavigation(
                     interactionSource = fabInteraction,
                     shape = CircleShape,
                     color = AstraLime,
-                    shadowElevation = 8.dp,
+                    shadowElevation = 10.dp,
                     modifier = Modifier
-                        .size(56.dp)
+                        .size(60.dp)
                         .graphicsLayer {
                             scaleX = fabScale
                             scaleY = fabScale
@@ -202,12 +212,10 @@ fun AstraFitBottomNavigation(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "Quick Start Workout",
-                            tint = Color(0xFF10120F),
-                            modifier = Modifier
-                                .size(26.dp)
-                                .graphicsLayer { rotationZ = fabRotation }
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = "Log Activity",
+                            tint = Color(0xFF121411),
+                            modifier = Modifier.size(26.dp)
                         )
                     }
                 }
@@ -238,7 +246,7 @@ fun AstraFitNavigationRail(
                 onClick = { onSelectTab(tab) },
                 icon = {
                     Icon(
-                        imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                        imageVector = tab.icon,
                         contentDescription = tab.label
                     )
                 },
@@ -249,9 +257,9 @@ fun AstraFitNavigationRail(
                     )
                 },
                 colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = if (isDark) AstraLime else AstraLimeLightMode,
-                    selectedTextColor = textColor,
-                    indicatorColor = if (isDark) Color(0xFF343D2C) else Color(0xFFE4EEDB),
+                    selectedIconColor = if (isDark) Color(0xFF121411) else Color(0xFF121411),
+                    selectedTextColor = if (isDark) AstraLime else AstraLimeLightMode,
+                    indicatorColor = AstraLime,
                     unselectedIconColor = secondaryColor,
                     unselectedTextColor = secondaryColor
                 ),

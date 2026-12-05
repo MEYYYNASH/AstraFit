@@ -1,20 +1,18 @@
 package com.meyastra.astrafit.ui.screens
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,27 +20,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DirectionsBike
-import androidx.compose.material.icons.filled.DirectionsRun
-import androidx.compose.material.icons.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.DirectionsBike
+import androidx.compose.material.icons.outlined.DirectionsRun
+import androidx.compose.material.icons.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,13 +56,32 @@ import androidx.compose.ui.unit.sp
 import com.meyastra.astrafit.data.models.UserProfile
 import com.meyastra.astrafit.data.models.WorkoutSession
 import com.meyastra.astrafit.ui.components.AnimatedIntText
+import com.meyastra.astrafit.ui.components.AnimatedProgressBar
+import com.meyastra.astrafit.ui.components.ShimmerBox
 import com.meyastra.astrafit.ui.components.StaggeredSection
+import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.theme.AstraLime
+import com.meyastra.astrafit.ui.theme.PastelLilacInkDark
+import com.meyastra.astrafit.ui.theme.PastelLilacLight
+import com.meyastra.astrafit.ui.theme.PastelMintInkDark
+import com.meyastra.astrafit.ui.theme.PastelMintLight
+import com.meyastra.astrafit.ui.theme.PastelPeachInkDark
+import com.meyastra.astrafit.ui.theme.PastelPeachLight
+import com.meyastra.astrafit.ui.theme.PastelRoseInkDark
+import com.meyastra.astrafit.ui.theme.PastelRoseLight
 import com.meyastra.astrafit.viewmodel.AiCoachUiState
 import com.meyastra.astrafit.viewmodel.UiState
 import java.text.SimpleDateFormat
 import java.util.Locale
 
+private val SuggestedCoachQuestions = listOf(
+    "5K pacing plan",
+    "Recovery check",
+    "Strength split",
+    "Weekly summary"
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProgressScreen(
     card: Color,
@@ -79,19 +96,20 @@ fun ProgressScreen(
     onDeleteWorkout: (String) -> Unit,
     onEditGoalClick: () -> Unit
 ) {
+    val reducedMotion = rememberReducedMotion()
     var coachQuestionInput by remember { mutableStateOf("") }
     val dateFormatter = remember { SimpleDateFormat("MMM d, HH:mm", Locale.US) }
 
     val workouts = (workoutsState as? UiState.Success)?.data.orEmpty()
     val totalDistance = workouts.sumOf { it.distanceKm }
     val distanceGoal = (profile?.weeklyDistanceGoalKm ?: 25.0).coerceAtLeast(1.0)
-    val satisfactionPct = ((totalDistance / distanceGoal) * 100).toInt().coerceIn(0, 100)
+    val goalPct = ((totalDistance / distanceGoal) * 100).toInt().coerceIn(0, 100)
 
     val runningMins = workouts.filter { it.activityType.equals("Running", true) }.sumOf { it.durationMinutes }
     val gymMins = workouts.filter { it.activityType.equals("Gym", true) }.sumOf { it.durationMinutes }
-    val walkCycleMins = workouts.filter {
-        it.activityType.equals("Walking", true) || it.activityType.equals("Cycling", true)
-    }.sumOf { it.durationMinutes }
+    val walkingMins = workouts.filter { it.activityType.equals("Walking", true) }.sumOf { it.durationMinutes }
+    val cyclingMins = workouts.filter { it.activityType.equals("Cycling", true) }.sumOf { it.durationMinutes }
+    val maxCategoryMins = maxOf(runningMins, gymMins, walkingMins, cyclingMins, 60L).toFloat()
 
     Column(
         modifier = Modifier
@@ -103,17 +121,14 @@ fun ProgressScreen(
         StaggeredSection(delayMillis = 0) {
             Column {
                 Text(
-                    text = "JOURNAL & ANALYTICS",
-                    color = if (isDark) AstraLime else Color(0xFF141414),
-                    fontSize = 13.sp,
+                    text = "PROGRESS",
+                    color = secondary,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.5.sp
+                    letterSpacing = 2.sp
                 )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
                 Text(
-                    text = "Your Progress",
+                    text = "Weekly Analytics",
                     color = text,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold
@@ -121,16 +136,17 @@ fun ProgressScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
-        // Animated Journal Goal Satisfaction Card + Pill Bar + EDIT GOAL button
+        // Weekly Goal Bar + Category Bars Card (28dp)
         StaggeredSection(delayMillis = 60) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("weekly_activity_card"),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = card)
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = card),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(
@@ -138,22 +154,31 @@ fun ProgressScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            AnimatedIntText(
-                                targetValue = satisfactionPct,
-                                suffix = "%",
-                                color = text,
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
+                        Column {
                             Text(
-                                text = "WEEKLY GOAL\nSATISFACTION",
+                                text = "WEEKLY DISTANCE GOAL",
                                 color = secondary,
-                                fontSize = 11.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                lineHeight = 14.sp
+                                letterSpacing = 1.2.sp
                             )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                AnimatedIntText(
+                                    targetValue = goalPct,
+                                    suffix = "%",
+                                    color = text,
+                                    fontSize = 32.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = String.format(Locale.US, "%.1f / %.0f km", totalDistance, distanceGoal),
+                                    color = secondary,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.padding(bottom = 5.dp)
+                                )
+                            }
                         }
 
                         Surface(
@@ -162,229 +187,280 @@ fun ProgressScreen(
                             color = Color.Transparent,
                             modifier = Modifier.border(
                                 1.dp,
-                                secondary.copy(alpha = 0.5f),
+                                secondary.copy(alpha = 0.4f),
                                 RoundedCornerShape(50)
                             )
                         ) {
                             Text(
-                                text = "EDIT GOAL",
+                                text = "Edit Goal",
                                 color = text,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                    // Smoothly animated rounded capsule progress bar
-                    var barRevealed by remember { mutableStateOf(false) }
-                    LaunchedEffect(Unit) { barRevealed = true }
-                    val animatedFill by animateFloatAsState(
-                        targetValue = if (barRevealed) (satisfactionPct / 100f).coerceIn(0.06f, 1f) else 0.06f,
-                        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
-                        label = "goalBarFill"
+                    AnimatedProgressBar(
+                        progress = (goalPct / 100f).coerceIn(0f, 1f),
+                        activeColor = AstraLime,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        height = 14.dp
                     )
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(26.dp)
-                            .clip(RoundedCornerShape(50))
-                            .border(1.dp, secondary.copy(alpha = 0.35f), RoundedCornerShape(50))
-                            .padding(3.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(animatedFill)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(50))
-                                .background(if (isDark) AstraLime else Color(0xFFF39C6B))
+                    Spacer(modifier = Modifier.height(22.dp))
+
+                    Text(
+                        text = "Category Breakdown",
+                        color = text,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CategoryProgressRow(
+                            label = "Running",
+                            minutes = runningMins,
+                            fraction = runningMins / maxCategoryMins,
+                            barColor = if (isDark) PastelMintInkDark else Color(0xFF499B70),
+                            trackColor = if (isDark) Color(0xFF232820) else PastelMintLight.copy(alpha = 0.45f),
+                            text = text,
+                            secondary = secondary
+                        )
+                        CategoryProgressRow(
+                            label = "Gym",
+                            minutes = gymMins,
+                            fraction = gymMins / maxCategoryMins,
+                            barColor = if (isDark) PastelPeachInkDark else Color(0xFFD9804C),
+                            trackColor = if (isDark) Color(0xFF232820) else PastelPeachLight.copy(alpha = 0.45f),
+                            text = text,
+                            secondary = secondary
+                        )
+                        CategoryProgressRow(
+                            label = "Walking",
+                            minutes = walkingMins,
+                            fraction = walkingMins / maxCategoryMins,
+                            barColor = if (isDark) PastelLilacInkDark else Color(0xFF7B63C9),
+                            trackColor = if (isDark) Color(0xFF232820) else PastelLilacLight.copy(alpha = 0.45f),
+                            text = text,
+                            secondary = secondary
+                        )
+                        CategoryProgressRow(
+                            label = "Cycling",
+                            minutes = cyclingMins,
+                            fraction = cyclingMins / maxCategoryMins,
+                            barColor = if (isDark) PastelRoseInkDark else Color(0xFFC9607A),
+                            trackColor = if (isDark) Color(0xFF232820) else PastelRoseLight.copy(alpha = 0.45f),
+                            text = text,
+                            secondary = secondary
                         )
                     }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // 3-Segment Benchmark Bars (Below Average | Average | Above Average) matching Photo 4
-                JournalBenchmarkCard(
-                    title = "Running & Cardio",
-                    durationLabel = "${runningMins}min",
-                    levelIndex = when {
-                        runningMins == 0L -> 0
-                        runningMins < 45L -> 1
-                        else -> 2
-                    },
-                    accentColor = if (isDark) AstraLime else Color(0xFF6AA87B),
-                    text = text,
-                    secondary = secondary
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                JournalBenchmarkCard(
-                    title = "Strength & Gym",
-                    durationLabel = "${gymMins}min",
-                    levelIndex = when {
-                        gymMins == 0L -> 0
-                        gymMins < 45L -> 1
-                        else -> 2
-                    },
-                    accentColor = Color(0xFFE7B85C),
-                    text = text,
-                    secondary = secondary
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                JournalBenchmarkCard(
-                    title = "Walking & Cycling",
-                    durationLabel = "${walkCycleMins}min",
-                    levelIndex = when {
-                        walkCycleMins == 0L -> 0
-                        walkCycleMins < 45L -> 1
-                        else -> 2
-                    },
-                    accentColor = Color(0xFF7FA7E8),
-                    text = text,
-                    secondary = secondary
-                )
                 }
             }
         }
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // High-Thinking AI Performance Coach Card with smooth expand/collapse
+        // AI Coach Card with Suggested Questions & Shimmer Loading (28dp)
         StaggeredSection(delayMillis = 120) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(
-                        animationSpec = spring(
+                        animationSpec = if (reducedMotion) snap() else spring(
                             dampingRatio = 0.85f,
                             stiffness = Spring.StiffnessMediumLow
                         )
                     )
                     .testTag("ai_coach_card"),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = card)
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = card),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = "AI Performance Coach",
-                        tint = AstraLime,
-                        modifier = Modifier.size(24.dp)
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(AstraLime),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AutoAwesome,
+                                contentDescription = "AI Coach",
+                                tint = Color(0xFF121411),
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "AI Coach",
+                                color = text,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp
+                            )
+                            Text(
+                                text = "Insights tuned to your ${selectedCategoryIds.size} focus areas",
+                                color = secondary,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Suggested question chips
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SuggestedCoachQuestions.forEach { suggestion ->
+                            Surface(
+                                onClick = {
+                                    coachQuestionInput = suggestion
+                                    onRequestAiCoach(suggestion)
+                                },
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier.testTag(
+                                    "ai_suggestion_${suggestion.lowercase().replace(" ", "_")}"
+                                )
+                            ) {
+                                Text(
+                                    text = suggestion,
+                                    color = text,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    OutlinedTextField(
+                        value = coachQuestionInput,
+                        onValueChange = { coachQuestionInput = it },
+                        label = { Text("Ask your coach") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ai_coach_question_input")
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(
+                        onClick = { onRequestAiCoach(coachQuestionInput) },
+                        enabled = aiCoachState !is AiCoachUiState.Loading,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AstraLime,
+                            contentColor = Color(0xFF121411)
+                        ),
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("ai_coach_generate_button")
+                    ) {
                         Text(
-                            text = "AstraFit High-Thinking AI Coach",
-                            color = text,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp
-                        )
-                        Text(
-                            text = "Tailored to your ${selectedCategoryIds.size} selected focus cards",
-                            color = secondary,
-                            fontSize = 12.sp
+                            text = if (aiCoachState is AiCoachUiState.Loading) {
+                                "Analyzing training..."
+                            } else {
+                                "Get Coaching Insights"
+                            },
+                            fontWeight = FontWeight.Bold
                         )
                     }
-                }
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                OutlinedTextField(
-                    value = coachQuestionInput,
-                    onValueChange = { coachQuestionInput = it },
-                    label = { Text("Ask your AI Coach (e.g., 5K pacing or recovery plan)") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("ai_coach_question_input")
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Button(
-                    onClick = { onRequestAiCoach(coachQuestionInput) },
-                    enabled = aiCoachState !is AiCoachUiState.Loading,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDark) AstraLime else Color(0xFF141414),
-                        contentColor = if (isDark) Color.Black else Color.White
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("ai_coach_generate_button")
-                ) {
-                    if (aiCoachState is AiCoachUiState.Loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = if (isDark) Color.Black else Color.White,
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text("Thinking deeply...", fontWeight = FontWeight.Bold)
-                    } else {
-                        Text("Analyze My Training & Focus Balance", fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                when (aiCoachState) {
-                    is AiCoachUiState.Idle, is AiCoachUiState.Loading -> {}
-                    is AiCoachUiState.Streaming -> {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = AstraLime.copy(alpha = 0.08f)
-                        ) {
+                    when (aiCoachState) {
+                        is AiCoachUiState.Idle -> {}
+                        is AiCoachUiState.Loading -> {
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ShimmerBox(
+                                    isDark = isDark,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(14.dp)
+                                )
+                                ShimmerBox(
+                                    isDark = isDark,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.85f)
+                                        .height(14.dp)
+                                )
+                                ShimmerBox(
+                                    isDark = isDark,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.65f)
+                                        .height(14.dp)
+                                )
+                            }
+                        }
+                        is AiCoachUiState.Streaming -> {
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Text(
+                                    text = aiCoachState.text,
+                                    color = text,
+                                    fontSize = 13.sp,
+                                    lineHeight = 20.sp,
+                                    modifier = Modifier.padding(14.dp)
+                                )
+                            }
+                        }
+                        is AiCoachUiState.Success -> {
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Text(
+                                    text = aiCoachState.text,
+                                    color = text,
+                                    fontSize = 13.sp,
+                                    lineHeight = 20.sp,
+                                    modifier = Modifier
+                                        .padding(14.dp)
+                                        .testTag("ai_coach_response_text")
+                                )
+                            }
+                        }
+                        is AiCoachUiState.Error -> {
+                            Spacer(modifier = Modifier.height(14.dp))
                             Text(
-                                text = aiCoachState.text,
-                                color = text,
+                                text = aiCoachState.message,
+                                color = MaterialTheme.colorScheme.error,
                                 fontSize = 13.sp,
-                                modifier = Modifier.padding(14.dp)
+                                modifier = Modifier.testTag("ai_coach_error_text")
                             )
                         }
-                    }
-                    is AiCoachUiState.Success -> {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = AstraLime.copy(alpha = 0.1f)
-                        ) {
-                            Text(
-                                text = aiCoachState.text,
-                                color = text,
-                                fontSize = 13.sp,
-                                modifier = Modifier
-                                    .padding(14.dp)
-                                    .testTag("ai_coach_response_text")
-                            )
-                        }
-                    }
-                    is AiCoachUiState.Error -> {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Text(
-                            text = aiCoachState.message,
-                            color = Color(0xFFFF6B6B),
-                            fontSize = 13.sp,
-                            modifier = Modifier.testTag("ai_coach_error_text")
-                        )
                     }
                 }
             }
         }
-        }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         Text(
             text = "Recorded Sessions (${workouts.size})",
             color = text,
-            fontSize = 20.sp,
+            fontSize = 19.sp,
             fontWeight = FontWeight.Bold
         )
 
@@ -392,27 +468,37 @@ fun ProgressScreen(
 
         when (workoutsState) {
             is UiState.Loading -> {
-                CircularProgressIndicator(color = AstraLime)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    repeat(3) {
+                        ShimmerBox(
+                            isDark = isDark,
+                            shape = RoundedCornerShape(24.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(82.dp)
+                        )
+                    }
+                }
             }
             is UiState.Error -> {
                 Text(
                     text = workoutsState.message,
-                    color = Color(0xFFFF6B6B),
+                    color = MaterialTheme.colorScheme.error,
                     fontSize = 13.sp
                 )
             }
             is UiState.Success -> {
                 if (workouts.isEmpty()) {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = card,
+                    Card(
+                        shape = RoundedCornerShape(28.dp),
+                        colors = CardDefaults.cardColors(containerColor = card),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "No workouts recorded yet. Start a live GPS track or log a session from the Activity tab.",
+                            text = "No workouts recorded yet. Tap the lime + button below to log your first session.",
                             color = secondary,
                             fontSize = 13.sp,
-                            modifier = Modifier.padding(18.dp)
+                            modifier = Modifier.padding(20.dp)
                         )
                     }
                 } else {
@@ -422,6 +508,7 @@ fun ProgressScreen(
                             card = card,
                             text = text,
                             secondary = secondary,
+                            isDark = isDark,
                             formattedDate = workout.createdAt?.toDate()?.let { dateFormatter.format(it) } ?: "Just now",
                             onDelete = { onDeleteWorkout(workout.id) }
                         )
@@ -430,81 +517,46 @@ fun ProgressScreen(
                 }
             }
         }
+
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
 @Composable
-private fun JournalBenchmarkCard(
-    title: String,
-    durationLabel: String,
-    levelIndex: Int,
-    accentColor: Color,
+private fun CategoryProgressRow(
+    label: String,
+    minutes: Long,
+    fraction: Float,
+    barColor: Color,
+    trackColor: Color,
     text: Color,
     secondary: Color
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = Color.Transparent,
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, secondary.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = title,
-                    color = text,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
-                )
-                Text(
-                    text = durationLabel,
-                    color = text,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                val labels = listOf("Below Average", "Average", "Above Average")
-                for (i in 0..2) {
-                    val isCurrent = i == levelIndex
-                    val barColor by animateColorAsState(
-                        targetValue = if (isCurrent) accentColor else secondary.copy(alpha = 0.2f),
-                        animationSpec = tween(300),
-                        label = "benchBarColor"
-                    )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(7.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(barColor)
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = labels[i],
-                            color = if (isCurrent) text else secondary,
-                            fontSize = 10.sp,
-                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal
-                        )
-                    }
-                }
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                color = text,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = "${minutes} min",
+                color = secondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
         }
+        AnimatedProgressBar(
+            progress = fraction.coerceIn(0f, 1f),
+            activeColor = barColor,
+            trackColor = trackColor,
+            height = 9.dp
+        )
     }
 }
 
@@ -514,29 +566,39 @@ private fun WorkoutHistoryItemCard(
     card: Color,
     text: Color,
     secondary: Color,
+    isDark: Boolean,
     formattedDate: String,
     onDelete: () -> Unit
 ) {
     val icon = when (workout.activityType) {
-        "Gym" -> Icons.Default.FitnessCenter
-        "Walking" -> Icons.Default.DirectionsWalk
-        "Cycling" -> Icons.Default.DirectionsBike
-        else -> Icons.Default.DirectionsRun
+        "Gym" -> Icons.Outlined.FitnessCenter
+        "Walking" -> Icons.Outlined.DirectionsWalk
+        "Cycling" -> Icons.Outlined.DirectionsBike
+        else -> Icons.Outlined.DirectionsRun
     }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = card)
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = card),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = workout.activityType,
-                    tint = AstraLime,
-                    modifier = Modifier.size(28.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(if (isDark) Color(0xFF232820) else Color(0xFFF1F4EC)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = workout.activityType,
+                        tint = if (isDark) AstraLime else Color(0xFF121411),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -546,16 +608,17 @@ private fun WorkoutHistoryItemCard(
                         fontSize = 15.sp
                     )
                     Text(
-                        text = "${workout.activityType} • $formattedDate",
+                        text = "${workout.activityType} · $formattedDate",
                         color = secondary,
                         fontSize = 12.sp
                     )
                 }
                 IconButton(onClick = onDelete) {
                     Icon(
-                        imageVector = Icons.Default.Delete,
+                        imageVector = Icons.Outlined.DeleteOutline,
                         contentDescription = "Delete workout",
-                        tint = secondary
+                        tint = secondary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -580,7 +643,7 @@ private fun WorkoutHistoryItemCard(
                 )
                 Text(
                     text = "${workout.caloriesKcal} kcal",
-                    color = AstraLime,
+                    color = text,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp
                 )
