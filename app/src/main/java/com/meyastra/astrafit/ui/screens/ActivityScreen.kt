@@ -4,6 +4,16 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -60,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.meyastra.astrafit.data.models.GymExerciseSet
 import com.meyastra.astrafit.ui.components.ActivityTile
+import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.theme.AstraLime
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
@@ -115,111 +126,131 @@ fun ActivityScreen(
             .padding(20.dp)
             .testTag("activity_screen_column")
     ) {
-        Text(
-            text = "Activities",
-            color = text,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold
-        )
+        StaggeredSection(delayMillis = 0) {
+            Column {
+                Text(
+                    text = "Activities",
+                    color = text,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold
+                )
 
-        Text(
-            text = "Choose how you want to move.",
-            color = secondary,
-            fontSize = 14.sp
-        )
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        ActivityTile(
-            title = "Running",
-            subtitle = "GPS running tracker",
-            icon = Icons.Default.DirectionsRun,
-            cardColor = card,
-            textColor = text,
-            secondaryColor = secondary,
-            badgeText = if (selectedActivityType == "Running") "ACTIVE" else null,
-            modifier = Modifier.testTag("activity_tile_running")
-        ) {
-            onSelectActivityType("Running")
-        }
-
-        ActivityTile(
-            title = "Gym Workout",
-            subtitle = "Strength and training",
-            icon = Icons.Default.FitnessCenter,
-            cardColor = card,
-            textColor = text,
-            secondaryColor = secondary,
-            badgeText = if (selectedActivityType == "Gym") "ACTIVE" else null,
-            modifier = Modifier.testTag("activity_tile_gym")
-        ) {
-            onSelectActivityType("Gym")
-        }
-
-        ActivityTile(
-            title = "Walking",
-            subtitle = "Daily walking tracker",
-            icon = Icons.Default.DirectionsWalk,
-            cardColor = card,
-            textColor = text,
-            secondaryColor = secondary,
-            badgeText = if (selectedActivityType == "Walking") "ACTIVE" else null,
-            modifier = Modifier.testTag("activity_tile_walking")
-        ) {
-            onSelectActivityType("Walking")
-        }
-
-        ActivityTile(
-            title = "Cycling",
-            subtitle = "Outdoor cycling tracker",
-            icon = Icons.Default.DirectionsBike,
-            cardColor = card,
-            textColor = text,
-            secondaryColor = secondary,
-            badgeText = if (selectedActivityType == "Cycling") "ACTIVE" else null,
-            modifier = Modifier.testTag("activity_tile_cycling")
-        ) {
-            onSelectActivityType("Cycling")
+                Text(
+                    text = "Choose how you want to move.",
+                    color = secondary,
+                    fontSize = 14.sp
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        if (selectedActivityType == "Gym") {
-            GymWorkoutLoggerCard(
-                card = card,
-                text = text,
-                secondary = secondary,
-                gymDraftSets = gymDraftSets,
-                onAddGymSet = onAddGymSet,
-                onRemoveGymSet = onRemoveGymSet,
-                onSaveGymWorkout = onSaveGymWorkout
-            )
-        } else {
-            GpsOutdoorTrackerCard(
-                card = card,
-                text = text,
-                secondary = secondary,
-                activityType = selectedActivityType,
-                liveSession = liveSession,
-                hasLocationPermission = hasLocationPermission,
-                onStartClick = {
-                    if (hasLocationPermission) {
-                        onStartGps(true)
-                    } else {
-                        permissionLauncher.launch(
-                            arrayOf(
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.ACCESS_COARSE_LOCATION
-                            )
-                        )
-                    }
+        StaggeredSection(delayMillis = 60) {
+            Column {
+                ActivityTile(
+                    title = "Running",
+                    subtitle = "GPS running tracker",
+                    icon = Icons.Default.DirectionsRun,
+                    cardColor = card,
+                    textColor = text,
+                    secondaryColor = secondary,
+                    badgeText = if (selectedActivityType == "Running") "ACTIVE" else null,
+                    modifier = Modifier.testTag("activity_tile_running")
+                ) {
+                    onSelectActivityType("Running")
+                }
+
+                ActivityTile(
+                    title = "Gym Workout",
+                    subtitle = "Strength and training",
+                    icon = Icons.Default.FitnessCenter,
+                    cardColor = card,
+                    textColor = text,
+                    secondaryColor = secondary,
+                    badgeText = if (selectedActivityType == "Gym") "ACTIVE" else null,
+                    modifier = Modifier.testTag("activity_tile_gym")
+                ) {
+                    onSelectActivityType("Gym")
+                }
+
+                ActivityTile(
+                    title = "Walking",
+                    subtitle = "Daily walking tracker",
+                    icon = Icons.Default.DirectionsWalk,
+                    cardColor = card,
+                    textColor = text,
+                    secondaryColor = secondary,
+                    badgeText = if (selectedActivityType == "Walking") "ACTIVE" else null,
+                    modifier = Modifier.testTag("activity_tile_walking")
+                ) {
+                    onSelectActivityType("Walking")
+                }
+
+                ActivityTile(
+                    title = "Cycling",
+                    subtitle = "Outdoor cycling tracker",
+                    icon = Icons.Default.DirectionsBike,
+                    cardColor = card,
+                    textColor = text,
+                    secondaryColor = secondary,
+                    badgeText = if (selectedActivityType == "Cycling") "ACTIVE" else null,
+                    modifier = Modifier.testTag("activity_tile_cycling")
+                ) {
+                    onSelectActivityType("Cycling")
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        StaggeredSection(delayMillis = 120) {
+            AnimatedContent(
+                targetState = selectedActivityType == "Gym",
+                transitionSpec = {
+                    (fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                        slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 10 })
+                        .togetherWith(fadeOut(tween(150)))
                 },
-                onPauseClick = onPauseGps,
-                onResumeClick = { onResumeGps(hasLocationPermission) },
-                onFinishClick = onFinishGps,
-                onOpenMapScreen = onOpenMapScreen,
-                onLogQuickSession = onLogQuickSession
-            )
+                label = "activityTrackerMode"
+            ) { isGymMode ->
+                if (isGymMode) {
+                    GymWorkoutLoggerCard(
+                        card = card,
+                        text = text,
+                        secondary = secondary,
+                        gymDraftSets = gymDraftSets,
+                        onAddGymSet = onAddGymSet,
+                        onRemoveGymSet = onRemoveGymSet,
+                        onSaveGymWorkout = onSaveGymWorkout
+                    )
+                } else {
+                    GpsOutdoorTrackerCard(
+                        card = card,
+                        text = text,
+                        secondary = secondary,
+                        activityType = selectedActivityType,
+                        liveSession = liveSession,
+                        hasLocationPermission = hasLocationPermission,
+                        onStartClick = {
+                            if (hasLocationPermission) {
+                                onStartGps(true)
+                            } else {
+                                permissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    )
+                                )
+                            }
+                        },
+                        onPauseClick = onPauseGps,
+                        onResumeClick = { onResumeGps(hasLocationPermission) },
+                        onFinishClick = onFinishGps,
+                        onOpenMapScreen = onOpenMapScreen,
+                        onLogQuickSession = onLogQuickSession
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -524,6 +555,12 @@ private fun GymWorkoutLoggerCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = 0.85f,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
             .testTag("gym_workout_logger_card"),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = card)

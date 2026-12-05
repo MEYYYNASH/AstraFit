@@ -6,6 +6,12 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.meyastra.astrafit.data.models.GpsCoordinatePoint
 import com.meyastra.astrafit.data.models.WorkoutSession
+import com.meyastra.astrafit.ui.components.LivePulseDot
 import com.meyastra.astrafit.ui.components.MapTileStyle
 import com.meyastra.astrafit.ui.components.NativeInteractiveStreetMap
 import com.meyastra.astrafit.ui.theme.AstraLime
@@ -210,21 +217,18 @@ fun MapScreen(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(9.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (liveSession.trackerState == ActiveTrackerState.RUNNING) {
-                                            AstraLime
-                                        } else if (activePoints.isNotEmpty()) {
-                                            AstraLime.copy(alpha = 0.7f)
-                                        } else {
-                                            Color(0xFF9BA294)
-                                        }
-                                    )
+                            LivePulseDot(
+                                color = if (liveSession.trackerState == ActiveTrackerState.RUNNING) {
+                                    AstraLime
+                                } else if (activePoints.isNotEmpty()) {
+                                    AstraLime.copy(alpha = 0.75f)
+                                } else {
+                                    Color(0xFF9BA294)
+                                },
+                                isPulsing = liveSession.trackerState == ActiveTrackerState.RUNNING,
+                                dotSize = 8.dp
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (liveSession.trackerState == ActiveTrackerState.RUNNING) {
                                     "LIVE GPS • ${liveSession.activityType.uppercase()}"
@@ -510,8 +514,15 @@ fun MapScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        when (liveSession.trackerState) {
+                    AnimatedContent(
+                        targetState = liveSession.trackerState,
+                        transitionSpec = {
+                            fadeIn(tween(200)) togetherWith fadeOut(tween(150))
+                        },
+                        label = "mapTrackerButtons"
+                    ) { trackerState ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            when (trackerState) {
                             ActiveTrackerState.IDLE -> {
                                 Button(
                                     onClick = {
@@ -635,6 +646,7 @@ fun MapScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
+                        }
                     }
                 }
             }
@@ -649,18 +661,29 @@ private fun MapStyleChip(
     tag: String,
     onClick: () -> Unit
 ) {
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) AstraLime else Color.Transparent,
+        animationSpec = tween(200),
+        label = "mapStyleBg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) Color.Black else Color.White.copy(alpha = 0.85f),
+        animationSpec = tween(200),
+        label = "mapStyleText"
+    )
+
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) AstraLime else Color.Transparent)
+            .background(bgColor)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .testTag(tag)
     ) {
         Text(
             text = label,
-            color = if (selected) Color.Black else Color.White.copy(alpha = 0.85f),
+            color = contentColor,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold
         )

@@ -65,6 +65,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Co
 import com.google.firebase.Firebase
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
+import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.theme.AstraDarkBackground
 import com.meyastra.astrafit.ui.theme.AstraDarkCard
 import com.meyastra.astrafit.ui.theme.AstraDarkSecondaryText
@@ -74,6 +75,16 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+
+@Suppress("DiscouragedApi")
+private fun resolveDefaultWebClientId(context: Context): String? {
+    val resId = context.resources.getIdentifier(
+        "default_web_client_id",
+        "string",
+        context.packageName
+    )
+    return if (resId != 0) context.getString(resId).takeIf { it.isNotBlank() } else null
+}
 
 fun attemptAutoSignIn(
     context: Context,
@@ -86,9 +97,8 @@ fun attemptAutoSignIn(
         onAuthSuccess()
         return
     }
-    val clientId = try {
-        context.getString(R.string.default_web_client_id)
-    } catch (_: Exception) {
+    val clientId = resolveDefaultWebClientId(context)
+    if (clientId == null) {
         onUnauthenticated()
         return
     }
@@ -125,9 +135,8 @@ fun onGoogleSignInClicked(
     scope: CoroutineScope,
     onAuthCancelled: () -> Unit = {}
 ) {
-    val clientId = try {
-        context.getString(R.string.default_web_client_id)
-    } catch (_: Exception) {
+    val clientId = resolveDefaultWebClientId(context)
+    if (clientId == null) {
         onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
         return
     }
@@ -279,95 +288,107 @@ fun AuthScreen(
                     .widthIn(max = 460.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = "ASTRAFIT",
-                    color = AstraLime,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 4.sp
-                )
+                StaggeredSection(delayMillis = 0) {
+                    Text(
+                        text = "ASTRAFIT",
+                        color = AstraLime,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 4.sp
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(190.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_hero_fitness_1796476063680),
-                        contentDescription = "AstraFit athletic running track banner",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                StaggeredSection(delayMillis = 60) {
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        AstraDarkBackground.copy(alpha = 0.85f)
+                            .fillMaxWidth()
+                            .height(190.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_hero_fitness_1796476063680),
+                            contentDescription = "AstraFit athletic running track banner",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            AstraDarkBackground.copy(alpha = 0.85f)
+                                        )
                                     )
                                 )
-                            )
-                    )
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                Text(
-                    text = "Let's get moving.",
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineLarge,
-                    textAlign = TextAlign.Center
-                )
+                StaggeredSection(delayMillis = 120) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "Let's get moving.",
+                            color = Color.White,
+                            style = MaterialTheme.typography.headlineLarge,
+                            textAlign = TextAlign.Center
+                        )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
 
-                Text(
-                    text = "Track Gym, Running, Walking, Cycling, live GPS routes, and AI coaching in one unified cloud platform.",
-                    color = AstraDarkSecondaryText,
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center
-                )
+                        Text(
+                            text = "Track Gym, Running, Walking, Cycling, live GPS routes, and AI coaching in one unified cloud platform.",
+                            color = AstraDarkSecondaryText,
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = AstraDarkCard)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                StaggeredSection(delayMillis = 180) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = AstraDarkCard)
                     ) {
-                        FeatureRow(
-                            icon = Icons.Default.DirectionsRun,
-                            title = "GPS Running, Walking & Cycling",
-                            subtitle = "Live telemetry, distance, pace, and interactive route maps"
-                        )
-                        FeatureRow(
-                            icon = Icons.Default.FitnessCenter,
-                            title = "Strength & Gym Workout Logger",
-                            subtitle = "Log sets, reps, weights, and personal records to cloud"
-                        )
-                        FeatureRow(
-                            icon = Icons.Default.Map,
-                            title = "AI Coach & In-App GitHub Updater",
-                            subtitle = "High-thinking training insights and GitHub Release checks"
-                        )
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            FeatureRow(
+                                icon = Icons.Default.DirectionsRun,
+                                title = "GPS Running, Walking & Cycling",
+                                subtitle = "Live telemetry, distance, pace, and interactive route maps"
+                            )
+                            FeatureRow(
+                                icon = Icons.Default.FitnessCenter,
+                                title = "Strength & Gym Workout Logger",
+                                subtitle = "Log sets, reps, weights, and personal records to cloud"
+                            )
+                            FeatureRow(
+                                icon = Icons.Default.Map,
+                                title = "AI Coach & In-App GitHub Updater",
+                                subtitle = "High-thinking training insights and GitHub Release checks"
+                            )
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(28.dp))
 
-                GoogleSignInButton(
-                    onAuthSuccess = onAuthSuccess,
-                    onAuthError = { msg -> errorMessage = msg }
-                )
+                StaggeredSection(delayMillis = 240) {
+                    GoogleSignInButton(
+                        onAuthSuccess = onAuthSuccess,
+                        onAuthError = { msg -> errorMessage = msg }
+                    )
+                }
 
                 if (!errorMessage.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(14.dp))

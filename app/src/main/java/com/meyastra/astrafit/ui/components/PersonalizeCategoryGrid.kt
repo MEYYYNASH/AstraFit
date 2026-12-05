@@ -1,7 +1,21 @@
 package com.meyastra.astrafit.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,6 +84,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -132,7 +147,14 @@ fun PersonalizeCategoryGrid(
     val rows = (allItemsCount + 2) / 3
 
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = 0.82f,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         for (rowIndex in 0 until rows) {
@@ -277,19 +299,53 @@ private fun SelectableSquircleTile(
 
     val bgColor by animateColorAsState(
         targetValue = targetBg,
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(durationMillis = 200),
         label = "tileBg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = targetContent,
+        animationSpec = tween(durationMillis = 200),
+        label = "tileContent"
+    )
+    val labelColor by animateColorAsState(
+        targetValue = targetLabelColor,
+        animationSpec = tween(durationMillis = 200),
+        label = "tileLabel"
+    )
+    val tileScale by animateFloatAsState(
+        targetValue = if (isSelected) 1.02f else 0.99f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "tileScale"
+    )
+
+    val wiggleTransition = rememberInfiniteTransition(label = "editWiggle")
+    val wiggleAngle by wiggleTransition.animateFloat(
+        initialValue = -1.35f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 150, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "wiggleAngle"
     )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(0.95f)
+            .graphicsLayer {
+                scaleX = tileScale
+                scaleY = tileScale
+                rotationZ = if (isEditMode) wiggleAngle else 0f
+            }
     ) {
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = bgColor,
-            shadowElevation = if (isSelected) 4.dp else 1.dp,
+            shadowElevation = if (isSelected) 5.dp else 1.dp,
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(24.dp))
@@ -306,13 +362,13 @@ private fun SelectableSquircleTile(
                 Icon(
                     imageVector = iconForCategoryKey(tile.iconKey),
                     contentDescription = tile.title,
-                    tint = targetContent,
+                    tint = contentColor,
                     modifier = Modifier.size(30.dp)
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = tile.title,
-                    color = targetLabelColor,
+                    color = labelColor,
                     fontSize = 13.sp,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                     textAlign = TextAlign.Center,
@@ -322,15 +378,20 @@ private fun SelectableSquircleTile(
             }
         }
 
-        if (isEditMode) {
+        AnimatedVisibility(
+            visible = isEditMode,
+            enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(tween(150)),
+            exit = scaleOut(tween(120)) + fadeOut(tween(120)),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 4.dp, y = (-4).dp)
+        ) {
             Surface(
                 onClick = onDelete,
                 shape = CircleShape,
                 color = if (isDark) Color(0xFF2D332A) else Color(0xFFE5E8E2),
                 shadowElevation = 3.dp,
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 4.dp, y = (-4).dp)
                     .size(26.dp)
                     .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape)
                     .testTag("remove_tile_${tile.id.lowercase()}")

@@ -4,6 +4,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -245,6 +253,24 @@ fun NativeInteractiveStreetMap(
         }
     }
 
+    val animatedZoomFloat by animateFloatAsState(
+        targetValue = zoom.toFloat(),
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "mapZoomAnim"
+    )
+    val renderZoom = animatedZoomFloat.toDouble()
+
+    val sonarTransition = rememberInfiniteTransition(label = "mapGpsSonar")
+    val sonarProgress by sonarTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "sonarProgress"
+    )
+
     val mapBgColor = when (mapStyle) {
         MapTileStyle.STREET -> Color(0xFFE7EDE4)
         MapTileStyle.DARK -> Color(0xFF141815)
@@ -278,9 +304,9 @@ fun NativeInteractiveStreetMap(
             val height = size.height
             if (width <= 0f || height <= 0f) return@Canvas
 
-            val tileZ = floor(zoom).toInt().coerceIn(2, 18)
+            val tileZ = floor(renderZoom).toInt().coerceIn(2, 18)
             val maxTileIndex = (1 shl tileZ)
-            val renderTilePx = tileSizePx * 2.0.pow(zoom - tileZ)
+            val renderTilePx = tileSizePx * 2.0.pow(renderZoom - tileZ)
 
             val centerTileX = ((centerLng + 180.0) / 360.0) * maxTileIndex
             val centerTileY = latToNormalizedY(centerLat) * maxTileIndex
@@ -349,7 +375,7 @@ fun NativeInteractiveStreetMap(
             }
 
             // Project & draw real GPS route polyline + start & athlete markers
-            val worldPx = tileSizePx * 2.0.pow(zoom)
+            val worldPx = tileSizePx * 2.0.pow(renderZoom)
             val centerWorldX = lngToWorldX(centerLng, worldPx)
             val centerWorldY = latToWorldY(centerLat, worldPx)
 
@@ -400,9 +426,12 @@ fun NativeInteractiveStreetMap(
                 drawCircle(color = Color(0xFF141414), radius = 8.dp.toPx(), center = startPt)
                 drawCircle(color = Color.White, radius = 4.5.dp.toPx(), center = startPt)
 
-                // End / live current position marker
+                // End / live current position marker with animated sonar halo
                 val endPt = projected.last()
-                drawCircle(color = AstraLime.copy(alpha = 0.35f), radius = 18.dp.toPx(), center = endPt)
+                val sonarRadius = (12f + 22f * sonarProgress).dp.toPx()
+                val sonarAlpha = (1f - sonarProgress) * 0.45f
+                drawCircle(color = AstraLime.copy(alpha = sonarAlpha), radius = sonarRadius, center = endPt)
+                drawCircle(color = AstraLime.copy(alpha = 0.28f), radius = 16.dp.toPx(), center = endPt)
                 drawCircle(color = Color(0xFF141414), radius = 10.dp.toPx(), center = endPt)
                 drawCircle(color = AstraLime, radius = 6.dp.toPx(), center = endPt)
             } else {
@@ -410,7 +439,10 @@ fun NativeInteractiveStreetMap(
                 val singleLng = points.firstOrNull()?.longitude ?: currentLng
                 if (singleLat != null && singleLng != null) {
                     val pt = project(singleLat, singleLng)
-                    drawCircle(color = AstraLime.copy(alpha = 0.32f), radius = 22.dp.toPx(), center = pt)
+                    val sonarRadius = (12f + 24f * sonarProgress).dp.toPx()
+                    val sonarAlpha = (1f - sonarProgress) * 0.45f
+                    drawCircle(color = AstraLime.copy(alpha = sonarAlpha), radius = sonarRadius, center = pt)
+                    drawCircle(color = AstraLime.copy(alpha = 0.25f), radius = 18.dp.toPx(), center = pt)
                     drawCircle(color = Color(0xFF141414), radius = 10.dp.toPx(), center = pt)
                     drawCircle(color = AstraLime, radius = 6.dp.toPx(), center = pt)
                 }

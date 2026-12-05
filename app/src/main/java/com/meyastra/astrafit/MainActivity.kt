@@ -6,6 +6,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -110,23 +120,28 @@ fun AstraFitRootApp() {
     }
 
     AstraFitTheme(isDark = isDark) {
-        val user = currentUser
-        if (user == null) {
-            AuthScreen(
-                onAuthSuccess = {
-                    currentUser = Firebase.auth.currentUser
-                }
-            )
-        } else {
-            val uid = user.uid
-            key(uid) {
-                AstraFitAuthenticatedApp(
-                    currentUserId = uid,
-                    userEmail = user.email,
-                    isDark = isDark,
-                    onThemeChange = { isDark = it },
-                    onSignedOut = { currentUser = null }
+        Crossfade(
+            targetState = currentUser,
+            animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+            label = "authCrossfade"
+        ) { user ->
+            if (user == null) {
+                AuthScreen(
+                    onAuthSuccess = {
+                        currentUser = Firebase.auth.currentUser
+                    }
                 )
+            } else {
+                val uid = user.uid
+                key(uid) {
+                    AstraFitAuthenticatedApp(
+                        currentUserId = uid,
+                        userEmail = user.email,
+                        isDark = isDark,
+                        onThemeChange = { isDark = it },
+                        onSignedOut = { currentUser = null }
+                    )
+                }
             }
         }
     }
@@ -194,10 +209,26 @@ fun AstraFitAuthenticatedApp(
         }
     }
 
-    val background = if (isDark) AstraDarkBackground else AstraLightBackground
-    val card = if (isDark) AstraDarkCard else AstraLightCard
-    val textColor = if (isDark) Color.White else AstraLightPrimaryText
-    val secondary = if (isDark) AstraDarkSecondaryText else AstraLightSecondaryText
+    val background by animateColorAsState(
+        targetValue = if (isDark) AstraDarkBackground else AstraLightBackground,
+        animationSpec = tween(durationMillis = 280),
+        label = "bgTheme"
+    )
+    val card by animateColorAsState(
+        targetValue = if (isDark) AstraDarkCard else AstraLightCard,
+        animationSpec = tween(durationMillis = 280),
+        label = "cardTheme"
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (isDark) Color.White else AstraLightPrimaryText,
+        animationSpec = tween(durationMillis = 280),
+        label = "textTheme"
+    )
+    val secondary by animateColorAsState(
+        targetValue = if (isDark) AstraDarkSecondaryText else AstraLightSecondaryText,
+        animationSpec = tween(durationMillis = 280),
+        label = "secondaryTheme"
+    )
 
     UpdateDialog(
         result = updateCheckResult,
@@ -247,7 +278,25 @@ fun AstraFitAuthenticatedApp(
                     val workoutsList = (workoutsState as? UiState.Success)?.data.orEmpty()
                     val userProfile = (profileState as? UiState.Success)?.data
 
-                    when (selectedTab) {
+                    AnimatedContent(
+                        targetState = selectedTab,
+                        transitionSpec = {
+                            val forward = targetState.ordinal >= initialState.ordinal
+                            val slideOffset = { fullWidth: Int ->
+                                if (forward) (fullWidth * 0.08f).toInt() else -(fullWidth * 0.08f).toInt()
+                            }
+                            (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                                slideInHorizontally(tween(240, easing = FastOutSlowInEasing), slideOffset))
+                                .togetherWith(
+                                    fadeOut(tween(150, easing = FastOutSlowInEasing)) +
+                                        slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { fullWidth ->
+                                            if (forward) -(fullWidth * 0.05f).toInt() else (fullWidth * 0.05f).toInt()
+                                        }
+                                )
+                        },
+                        label = "tabContentTransition"
+                    ) { tab ->
+                        when (tab) {
                         AppTab.HOME -> HomeScreen(
                             background = background,
                             card = card,
@@ -407,6 +456,7 @@ fun AstraFitAuthenticatedApp(
                                 )
                             }
                         )
+                        }
                     }
                 }
             }

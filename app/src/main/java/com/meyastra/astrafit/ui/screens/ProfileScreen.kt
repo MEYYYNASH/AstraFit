@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.meyastra.astrafit.data.models.UserProfile
+import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.theme.AstraLime
 import com.meyastra.astrafit.updater.UpdateCheckResult
 
@@ -90,47 +91,51 @@ fun ProfileScreen(
             .padding(20.dp)
             .testTag("profile_screen_column")
     ) {
-        Text(
-            text = "Profile",
-            color = text,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Card(
-            colors = CardDefaults.cardColors(containerColor = card),
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = "User Profile",
-                    tint = AstraLime,
-                    modifier = Modifier.size(38.dp)
+        StaggeredSection(delayMillis = 0) {
+            Column {
+                Text(
+                    text = "Profile",
+                    color = text,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold
                 )
 
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = displayName,
-                        color = text,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp
-                    )
-                    Text(
-                        text = userEmail ?: "Your fitness profile",
-                        color = secondary,
-                        fontSize = 12.sp
-                    )
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = card),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = "User Profile",
+                            tint = AstraLime,
+                            modifier = Modifier.size(38.dp)
+                        )
+
+                        Spacer(modifier = Modifier.width(14.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = displayName,
+                                color = text,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp
+                            )
+                            Text(
+                                text = userEmail ?: "Your fitness profile",
+                                color = secondary,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -138,50 +143,53 @@ fun ProfileScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         // Light / Dark Theme Toggle
-        Card(
-            colors = CardDefaults.cardColors(containerColor = card),
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically
+        StaggeredSection(delayMillis = 60) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = card),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(
-                    imageVector = Icons.Default.DarkMode,
-                    contentDescription = "Dark Theme Toggle",
-                    tint = AstraLime
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DarkMode,
+                        contentDescription = "Dark Theme Toggle",
+                        tint = AstraLime
+                    )
 
-                Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
 
-                Text(
-                    text = "Dark Theme",
-                    color = text,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1f)
-                )
+                    Text(
+                        text = "Dark Theme",
+                        color = text,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f)
+                    )
 
-                Switch(
-                    checked = isDark,
-                    onCheckedChange = onThemeChange,
-                    modifier = Modifier.testTag("dark_theme_switch")
-                )
+                    Switch(
+                        checked = isDark,
+                        onCheckedChange = onThemeChange,
+                        modifier = Modifier.testTag("dark_theme_switch")
+                    )
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         // GitHub Releases & In-App Automatic APK Update System Card
-        Card(
-            colors = CardDefaults.cardColors(containerColor = card),
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("github_updater_card")
-        ) {
+        StaggeredSection(delayMillis = 120) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = card),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("github_updater_card")
+            ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -278,15 +286,17 @@ fun ProfileScreen(
                 }
             }
         }
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         // Athlete Goals & Cloud Profile Card
-        Card(
-            colors = CardDefaults.cardColors(containerColor = card),
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        StaggeredSection(delayMillis = 180) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = card),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text(
                     text = "Fitness Goals & Profile Settings",
@@ -349,6 +359,7 @@ fun ProfileScreen(
                     Text("Save Cloud Profile", color = text, fontWeight = FontWeight.Bold)
                 }
             }
+        }
         }
 
         Spacer(modifier = Modifier.height(20.dp))

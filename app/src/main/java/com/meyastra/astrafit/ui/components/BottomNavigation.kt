@@ -1,9 +1,14 @@
 package com.meyastra.astrafit.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -39,11 +44,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -87,7 +93,7 @@ fun AstraFitBottomNavigation(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            // Sleek Floating Capsule HOMEBAR
+            // Sleek Floating Capsule HOMEBAR with spring active indicator
             Surface(
                 shape = RoundedCornerShape(50),
                 color = capsuleColor,
@@ -97,8 +103,7 @@ fun AstraFitBottomNavigation(
                     .weight(1f, fill = false)
             ) {
                 Row(
-                    modifier = Modifier
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -106,18 +111,38 @@ fun AstraFitBottomNavigation(
                         val isSelected = selectedTab == tab
                         val circleColor by animateColorAsState(
                             targetValue = if (isSelected) Color.White else Color.Transparent,
-                            animationSpec = tween(durationMillis = 200),
+                            animationSpec = tween(durationMillis = 220),
                             label = "homebarCircle"
                         )
                         val iconTint by animateColorAsState(
                             targetValue = if (isSelected) Color(0xFF121411) else Color(0xFFE0E5DC),
-                            animationSpec = tween(durationMillis = 200),
+                            animationSpec = tween(durationMillis = 220),
                             label = "homebarIcon"
+                        )
+                        val pillScale by animateFloatAsState(
+                            targetValue = if (isSelected) 1f else 0.88f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            ),
+                            label = "homebarPillScale"
+                        )
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (isSelected) 1.12f else 1f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            ),
+                            label = "homebarIconScale"
                         )
 
                         Box(
                             modifier = Modifier
                                 .size(50.dp)
+                                .graphicsLayer {
+                                    scaleX = pillScale
+                                    scaleY = pillScale
+                                }
                                 .clip(CircleShape)
                                 .background(circleColor)
                                 .clickable { onSelectTab(tab) }
@@ -128,7 +153,12 @@ fun AstraFitBottomNavigation(
                                 imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
                                 contentDescription = tab.label,
                                 tint = iconTint,
-                                modifier = Modifier.size(23.dp)
+                                modifier = Modifier
+                                    .size(23.dp)
+                                    .graphicsLayer {
+                                        scaleX = iconScale
+                                        scaleY = iconScale
+                                    }
                             )
                         }
                     }
@@ -137,14 +167,37 @@ fun AstraFitBottomNavigation(
 
             if (onQuickActionClick != null) {
                 Spacer(modifier = Modifier.width(10.dp))
-                // Companion detached circular action button (matching Photo 2 floating bar style)
+                val fabInteraction = remember { MutableInteractionSource() }
+                val fabPressed by fabInteraction.collectIsPressedAsState()
+                val fabScale by animateFloatAsState(
+                    targetValue = if (fabPressed) 0.90f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    ),
+                    label = "fabScale"
+                )
+                val fabRotation by animateFloatAsState(
+                    targetValue = if (selectedTab == AppTab.ACTIVITY) 45f else 0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "fabRotation"
+                )
+
                 Surface(
                     onClick = onQuickActionClick,
+                    interactionSource = fabInteraction,
                     shape = CircleShape,
                     color = AstraLime,
                     shadowElevation = 8.dp,
                     modifier = Modifier
                         .size(56.dp)
+                        .graphicsLayer {
+                            scaleX = fabScale
+                            scaleY = fabScale
+                        }
                         .testTag("homebar_quick_start_fab")
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -152,7 +205,9 @@ fun AstraFitBottomNavigation(
                             imageVector = Icons.Default.Add,
                             contentDescription = "Quick Start Workout",
                             tint = Color(0xFF10120F),
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier
+                                .size(26.dp)
+                                .graphicsLayer { rotationZ = fabRotation }
                         )
                     }
                 }

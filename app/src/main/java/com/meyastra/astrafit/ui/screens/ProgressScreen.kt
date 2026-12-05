@@ -1,5 +1,12 @@
 package com.meyastra.astrafit.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +42,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meyastra.astrafit.data.models.UserProfile
 import com.meyastra.astrafit.data.models.WorkoutSession
+import com.meyastra.astrafit.ui.components.AnimatedIntText
+import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.theme.AstraLime
 import com.meyastra.astrafit.viewmodel.AiCoachUiState
 import com.meyastra.astrafit.viewmodel.UiState
@@ -90,96 +100,109 @@ fun ProgressScreen(
             .padding(20.dp)
             .testTag("progress_screen_column")
     ) {
-        Text(
-            text = "JOURNAL & ANALYTICS",
-            color = if (isDark) AstraLime else Color(0xFF141414),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 2.5.sp
-        )
+        StaggeredSection(delayMillis = 0) {
+            Column {
+                Text(
+                    text = "JOURNAL & ANALYTICS",
+                    color = if (isDark) AstraLime else Color(0xFF141414),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.5.sp
+                )
 
-        Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
-        Text(
-            text = "Your Progress",
-            color = text,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold
-        )
+                Text(
+                    text = "Your Progress",
+                    color = text,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Photo 4 Journal Goal Satisfaction Card + Pill Bar + EDIT GOAL button
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("weekly_activity_card"),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = card)
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "$satisfactionPct%",
-                            color = text,
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "WEEKLY GOAL\nSATISFACTION",
-                            color = secondary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            lineHeight = 14.sp
-                        )
-                    }
-
-                    Surface(
-                        onClick = onEditGoalClick,
-                        shape = RoundedCornerShape(50),
-                        color = Color.Transparent,
-                        modifier = Modifier.border(
-                            1.dp,
-                            secondary.copy(alpha = 0.5f),
-                            RoundedCornerShape(50)
-                        )
+        // Animated Journal Goal Satisfaction Card + Pill Bar + EDIT GOAL button
+        StaggeredSection(delayMillis = 60) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("weekly_activity_card"),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = card)
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "EDIT GOAL",
-                            color = text,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AnimatedIntText(
+                                targetValue = satisfactionPct,
+                                suffix = "%",
+                                color = text,
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "WEEKLY GOAL\nSATISFACTION",
+                                color = secondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                lineHeight = 14.sp
+                            )
+                        }
+
+                        Surface(
+                            onClick = onEditGoalClick,
+                            shape = RoundedCornerShape(50),
+                            color = Color.Transparent,
+                            modifier = Modifier.border(
+                                1.dp,
+                                secondary.copy(alpha = 0.5f),
+                                RoundedCornerShape(50)
+                            )
+                        ) {
+                            Text(
+                                text = "EDIT GOAL",
+                                color = text,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                            )
+                        }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                // Thick rounded capsule progress bar (matching Photo 4)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(26.dp)
-                        .clip(RoundedCornerShape(50))
-                        .border(1.dp, secondary.copy(alpha = 0.35f), RoundedCornerShape(50))
-                        .padding(3.dp)
-                ) {
-                    val fillFraction = (satisfactionPct / 100f).coerceIn(0.06f, 1f)
+                    // Smoothly animated rounded capsule progress bar
+                    var barRevealed by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) { barRevealed = true }
+                    val animatedFill by animateFloatAsState(
+                        targetValue = if (barRevealed) (satisfactionPct / 100f).coerceIn(0.06f, 1f) else 0.06f,
+                        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+                        label = "goalBarFill"
+                    )
+
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(fillFraction)
-                            .fillMaxHeight()
+                            .fillMaxWidth()
+                            .height(26.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(if (isDark) AstraLime else Color(0xFFF39C6B))
-                    )
-                }
+                            .border(1.dp, secondary.copy(alpha = 0.35f), RoundedCornerShape(50))
+                            .padding(3.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(animatedFill)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(50))
+                                .background(if (isDark) AstraLime else Color(0xFFF39C6B))
+                        )
+                    }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -226,19 +249,27 @@ fun ProgressScreen(
                     text = text,
                     secondary = secondary
                 )
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // High-Thinking AI Performance Coach Card
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("ai_coach_card"),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = card)
-        ) {
+        // High-Thinking AI Performance Coach Card with smooth expand/collapse
+        StaggeredSection(delayMillis = 120) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize(
+                        animationSpec = spring(
+                            dampingRatio = 0.85f,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    )
+                    .testTag("ai_coach_card"),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = card)
+            ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -346,6 +377,7 @@ fun ProgressScreen(
                 }
             }
         }
+        }
 
         Spacer(modifier = Modifier.height(22.dp))
 
@@ -446,6 +478,11 @@ private fun JournalBenchmarkCard(
                 val labels = listOf("Below Average", "Average", "Above Average")
                 for (i in 0..2) {
                     val isCurrent = i == levelIndex
+                    val barColor by animateColorAsState(
+                        targetValue = if (isCurrent) accentColor else secondary.copy(alpha = 0.2f),
+                        animationSpec = tween(300),
+                        label = "benchBarColor"
+                    )
                     Column(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -455,9 +492,7 @@ private fun JournalBenchmarkCard(
                                 .fillMaxWidth()
                                 .height(7.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (isCurrent) accentColor else secondary.copy(alpha = 0.2f)
-                                )
+                                .background(barColor)
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
