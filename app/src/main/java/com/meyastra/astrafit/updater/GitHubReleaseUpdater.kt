@@ -2,6 +2,8 @@ package com.meyastra.astrafit.updater
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -273,6 +275,43 @@ object GitHubReleaseUpdater {
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    /**
+     * Returns true when the downloaded APK is signed with a different certificate than the
+     * currently installed app, which causes Android Package Installer to reject an in-place upgrade
+     * with "package conflicts with an existing package".
+     */
+    fun hasSigningCertificateMismatch(context: Context, apkFile: File): Boolean {
+        return runCatching {
+            val pm = context.packageManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val flags = PackageManager.GET_SIGNING_CERTIFICATES
+                val installedInfo = pm.getPackageInfo(context.packageName, flags)
+                val archiveInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, flags) ?: return false
+                val installedSigs = installedInfo.signingInfo?.apkContentsSigners
+                    ?.map { it.toCharsString() }
+                    ?.toSet()
+                    .orEmpty()
+                val archiveSigs = archiveInfo.signingInfo?.apkContentsSigners
+                    ?.map { it.toCharsString() }
+                    ?.toSet()
+                    .orEmpty()
+                installedSigs.isNotEmpty() && archiveSigs.isNotEmpty() && installedSigs.intersect(archiveSigs).isEmpty()
+            } else {
+                @Suppress("DEPRECATION")
+                val flags = PackageManager.GET_SIGNATURES
+                @Suppress("DEPRECATION")
+                val installedInfo = pm.getPackageInfo(context.packageName, flags)
+                @Suppress("DEPRECATION")
+                val archiveInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, flags) ?: return false
+                @Suppress("DEPRECATION")
+                val installedSigs = installedInfo.signatures?.map { it.toCharsString() }?.toSet().orEmpty()
+                @Suppress("DEPRECATION")
+                val archiveSigs = archiveInfo.signatures?.map { it.toCharsString() }?.toSet().orEmpty()
+                installedSigs.isNotEmpty() && archiveSigs.isNotEmpty() && installedSigs.intersect(archiveSigs).isEmpty()
+            }
+        }.getOrDefault(false)
     }
 
     internal fun isSemverNewer(remoteVersion: String, currentVersion: String): Boolean {

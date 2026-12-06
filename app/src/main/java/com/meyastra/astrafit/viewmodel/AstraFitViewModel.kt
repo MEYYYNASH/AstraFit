@@ -687,9 +687,11 @@ class AstraFitViewModel(
                 )
             }
             result.onSuccess { file ->
+                val sigMismatch = GitHubReleaseUpdater.hasSigningCertificateMismatch(appContext, file)
                 _updateDownloadState.value = UpdateDownloadState.ReadyToInstall(
                     apkFile = file,
-                    versionName = releaseInfo.versionName
+                    versionName = releaseInfo.versionName,
+                    hasSignatureMismatch = sigMismatch
                 )
             }.onFailure { err ->
                 if (err is CancellationException) throw err

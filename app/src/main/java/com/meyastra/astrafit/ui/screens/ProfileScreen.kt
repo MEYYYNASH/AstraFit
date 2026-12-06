@@ -644,7 +644,7 @@ private fun DarkUpdatesCard(
                             }
 
                             Text(
-                                text = info.releaseNotes.ifBlank {
+                                text = info.formattedReleaseNotes.ifBlank {
                                     "Performance upgrades, map improvements, and latest fixes."
                                 },
                                 color = primaryWhite.copy(alpha = 0.85f),
@@ -665,6 +665,15 @@ private fun DarkUpdatesCard(
                                     color = AstraLime,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            if (updateDownloadState is UpdateDownloadState.ReadyToInstall && updateDownloadState.hasSignatureMismatch) {
+                                Text(
+                                    text = "Signing key differs from your installed version. Uninstall the old AstraFit app first before installing, or add a permanent KEYSTORE_BASE64 secret in GitHub Actions for one-tap updates.",
+                                    color = Color(0xFFFFCA6B),
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp
                                 )
                             }
 

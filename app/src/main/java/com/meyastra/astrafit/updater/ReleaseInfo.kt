@@ -21,6 +21,12 @@ data class ReleaseInfo(
                 String.format(Locale.US, "%d KB", apkSizeBytes / 1_024L)
             else -> "APK ready"
         }
+
+    val formattedReleaseNotes: String
+        get() = releaseNotes
+            .replace("**", "")
+            .replace(Regex("^#{1,6}\\s*", RegexOption.MULTILINE), "")
+            .trim()
 }
 
 sealed interface UpdateCheckResult {
@@ -52,7 +58,8 @@ sealed interface UpdateDownloadState {
 
     data class ReadyToInstall(
         val apkFile: File,
-        val versionName: String
+        val versionName: String,
+        val hasSignatureMismatch: Boolean = false
     ) : UpdateDownloadState
 
     data class Error(val message: String) : UpdateDownloadState
