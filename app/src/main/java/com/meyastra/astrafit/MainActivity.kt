@@ -15,14 +15,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
@@ -38,9 +38,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsControllerCompat
@@ -410,41 +412,25 @@ fun AstraFitAuthenticatedApp(
         } else {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val isWideScreen = maxWidth >= 600.dp
+                val density = LocalDensity.current
+                val slideUpOffsetPx = with(density) { 12.dp.roundToPx() }
 
                 Scaffold(
                     containerColor = background,
                     contentWindowInsets = WindowInsets.safeDrawing,
-                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-                    bottomBar = {
-                        if (!isWideScreen) {
-                            AstraFitBottomNavigation(
-                                selectedTab = selectedTab,
-                                isDark = isDark,
-                                cardColor = card,
-                                textColor = textColor,
-                                secondaryColor = secondary,
-                                onSelectTab = { selectedTab = it },
-                                onQuickActionClick = { showQuickLogSheet = true },
-                                liveSession = liveSession,
-                                speedUnit = speedSettings.speedUnit,
-                                onTogglePauseResume = {
-                                    if (liveSession.trackerState == com.meyastra.astrafit.viewmodel.ActiveTrackerState.RUNNING) {
-                                        viewModel.pauseGpsWorkout(context)
-                                    } else if (liveSession.trackerState == com.meyastra.astrafit.viewmodel.ActiveTrackerState.PAUSED) {
-                                        viewModel.resumeGpsWorkout(context, true)
-                                    }
-                                },
-                                onOpenLiveWorkout = {
-                                    selectedTab = AppTab.ACTIVITY
-                                }
-                            )
-                        }
+                    snackbarHost = {
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier
+                                .navigationBarsPadding()
+                                .padding(bottom = if (isWideScreen) 12.dp else 84.dp)
+                        )
                     }
                 ) { paddingValues ->
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(paddingValues)
+                            .padding(top = paddingValues.calculateTopPadding())
                     ) {
                         if (isWideScreen) {
                             AstraFitNavigationRail(
@@ -467,20 +453,10 @@ fun AstraFitAuthenticatedApp(
                                     if (reducedMotion) {
                                         fadeIn(snap()) togetherWith fadeOut(snap())
                                     } else {
-                                        val forward = targetState.ordinal >= initialState.ordinal
-                                        val enterSlideOffset = { fullWidth: Int ->
-                                            if (forward) (fullWidth * 0.10f).toInt() else -(fullWidth * 0.10f).toInt()
-                                        }
-                                        val exitSlideOffset = { fullWidth: Int ->
-                                            if (forward) -(fullWidth * 0.06f).toInt() else (fullWidth * 0.06f).toInt()
-                                        }
-                                        (fadeIn(tween(260, easing = FastOutSlowInEasing)) +
-                                            slideInHorizontally(tween(290, easing = FastOutSlowInEasing), enterSlideOffset) +
-                                            scaleIn(tween(290, easing = FastOutSlowInEasing), initialScale = 0.97f))
+                                        (fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                                            slideInVertically(tween(260, easing = FastOutSlowInEasing)) { slideUpOffsetPx })
                                             .togetherWith(
-                                                fadeOut(tween(180, easing = FastOutSlowInEasing)) +
-                                                    slideOutHorizontally(tween(220, easing = FastOutSlowInEasing), exitSlideOffset) +
-                                                    scaleOut(tween(220, easing = FastOutSlowInEasing), targetScale = 0.985f)
+                                                fadeOut(tween(150, easing = FastOutSlowInEasing))
                                             )
                                     }
                                 },
@@ -731,6 +707,35 @@ fun AstraFitAuthenticatedApp(
                             )
                         }
                     }
+
+                            // Floating Frosted Glass Navigation (NO background bar; content scrolls underneath)
+                            if (!isWideScreen && !showSpeedSettings && activeWorkoutSummary == null) {
+                                Box(
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                ) {
+                                    AstraFitBottomNavigation(
+                                        selectedTab = selectedTab,
+                                        isDark = isDark,
+                                        cardColor = card,
+                                        textColor = textColor,
+                                        secondaryColor = secondary,
+                                        onSelectTab = { selectedTab = it },
+                                        onQuickActionClick = { showQuickLogSheet = true },
+                                        liveSession = liveSession,
+                                        speedUnit = speedSettings.speedUnit,
+                                        onTogglePauseResume = {
+                                            if (liveSession.trackerState == com.meyastra.astrafit.viewmodel.ActiveTrackerState.RUNNING) {
+                                                viewModel.pauseGpsWorkout(context)
+                                            } else if (liveSession.trackerState == com.meyastra.astrafit.viewmodel.ActiveTrackerState.PAUSED) {
+                                                viewModel.resumeGpsWorkout(context, true)
+                                            }
+                                        },
+                                        onOpenLiveWorkout = {
+                                            selectedTab = AppTab.ACTIVITY
+                                        }
+                                    )
+                                }
+                            }
 
                             if (showSpeedSettings) {
                                 SpeedSettingsScreen(

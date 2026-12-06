@@ -247,10 +247,10 @@ val EnglishAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "Weekly Goals",
     profileSaveGoalsBtn = "Save Goals",
     profileSignOutBtn = "Sign Out",
-    releaseNotesV230Title = "What's New in AstraFit v2.3.0",
-    releaseNotesV230Bullet1 = "Ghost Pacer ('Race Yourself'): Race against your past saved GPS routes or target pace (4:30, 5:00, 6:00 /km) with live +m/-s comparison on Live Speed, Dynamic Island & dual moving map dots.",
-    releaseNotesV230Bullet2 = "4-Zone Speed Heatmap Route Polyline: Map GPS tracks automatically change color by speed zone (Blue = Walk, Green = Jog, Orange = Run, Red = Sprint).",
-    releaseNotesV230Bullet3 = "Clean Map Start Card & Dynamic Island Dock: Replay speed controls only appear when a saved route exists, with bilingual English/Khmer support."
+    releaseNotesV230Title = "What's New in AstraFit v2.3.1",
+    releaseNotesV230Bullet1 = "Floating Frosted Glass Navigation: Borderless translucent glass pill (5 circular 46dp icon tabs with a spring-sliding solid indicator) + separate 64dp cyan '+' action circle that floats directly over scrolling content.",
+    releaseNotesV230Bullet2 = "Ghost Pacer ('Race Yourself'): Race against your past saved GPS routes or target pace (4:30, 5:00, 6:00 /km) with live +m/-s comparison on Live Speed, floating glass pill & dual moving map dots.",
+    releaseNotesV230Bullet3 = "4-Zone Speed Heatmap Route Polyline: Map GPS tracks automatically change color by speed zone (Blue = Walk, Green = Jog, Orange = Run, Red = Sprint)."
 )
 
 val KhmerAstraStrings = AstraStrings(
@@ -352,10 +352,10 @@ val KhmerAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "គោលដៅប្រចាំសប្តាហ៍",
     profileSaveGoalsBtn = "រក្សាទុកគោលដៅ",
     profileSignOutBtn = "ចាកចេញពីគណនី",
-    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v2.3.0",
-    releaseNotesV230Bullet1 = "មុខងារ Ghost Pacer ('ប្រណាំងជាមួយខ្លួនឯង'): ប្រណាំងជាមួយផ្លូវ GPS ចាស់ ឬល្បឿនគោលដៅ (4:30, 5:00, 6:00 /km) ដោយបង្ហាញស្លាក +18m លឿនជាងមុន / -12s យឺតជាងមុន លើ Live Speed, Dynamic Island និងចំណុចរត់ ២ ព្រមគ្នាលើផែនទី។",
-    releaseNotesV230Bullet2 = "ខ្សែផ្លូវ GPS ប្តូរពណ៌តាមល្បឿន (Speed Heatmap): បង្ហាញពណ៌ខៀវ (ដើរ), ពណ៌បៃតង (រត់តិចៗ), ពណ៌ទឹកក្រូច (រត់លឿន), និងពណ៌ក្រហម (រត់ស្ទុះអស់ល្បឿន)។",
-    releaseNotesV230Bullet3 = "រៀបចំផ្ទាំងផែនទី និង Dynamic Island ឱ្យស្អាត៖ លាក់ប៊ូតុង Replay Speed ពេលមិនទាន់មានផ្លូវ GPS និងគាំទ្រភាសាខ្មែរពេញលេញ។"
+    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v2.3.1",
+    releaseNotesV230Bullet1 = "របារបញ្ជាកញ្ចក់អណ្តែត (Floating Frosted Glass Navigation): រចនាបថកញ្ចក់ថ្លាអណ្តែតពីលើអេក្រង់ ដោយមានរង្វង់រំកិល Spring ~500ms សម្រាប់ប៊ូតុងទាំង 5 និងប៊ូតុង '+' ពណ៌ Cyan (#08B4D4) ដាច់ដោយឡែក។",
+    releaseNotesV230Bullet2 = "មុខងារ Ghost Pacer ('ប្រណាំងជាមួយខ្លួនឯង'): ប្រណាំងជាមួយផ្លូវ GPS ចាស់ ឬល្បឿនគោលដៅ (4:30, 5:00, 6:00 /km) ដោយបង្ហាញស្លាក +18m លឿនជាងមុន / -12s យឺតជាងមុន និងចំណុចរត់ ២ ព្រមគ្នាលើផែនទី។",
+    releaseNotesV230Bullet3 = "ខ្សែផ្លូវ GPS ប្តូរពណ៌តាមល្បឿន (Speed Heatmap): បង្ហាញពណ៌ខៀវ (ដើរ), ពណ៌បៃតង (រត់តិចៗ), ពណ៌ទឹកក្រូច (រត់លឿន), និងពណ៌ក្រហម (រត់ស្ទុះអស់ល្បឿន)។"
 )
 
 fun stringsForLanguage(language: AstraLanguage): AstraStrings {

@@ -2,6 +2,14 @@
 
 All notable changes to **AstraFit** are documented in this file.
 
+## [2.3.1] - 2026-12-06
+### Floating Frosted Glass Navigation (No Background Bar)
+- **Borderless Floating Glass Layout**: Redesigned the bottom navigation into two separate floating frosted glass shapes (`64dp` height) aligned on one center line, `12dp` apart and `16dp` from the screen edges above the system gesture area (`WindowInsets.navigationBars`), with zero full-width bar, container color, divider, or fade behind it so screen content visibly scrolls underneath:
+  1. A long frosted glass pill (`64dp` height, fully rounded) holding 5 evenly spaced `46dp` circular icon-only tabs (`Home`, `Activity`, `Map`, `Progress`, `Profile`) that never overflow on narrow `360dp` screens.
+  2. A separate `64dp` frosted glass circle on the right for the main `"+"` action using the `#08B4D4` cyan accent with spring press-and-release physics.
+- **Frosted Glass Material & Adaptive Contrast**: Features ~50% translucent fill, saturation sheen, `1dp` light border, inner top specular highlight, and soft diffused shadow — bright white frosted glass with dark icons in Light theme, and deep blue-gray tinted glass with soft light icons in Dark theme.
+- **Persistent Spring-Sliding Active Circle & 2px Outline Vector Icons**: A single solid `46dp` circle indicator (dark circle + white icon in light theme, white circle + dark icon in dark theme) slides continuously between tabs with a ~500ms springy ease-out curve (slight overshoot) without fading on/off. Built custom `24dp` outline vector icons with a consistent `2dp` stroke, press-shrink/active-scale micro-interactions, `12dp` fade-and-slide-up tab content transitions, reduced-motion compliance, and visible `#08B4D4` accessibility focus rings.
+
 ## [2.3.0] - 2026-12-05
 ### Ghost Pacer ("Race Yourself" / ប្រណាំងជាមួយខ្លួនឯង), 4-Zone Speed Heatmap Route Polyline, & In-App Release Notes
 - **Ghost Pacer ("ប្រណាំងជាមួយខ្លួនឯង" លើផ្លូវ GPS ចាស់)**: Added pre-workout Ghost Pacer selection on both the Map and Live Speed Dashboard (`Off`, `Saved Route`, or Target Pace presets `4:30/km`, `5:00/km`, `6:00/km`). During active GPS workouts, AstraFit calculates real-time distance and time delta (`+18m លឿនជាងមុន (-6s)` / `-12m យឺតជាងមុន (+5s)`) displayed on the Live Speed Dashboard, the **Dynamic Island Navigation Dock**, and as **2 simultaneous moving dots** (Live Athlete + Ghost Pacer) racing along your route on the map.
