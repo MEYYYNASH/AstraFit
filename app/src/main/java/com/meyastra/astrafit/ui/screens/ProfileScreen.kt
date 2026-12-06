@@ -88,7 +88,7 @@ fun ProfileScreen(
     onCheckForUpdate: (String, String, String) -> Unit,
     onDownloadUpdate: (ReleaseInfo) -> Unit = {},
     onInstallUpdate: () -> Unit = {},
-    onSignOut: () -> Unit
+    onSignOut: (() -> Unit)? = null
 ) {
     val reducedMotion = rememberReducedMotion()
     var displayName by remember { mutableStateOf(profile?.displayName ?: "AstraFit Athlete") }
@@ -353,28 +353,30 @@ fun ProfileScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        if (onSignOut != null) {
+            Spacer(modifier = Modifier.height(18.dp))
 
-        OutlinedButton(
-            onClick = onSignOut,
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-                .testTag("sign_out_button")
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.Logout,
-                contentDescription = "Sign Out",
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "Sign Out",
-                color = MaterialTheme.colorScheme.error,
-                fontWeight = FontWeight.SemiBold
-            )
+            OutlinedButton(
+                onClick = onSignOut,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("sign_out_button")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.Logout,
+                    contentDescription = "Sign Out",
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Sign Out",
+                    color = MaterialTheme.colorScheme.error,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))

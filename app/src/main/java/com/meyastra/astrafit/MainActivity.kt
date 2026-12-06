@@ -548,12 +548,16 @@ fun AstraFitAuthenticatedApp(
                                 onInstallUpdate = {
                                     viewModel.installDownloadedApk(context)
                                 },
-                                onSignOut = {
-                                    signOutUser(
-                                        credentialManager = credentialManager,
-                                        scope = scope,
-                                        onSignOutComplete = onSignedOut
-                                    )
+                                onSignOut = if (useCloudBackend) {
+                                    {
+                                        signOutUser(
+                                            credentialManager = credentialManager,
+                                            scope = scope,
+                                            onSignOutComplete = onSignedOut
+                                        )
+                                    }
+                                } else {
+                                    null
                                 }
                             )
                         }

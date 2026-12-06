@@ -46,6 +46,7 @@ class MainActivityLaunchTest {
 
         composeRule.onNodeWithTag("nav_tab_profile").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("sign_out_button").assertDoesNotExist()
 
         composeRule.onNodeWithTag("nav_tab_home").performClick()
         composeRule.waitForIdle()

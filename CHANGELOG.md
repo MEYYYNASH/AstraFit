@@ -2,6 +2,13 @@
 
 All notable changes to **AstraFit** are documented in this file.
 
+## [1.2.1] - 2026-12-05
+### Stability, Background Tracking & Map History
+- Added screen-off background GPS & hardware step tracking via Location Foreground Service with live notification controls, accuracy/jitter filtering, speed telemetry, and Auto-Pause.
+- Added Douglas-Peucker + Encoded Polyline route compression so multi-hour rides save completely, clickable saved route history & replay across Home, Progress, and Map, plus standard `.gpx` route export.
+- Fixed launch crash on APKs built without bundled Firebase config via safe startup guards and local offline storage fallback; hid the Sign Out button in offline mode.
+- Hardened foreground notification icon with a monochrome vector drawable and aligned GitHub Releases auto-publishing with `MEYYYNASH/AstraFit`.
+
 ## [1.2.0] - 2026-12-05
 ### Redesign & Features
 - Premium Material 3 redesign with soft off-white light surfaces, deep obsidian dark theme, `28dp` rounded cards, `#C6F24E` lime accent, pastel stat tiles (Mint, Peach, Lilac, Rose), single geometric font (`Plus Jakarta Sans`), and thin line icons with zero emojis.
