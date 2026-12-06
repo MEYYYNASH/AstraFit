@@ -2,6 +2,11 @@
 
 All notable changes to **AstraFit** are documented in this file.
 
+## [1.2.5] - 2026-12-05
+### Keyless Live GPS Route Preview & Release v1.2.5
+- Embedded a 100% keyless interactive live GPS route map preview directly inside the Activity tracker card for Running, Cycling, and Walking (powered by OpenStreetMap & Esri Satellite with zero API keys required).
+- Upgraded GPS route polylines and live sonar dots to dynamically match your active AstraFit theme (plus a dedicated high-contrast cyan trail for Cycling).
+
 ## [1.2.4] - 2026-12-05
 ### Release v1.2.4
 - Bumped release version to `1.2.4` (`versionCode 10204`) with permanent consistent APK signing for seamless one-tap in-app updates.

@@ -12,9 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: "Release tag to build & publish (e.g. v1.2.4)"
+        description: "Release tag to build & publish (e.g. v1.2.5)"
         required: true
-        default: "v1.2.4"
+        default: "v1.2.5"
         type: string
 
 permissions:
@@ -106,7 +106,7 @@ jobs:
           else
             APP_VER="$(sed -nE 's/.*versionName.*"([0-9]+\.[0-9]+\.[0-9]+[^"]*)".*/\1/p' app/build.gradle.kts | head -n 1)"
             if [ -z "$APP_VER" ]; then
-              APP_VER="1.2.4"
+              APP_VER="1.2.5"
             fi
             TAG="v${APP_VER}"
           fi

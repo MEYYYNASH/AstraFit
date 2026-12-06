@@ -16,7 +16,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -63,6 +66,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -74,6 +78,8 @@ import androidx.core.content.ContextCompat
 import com.meyastra.astrafit.data.models.GymExerciseSet
 import com.meyastra.astrafit.ui.components.ActivityTile
 import com.meyastra.astrafit.ui.components.LivePulseDot
+import com.meyastra.astrafit.ui.components.MapTileStyle
+import com.meyastra.astrafit.ui.components.NativeInteractiveStreetMap
 import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
@@ -400,6 +406,52 @@ private fun GpsOutdoorTrackerCard(
                         color = text,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Live GPS Route Map Preview for Running / Cycling / Walking
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(176.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .border(
+                        width = 1.dp,
+                        color = palette.secondary.copy(alpha = 0.22f),
+                        shape = RoundedCornerShape(22.dp)
+                    )
+                    .clickable(onClick = onOpenMapScreen)
+                    .testTag("activity_live_gps_map_preview")
+            ) {
+                NativeInteractiveStreetMap(
+                    points = liveSession.routePoints,
+                    currentLat = liveSession.lastKnownLat,
+                    currentLng = liveSession.lastKnownLng,
+                    mapStyle = if (palette.isDark) MapTileStyle.DARK else MapTileStyle.STREET,
+                    activityType = activityType,
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFF141613).copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = if (liveSession.routePoints.isNotEmpty()) {
+                            "${liveSession.routePoints.size} GPS pts · Expand"
+                        } else {
+                            "Live Route · Expand"
+                        },
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }

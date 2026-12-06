@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.meyastra.astrafit.data.models.GpsCoordinatePoint
-import com.meyastra.astrafit.ui.theme.AstraLime
+import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -193,15 +193,22 @@ fun NativeInteractiveStreetMap(
     currentLat: Double?,
     currentLng: Double?,
     mapStyle: MapTileStyle,
-    recenterTrigger: Int,
-    zoomDeltaTrigger: Pair<Int, Double>,
+    recenterTrigger: Int = 0,
+    zoomDeltaTrigger: Pair<Int, Double> = 0 to 0.0,
     replayRouteTrigger: Int = 0,
+    activityType: String = "Running",
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val palette = LocalAstraPalette.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val reducedMotion = rememberReducedMotion()
+    val routeAccent = when {
+        activityType.equals("Cycling", ignoreCase = true) -> Color(0xFF00D1FF)
+        palette.accent == Color(0xFF151515) -> Color(0xFFE5E5E5)
+        else -> palette.accent
+    }
 
     val tileSizePx = remember(density) { with(density) { 256.dp.toPx().toDouble() } }
 
@@ -430,13 +437,13 @@ fun NativeInteractiveStreetMap(
                     segment
                 }
 
-                // Soft outer lime halo
+                // Soft outer route halo
                 drawPath(
                     path = visiblePath,
                     color = if (mapStyle == MapTileStyle.STREET) {
-                        AstraLime.copy(alpha = 0.72f)
+                        routeAccent.copy(alpha = 0.72f)
                     } else {
-                        AstraLime.copy(alpha = 0.36f)
+                        routeAccent.copy(alpha = 0.36f)
                     },
                     style = Stroke(
                         width = 11.dp.toPx(),
@@ -448,7 +455,7 @@ fun NativeInteractiveStreetMap(
                 // Crisp high-contrast animated route line
                 drawPath(
                     path = visiblePath,
-                    color = if (mapStyle == MapTileStyle.STREET) Color(0xFF121411) else AstraLime,
+                    color = if (mapStyle == MapTileStyle.STREET) Color(0xFF121411) else routeAccent,
                     style = Stroke(
                         width = 4.dp.toPx(),
                         cap = StrokeCap.Round,
@@ -473,11 +480,11 @@ fun NativeInteractiveStreetMap(
                 if (!reducedMotion && drawFraction >= 0.98f) {
                     val sonarRadius = (12f + 22f * sonarProgress).dp.toPx()
                     val sonarAlpha = (1f - sonarProgress) * 0.45f
-                    drawCircle(color = AstraLime.copy(alpha = sonarAlpha), radius = sonarRadius, center = headPos)
+                    drawCircle(color = routeAccent.copy(alpha = sonarAlpha), radius = sonarRadius, center = headPos)
                 }
-                drawCircle(color = AstraLime.copy(alpha = 0.28f), radius = 15.dp.toPx(), center = headPos)
+                drawCircle(color = routeAccent.copy(alpha = 0.28f), radius = 15.dp.toPx(), center = headPos)
                 drawCircle(color = Color(0xFF121411), radius = 9.5.dp.toPx(), center = headPos)
-                drawCircle(color = AstraLime, radius = 5.5.dp.toPx(), center = headPos)
+                drawCircle(color = routeAccent, radius = 5.5.dp.toPx(), center = headPos)
             } else {
                 val singleLat = points.firstOrNull()?.latitude ?: currentLat
                 val singleLng = points.firstOrNull()?.longitude ?: currentLng
@@ -486,11 +493,11 @@ fun NativeInteractiveStreetMap(
                     if (!reducedMotion) {
                         val sonarRadius = (12f + 24f * sonarProgress).dp.toPx()
                         val sonarAlpha = (1f - sonarProgress) * 0.45f
-                        drawCircle(color = AstraLime.copy(alpha = sonarAlpha), radius = sonarRadius, center = pt)
+                        drawCircle(color = routeAccent.copy(alpha = sonarAlpha), radius = sonarRadius, center = pt)
                     }
-                    drawCircle(color = AstraLime.copy(alpha = 0.25f), radius = 17.dp.toPx(), center = pt)
+                    drawCircle(color = routeAccent.copy(alpha = 0.25f), radius = 17.dp.toPx(), center = pt)
                     drawCircle(color = Color(0xFF121411), radius = 9.5.dp.toPx(), center = pt)
-                    drawCircle(color = AstraLime, radius = 5.5.dp.toPx(), center = pt)
+                    drawCircle(color = routeAccent, radius = 5.5.dp.toPx(), center = pt)
                 }
             }
         }

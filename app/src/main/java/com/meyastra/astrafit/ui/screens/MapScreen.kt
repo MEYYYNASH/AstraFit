@@ -279,6 +279,8 @@ fun MapScreen(
                 )
                 .testTag("native_street_map_container")
         ) {
+            val activeMapActivity = displayedSavedWorkout?.activityType ?: liveSession.activityType
+
             NativeInteractiveStreetMap(
                 points = activePoints,
                 currentLat = liveSession.lastKnownLat,
@@ -287,6 +289,7 @@ fun MapScreen(
                 recenterTrigger = recenterTrigger,
                 zoomDeltaTrigger = zoomDeltaTrigger,
                 replayRouteTrigger = replayRouteTrigger,
+                activityType = activeMapActivity,
                 modifier = Modifier.fillMaxSize()
             )
 
