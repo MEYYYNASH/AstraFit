@@ -2,6 +2,12 @@
 
 All notable changes to **AstraFit** are documented in this file.
 
+## [1.2.2] - 2026-12-05
+### Permanent Update Signing, 8 Themes & First-Time Setup
+- Fixed Android "App not installed as package conflicts with an existing package" errors by permanently aligning GitHub Release APK signing with the repository's consistent signing certificate and deterministic SemVer `versionCode` (`10202`).
+- Added 8 curated Light & Dark themes (Lime Studio, Stoic Mono, Matcha Calm, Arctic Sky, Obsidian Lime, Midnight Cyan, Ember Carbon, Ultraviolet) with smooth animated color transitions across every screen.
+- Added a 2-step first-time setup flow (Focus & Activities squircle selector + live 8-theme gallery) plus an interactive Theme Studio and setup replay button in Profile.
+
 ## [1.2.1] - 2026-12-05
 ### Stability, Background Tracking & Map History
 - Added screen-off background GPS & hardware step tracking via Location Foreground Service with live notification controls, accuracy/jitter filtering, speed telemetry, and Auto-Pause.
