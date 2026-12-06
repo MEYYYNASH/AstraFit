@@ -2,6 +2,11 @@
 
 All notable changes to **AstraFit** are documented in this file.
 
+## [1.2.6] - 2026-12-05
+### True Persistent Release Signing Across GitHub Builds
+- Fixed the root cause of signature conflicts between GitHub Releases (`1.2.2` -> `1.2.4` -> `1.2.5`): AI Studio excludes `debug.keystore.base64` on GitHub push, which caused each workflow run to generate a new random key. The GitHub Actions workflow now persists the release signing keystore automatically across runs via GitHub Actions Cache + 90-day workflow artifact backup (with `KEYSTORE_BASE64` secret priority).
+- Upgraded the in-app Updates card so if a signing mismatch is ever detected, it offers direct "Save in Browser" and "Uninstall Old Version First" actions.
+
 ## [1.2.5] - 2026-12-05
 ### Keyless Live GPS Route Preview & Release v1.2.5
 - Embedded a 100% keyless interactive live GPS route map preview directly inside the Activity tracker card for Running, Cycling, and Walking (powered by OpenStreetMap & Esri Satellite with zero API keys required).

@@ -1,5 +1,7 @@
 package com.meyastra.astrafit.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
@@ -29,8 +31,10 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.InstallMobile
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Refresh
@@ -58,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -733,27 +738,92 @@ private fun DarkUpdatesCard(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
+                    val cardContext = LocalContext.current
                     when (updateDownloadState) {
                         is UpdateDownloadState.ReadyToInstall -> {
-                            Button(
-                                onClick = onInstallUpdate,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = darkAccent,
-                                    contentColor = darkOnAccent
-                                ),
-                                shape = RoundedCornerShape(18.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp)
-                                    .testTag("install_apk_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.InstallMobile,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Install v${info.versionName}", fontWeight = FontWeight.Bold)
+                            if (updateDownloadState.hasSignatureMismatch) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = {
+                                            val url = info.apkUrl.ifBlank { info.htmlReleaseUrl }
+                                            runCatching {
+                                                cardContext.startActivity(
+                                                    Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                )
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = darkAccent,
+                                            contentColor = darkOnAccent
+                                        ),
+                                        shape = RoundedCornerShape(18.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(50.dp)
+                                            .testTag("download_in_browser_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.OpenInNew,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Save v${info.versionName} in Browser", fontWeight = FontWeight.Bold)
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = {
+                                            runCatching {
+                                                cardContext.startActivity(
+                                                    Intent(
+                                                        Intent.ACTION_DELETE,
+                                                        Uri.parse("package:${cardContext.packageName}")
+                                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                )
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(18.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("uninstall_old_app_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DeleteOutline,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFFCA6B),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Uninstall Old Version First",
+                                            color = Color(0xFFFFCA6B),
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            } else {
+                                Button(
+                                    onClick = onInstallUpdate,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = darkAccent,
+                                        contentColor = darkOnAccent
+                                    ),
+                                    shape = RoundedCornerShape(18.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(50.dp)
+                                        .testTag("install_apk_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.InstallMobile,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Install v${info.versionName}", fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
 
