@@ -74,6 +74,7 @@ import com.meyastra.astrafit.ui.components.LivePulseDot
 import com.meyastra.astrafit.ui.components.ShimmerBox
 import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.components.TrainingFocusEditSheet
+import com.meyastra.astrafit.ui.components.WeeklyDistanceAndCaloriesBarChartCard
 import com.meyastra.astrafit.ui.components.iconForCategoryKey
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
@@ -547,6 +548,23 @@ fun HomeScreen(
                     )
                 }
             }
+        }
+
+        Spacer(modifier = Modifier.height(22.dp))
+
+        // 4b. Weekly Distance & Calories Burned Bar Chart
+        StaggeredSection(delayMillis = 150) {
+            WeeklyDistanceAndCaloriesBarChartCard(
+                workouts = workouts,
+                savedSpeedWorkouts = savedSpeedWorkouts,
+                liveSession = liveSession,
+                weeklyDistanceGoalKm = distanceGoal,
+                weeklyCalorieGoalKcal = calorieGoal,
+                card = card,
+                text = text,
+                secondary = secondary,
+                isDark = isDark
+            )
         }
 
         Spacer(modifier = Modifier.height(22.dp))

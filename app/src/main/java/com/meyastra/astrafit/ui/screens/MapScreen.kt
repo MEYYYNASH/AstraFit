@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,6 +55,7 @@ import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Remove
@@ -115,6 +117,9 @@ import com.meyastra.astrafit.ui.components.HeatmapJogGreen
 import com.meyastra.astrafit.ui.components.HeatmapRunOrange
 import com.meyastra.astrafit.ui.components.HeatmapSprintRed
 import com.meyastra.astrafit.ui.components.HeatmapWalkBlue
+import com.meyastra.astrafit.ui.components.WorkoutPosterPayload
+import com.meyastra.astrafit.ui.components.WorkoutPosterPreviewDialog
+import com.meyastra.astrafit.ui.components.computeRouteMilestones
 import com.meyastra.astrafit.ui.i18n.AstraLanguage
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Slider
@@ -203,6 +208,10 @@ fun MapScreen(
         mutableStateOf(if (isDark) MapTileStyle.DARK else MapTileStyle.STREET)
     }
     var enableSpeedHeatmap by remember { mutableStateOf(true) }
+    var is3DMapMode by remember { mutableStateOf(true) }
+    var enableFlyoverCamera by remember { mutableStateOf(true) }
+    var showMilestonePins by remember { mutableStateOf(true) }
+    var showPosterDialog by remember { mutableStateOf(false) }
     var recenterTrigger by remember { mutableIntStateOf(0) }
     var replayRouteTrigger by remember { mutableIntStateOf(0) }
     var replaySpeedMultiplier by remember { mutableFloatStateOf(0.6f) }
@@ -321,6 +330,44 @@ fun MapScreen(
                 .testTag("native_street_map_container")
         ) {
             val activeMapActivity = displayedSavedWorkout?.activityType ?: liveSession.activityType
+            val routeMilestones = remember(activePoints, activeMapActivity) {
+                computeRouteMilestones(activePoints, activeMapActivity)
+            }
+
+            if (showPosterDialog && activePoints.isNotEmpty()) {
+                val posterWorkout = selectedHistoryWorkout ?: displayedSavedWorkout
+                val posterTimestamp = posterWorkout?.createdAt?.toDate()?.time ?: System.currentTimeMillis()
+                val posterTitle = when {
+                    posterWorkout != null && posterWorkout.title.isNotBlank() -> posterWorkout.title
+                    else -> "$activeMapActivity Session"
+                }
+                val posterMaxSpeed = maxOf(
+                    routeMilestones.peakSpeedKmh,
+                    if (!inspectingHistory && isLiveActive) liveSession.maxSpeedKmh else displayAvgSpeedKmh * 1.18
+                )
+                val posterSteps = if (displaySteps > 0L) {
+                    displaySteps
+                } else {
+                    (routeMilestones.totalDistanceKm * 1312).roundToInt().toLong()
+                }
+                WorkoutPosterPreviewDialog(
+                    payload = WorkoutPosterPayload(
+                        title = posterTitle,
+                        activityType = activeMapActivity,
+                        distanceKm = displayDistanceKm,
+                        durationLabel = displayDuration,
+                        avgSpeedKmh = displayAvgSpeedKmh,
+                        maxSpeedKmh = posterMaxSpeed,
+                        paceLabel = displayPace,
+                        stepsCount = posterSteps,
+                        cadenceSpm = liveSession.currentCadenceSpm,
+                        points = activePoints,
+                        timestampMs = posterTimestamp
+                    ),
+                    isKhmer = isKhmer,
+                    onDismiss = { showPosterDialog = false }
+                )
+            }
 
             NativeInteractiveStreetMap(
                 points = activePoints,
@@ -333,6 +380,9 @@ fun MapScreen(
                 replaySpeedMultiplier = replaySpeedMultiplier,
                 activityType = activeMapActivity,
                 enableSpeedHeatmap = enableSpeedHeatmap,
+                is3DMode = is3DMapMode,
+                enableFlyoverCamera = enableFlyoverCamera,
+                showKilometerAndMaxPins = showMilestonePins,
                 ghostRoutePoints = if (!inspectingHistory && liveSession.ghostConfig.isActive) {
                     liveSession.ghostConfig.savedRoutePoints
                 } else {
@@ -531,6 +581,34 @@ fun MapScreen(
                         }
                     }
 
+                    // 3D / 2D Perspective Map Mode Toggle Button
+                    Surface(
+                        onClick = { is3DMapMode = !is3DMapMode },
+                        shape = CircleShape,
+                        color = if (is3DMapMode) {
+                            darkOverlayAccent
+                        } else {
+                            Color(0xFF141613).copy(alpha = 0.90f)
+                        },
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("map_3d_toggle_button")
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (is3DMapMode) "3D" else "2D",
+                                color = if (is3DMapMode) darkOverlayOnAccent else Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.5.sp
+                            )
+                        }
+                    }
+
                     if (activePoints.size >= 2) {
                         Surface(
                             shape = CircleShape,
@@ -655,10 +733,10 @@ fun MapScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(horizontal = 18.dp, vertical = 14.dp)
                 ) {
-                    // Interactive Drag Handle + Swipe-Down/Up & Tap-to-Collapse/Expand Header Bar
-                    Row(
+                    // Clean centered drag handle pill (tap or swipe down/up to collapse/expand)
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
@@ -680,31 +758,20 @@ fun MapScreen(
                                     }
                                 )
                             }
-                            .padding(vertical = 2.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(vertical = 4.dp)
+                            .testTag("map_sheet_collapse_toggle"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(36.dp)
+                                .width(38.dp)
                                 .height(4.dp)
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(secondary.copy(alpha = 0.40f))
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (isSheetCollapsed) {
-                                if (isKhmer) "បើកផ្ទាំង Pacer & Replay ▴" else "Expand Pacer & Replay ▴"
-                            } else {
-                                if (isKhmer) "អូសចុះ ឬចុចដើម្បីបង្រួម ▾" else "Scroll or tap to minimize ▾"
-                            },
-                            color = secondary,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold
+                                .background(secondary.copy(alpha = 0.36f))
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     Row(
                         modifier = Modifier
@@ -737,7 +804,7 @@ fun MapScreen(
                         }
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .background(palette.accent),
                             contentAlignment = Alignment.Center
@@ -746,11 +813,11 @@ fun MapScreen(
                                 imageVector = routeIcon,
                                 contentDescription = null,
                                 tint = palette.onAccent,
-                                modifier = Modifier.size(21.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -778,12 +845,13 @@ fun MapScreen(
                                     liveSession.trackerState == ActiveTrackerState.PAUSED ->
                                         "${liveSession.activityType} paused"
                                     else ->
-                                        displayedSavedWorkout?.title?.ifBlank { "Last recorded route" }
-                                            ?: "Ready for GPS route"
+                                        displayedSavedWorkout?.title?.ifBlank {
+                                            if (isKhmer) "ផ្លូវដែលបានកត់ត្រាចុងក្រោយ" else "Last recorded route"
+                                        } ?: if (isKhmer) "ត្រៀមរួចរាល់សម្រាប់ផ្លូវ GPS" else "Ready for GPS route"
                                 },
                                 color = text,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
+                                fontSize = 16.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -838,71 +906,17 @@ fun MapScreen(
                                 }
                             } else {
                                 Text(
-                                    text = "Start tracking to record live speed, pace, and route polyline",
+                                    text = if (isKhmer) {
+                                        "ចុចចាប់ផ្តើមដើម្បីកត់ត្រាល្បឿន និងខ្សែផ្លូវ GPS ផ្ទាល់"
+                                    } else {
+                                        "Start tracking to record live speed, pace, and route polyline"
+                                    },
                                     color = secondary,
                                     fontSize = 11.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                        }
-
-                        // Collapse / Expand panel button
-                        IconButton(
-                            onClick = { isSheetCollapsed = !isSheetCollapsed },
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(palette.surfaceVariant)
-                                .testTag("map_sheet_collapse_toggle")
-                        ) {
-                            Icon(
-                                imageVector = if (isSheetCollapsed) {
-                                    Icons.Outlined.KeyboardArrowUp
-                                } else {
-                                    Icons.Outlined.KeyboardArrowDown
-                                },
-                                contentDescription = if (isSheetCollapsed) "Expand route options" else "Minimize route options",
-                                tint = text,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(6.dp))
-
-                        // Subtle external map launcher icon in the card header
-                        IconButton(
-                            onClick = {
-                                val targetLat = activePoints.lastOrNull()?.latitude ?: liveSession.lastKnownLat
-                                val targetLng = activePoints.lastOrNull()?.longitude ?: liveSession.lastKnownLng
-                                val uri = if (targetLat != null && targetLng != null) {
-                                    Uri.parse("geo:$targetLat,$targetLng?q=$targetLat,$targetLng(AstraFit+GPS+Track)")
-                                } else {
-                                    Uri.parse("geo:0,0?q=running+track")
-                                }
-                                val mapIntent = Intent(Intent.ACTION_VIEW, uri)
-                                try {
-                                    context.startActivity(mapIntent)
-                                } catch (_: Exception) {
-                                    val browserIntent = Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://www.google.com/maps")
-                                    )
-                                    context.startActivity(browserIntent)
-                                }
-                            },
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(palette.surfaceVariant)
-                                .testTag("launch_google_maps_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.OpenInNew,
-                                contentDescription = "Open external maps",
-                                tint = secondary,
-                                modifier = Modifier.size(15.dp)
-                            )
                         }
                     }
 
@@ -928,6 +942,31 @@ fun MapScreen(
                                     textColor = text,
                                     secondaryColor = secondary,
                                     onToggle = { enableSpeedHeatmap = !enableSpeedHeatmap }
+                                )
+
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Route3DFlyoverAndMilestonesRow(
+                                    is3DMode = is3DMapMode,
+                                    flyoverEnabled = enableFlyoverCamera,
+                                    milestonePinsEnabled = showMilestonePins,
+                                    milestoneSummary = routeMilestones,
+                                    isKhmer = isKhmer,
+                                    textColor = text,
+                                    onToggleFlyover = {
+                                        val next = !enableFlyoverCamera
+                                        enableFlyoverCamera = next
+                                        if (next) {
+                                            is3DMapMode = true
+                                            replayRouteTrigger++
+                                        }
+                                    },
+                                    onToggleMilestones = {
+                                        showMilestonePins = !showMilestonePins
+                                    },
+                                    onTapMilestoneReplay = {
+                                        is3DMapMode = true
+                                        replayRouteTrigger++
+                                    }
                                 )
                             }
 
@@ -1014,6 +1053,20 @@ fun MapScreen(
 
                                     if (selectedHistoryWorkout != null) {
                                         OutlinedButton(
+                                            onClick = { showPosterDialog = true },
+                                            shape = RoundedCornerShape(18.dp),
+                                            modifier = Modifier
+                                                .height(48.dp)
+                                                .testTag("map_share_poster_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.PhotoCamera,
+                                                contentDescription = "3D Story Poster",
+                                                tint = text,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        OutlinedButton(
                                             onClick = { onShareWorkoutGpx(selectedHistoryWorkout) },
                                             shape = RoundedCornerShape(18.dp),
                                             modifier = Modifier
@@ -1026,8 +1079,6 @@ fun MapScreen(
                                                 tint = text,
                                                 modifier = Modifier.size(18.dp)
                                             )
-                                            Spacer(modifier = Modifier.width(5.dp))
-                                            Text("GPX", color = text, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                                         }
                                     }
                                 }
@@ -1067,6 +1118,20 @@ fun MapScreen(
                                             Icon(
                                                 imageVector = Icons.Outlined.Replay,
                                                 contentDescription = "Replay route",
+                                                tint = text,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        OutlinedButton(
+                                            onClick = { showPosterDialog = true },
+                                            shape = RoundedCornerShape(18.dp),
+                                            modifier = Modifier
+                                                .height(48.dp)
+                                                .testTag("map_share_poster_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.PhotoCamera,
+                                                contentDescription = "3D Story Poster",
                                                 tint = text,
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -1750,5 +1815,91 @@ fun LiveGhostPacerDeltaBanner(
         }
     }
 }
+
+@Composable
+private fun Route3DFlyoverAndMilestonesRow(
+    is3DMode: Boolean,
+    flyoverEnabled: Boolean,
+    milestonePinsEnabled: Boolean,
+    milestoneSummary: com.meyastra.astrafit.ui.components.RouteMilestoneSummary,
+    isKhmer: Boolean,
+    textColor: Color,
+    onToggleFlyover: () -> Unit,
+    onToggleMilestones: () -> Unit,
+    onTapMilestoneReplay: () -> Unit
+) {
+    val palette = LocalAstraPalette.current
+    val horizontalScroll = rememberScrollState()
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(horizontalScroll)
+            .testTag("map_3d_flyover_milestones_row"),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // 1. 3D Flyover Camera Toggle Chip
+        val flyoverActive = is3DMode && flyoverEnabled
+        Surface(
+            onClick = onToggleFlyover,
+            shape = RoundedCornerShape(50),
+            color = if (flyoverActive) palette.accent else palette.surfaceVariant,
+            modifier = Modifier.testTag("map_flyover_toggle_chip")
+        ) {
+            Text(
+                text = if (isKhmer) {
+                    if (flyoverActive) "កាមេរ៉ាហោះ 3D ON" else "កាមេរ៉ាហោះ 3D"
+                } else {
+                    if (flyoverActive) "3D Flyover ON" else "3D Flyover"
+                },
+                color = if (flyoverActive) palette.onAccent else textColor,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+            )
+        }
+
+        // 2. 1km + ⚡ MAX 3D Pins Toggle Chip
+        Surface(
+            onClick = onToggleMilestones,
+            shape = RoundedCornerShape(50),
+            color = if (milestonePinsEnabled) Color(0xFF0EA5E9).copy(alpha = 0.18f) else palette.surfaceVariant,
+            modifier = Modifier.testTag("map_milestones_toggle_chip")
+        ) {
+            Text(
+                text = if (isKhmer) {
+                    if (milestonePinsEnabled) "បង្គោលគីឡូម៉ែត្រ ON" else "បង្គោលគីឡូម៉ែត្រ"
+                } else {
+                    if (milestonePinsEnabled) "1km + ⚡ MAX Pins" else "Pins OFF"
+                },
+                color = if (milestonePinsEnabled) Color(0xFF0EA5E9) else textColor,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+            )
+        }
+
+        // 3. Individual Kilometer & Max Speed Milestone Badges
+        milestoneSummary.pins.forEachIndexed { idx, pin ->
+            val chipColor = if (pin.isMaxSpeedTrophy) Color(0xFFF59E0B) else Color(0xFF38BDF8)
+            Surface(
+                onClick = onTapMilestoneReplay,
+                shape = RoundedCornerShape(50),
+                color = chipColor.copy(alpha = 0.15f),
+                modifier = Modifier.testTag("map_milestone_pin_chip_$idx")
+            ) {
+                Text(
+                    text = pin.detailLabel,
+                    color = chipColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+        }
+    }
+}
+
 
 

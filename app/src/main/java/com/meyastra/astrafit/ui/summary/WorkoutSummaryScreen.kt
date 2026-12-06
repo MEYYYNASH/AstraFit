@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,6 +52,10 @@ import com.meyastra.astrafit.ui.components.LiveSpeedGraphCard
 import com.meyastra.astrafit.ui.components.MapTileStyle
 import com.meyastra.astrafit.ui.components.NativeInteractiveStreetMap
 import com.meyastra.astrafit.ui.components.SpeedZoneDistributionCard
+import com.meyastra.astrafit.ui.components.WorkoutPosterPayload
+import com.meyastra.astrafit.ui.components.WorkoutPosterPreviewDialog
+import com.meyastra.astrafit.ui.i18n.AstraLanguage
+import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -68,7 +73,35 @@ fun WorkoutSummaryScreen(
 ) {
     BackHandler(onBack = onDone)
     val context = LocalContext.current
+    val strings = LocalAstraStrings.current
+    val isKhmer = strings.language == AstraLanguage.KHMER
     val dateLabel = SimpleDateFormat("EEE, MMM d · HH:mm", Locale.US).format(Date(summary.endTimeMs))
+    var showPosterModal by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+
+    if (showPosterModal) {
+        val avgSpm = if (summary.activeDurationSeconds >= 10L && summary.stepsCount > 0L) {
+            ((summary.stepsCount * 60.0) / summary.activeDurationSeconds.toDouble()).toInt().coerceIn(0, 220)
+        } else {
+            0
+        }
+        WorkoutPosterPreviewDialog(
+            payload = WorkoutPosterPayload(
+                title = summary.title,
+                activityType = summary.activityType,
+                distanceKm = summary.distanceKm,
+                durationLabel = SpeedCalculator.formatDuration(summary.activeDurationSeconds),
+                avgSpeedKmh = summary.averageSpeedKmh,
+                maxSpeedKmh = summary.maximumSpeedKmh,
+                paceLabel = SpeedCalculator.formatPaceSeconds(summary.averagePaceSecondsPerKm, settings.paceUnit),
+                stepsCount = summary.stepsCount,
+                cadenceSpm = avgSpm,
+                points = summary.routePoints,
+                timestampMs = summary.endTimeMs
+            ),
+            isKhmer = isKhmer,
+            onDismiss = { showPosterModal = false }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -108,6 +141,12 @@ fun WorkoutSummaryScreen(
                     color = secondary,
                     fontSize = 12.sp
                 )
+            }
+            IconButton(
+                onClick = { showPosterModal = true },
+                modifier = Modifier.testTag("summary_share_poster_button")
+            ) {
+                Icon(Icons.Outlined.PhotoCamera, contentDescription = "3D Workout Poster", tint = AstraVelocityBlue)
             }
             IconButton(
                 onClick = {

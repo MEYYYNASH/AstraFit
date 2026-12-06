@@ -131,10 +131,49 @@ data class LiveGpsSessionState(
             if (isKhmer) "${ghostDeltaMeters}m យឺត" else "${ghostDeltaMeters}m"
         }
     }
+
+    val currentCadenceSpm: Int
+        get() {
+            if (activityType.equals("Cycling", ignoreCase = true) ||
+                activityType.equals("Gym", ignoreCase = true)
+            ) return 0
+            val speedBasedSpm = if (currentSpeedKmh >= 1.2) {
+                // Biomechanical cadence curve: ~95 SPM at 4 km/h walk up to ~182 SPM at 16 km/h run
+                (82.0 + currentSpeedKmh * 6.3).roundToInt().coerceIn(76, 205)
+            } else {
+                0
+            }
+            val sensorAvgSpm = if (elapsedSeconds >= 8L && stepsCount > 0L) {
+                ((stepsCount * 60.0) / elapsedSeconds.toDouble()).roundToInt().coerceIn(60, 215)
+            } else {
+                0
+            }
+            return when {
+                speedBasedSpm > 0 && sensorAvgSpm > 0 -> ((speedBasedSpm + sensorAvgSpm) / 2)
+                speedBasedSpm > 0 -> speedBasedSpm
+                else -> sensorAvgSpm
+            }
+        }
+
+    val averageCadenceSpm: Int
+        get() {
+            if (elapsedSeconds >= 5L && stepsCount > 0L) {
+                return ((stepsCount * 60.0) / elapsedSeconds.toDouble()).roundToInt().coerceIn(0, 220)
+            }
+            return currentCadenceSpm
+        }
 }
 
 interface WorkoutVoiceCallback {
     fun onKilometerSplit(split: KilometerSplit, avgSpeedKmh: Double, avgPaceSecPerKm: Long, settings: SpeedSettings)
+    fun onHalfKilometerAndGhostCue(
+        halfKmMark: Double,
+        avgSpeedKmh: Double,
+        avgPaceSecPerKm: Long,
+        ghostActive: Boolean,
+        ghostDeltaMeters: Int,
+        settings: SpeedSettings
+    ) {}
     fun onZoneEntered(zone: SpeedZoneType, nowMs: Long, settings: SpeedSettings)
     fun onPeriodicCue(currentSpeedKmh: Double, avgPaceSecPerKm: Long, nowMs: Long, settings: SpeedSettings)
 }
@@ -164,6 +203,7 @@ object WorkoutTrackingEngine {
     private var hasLocationPermissionFlag: Boolean = false
     private var isGpsProviderEnabledFlag: Boolean = true
     private var previousZone: SpeedZoneType? = null
+    private var lastHalfKmIndexAnnounced: Int = 0
 
     fun setVoiceCallback(callback: WorkoutVoiceCallback?) {
         voiceCallback = callback
@@ -270,6 +310,7 @@ object WorkoutTrackingEngine {
             accumulatedHardwareSteps = 0L
             stationarySeconds = 0
             previousZone = null
+            lastHalfKmIndexAnnounced = 0
         }
 
         val isGym = activityType.equals("Gym", ignoreCase = true)
@@ -575,6 +616,31 @@ object WorkoutTrackingEngine {
             voiceCallback?.onKilometerSplit(newSplit, avgSpd, avgPace, activeSettings)
         }
 
+        val currentHalfKmIndex = (updatedDistKm / 0.5).toInt()
+        if (currentHalfKmIndex > lastHalfKmIndexAnnounced) {
+            lastHalfKmIndexAnnounced = currentHalfKmIndex
+            if (currentHalfKmIndex % 2 == 1) {
+                val avgSpd = SpeedCalculator.calculateAverageSpeedKmh(updatedDistKm, current.elapsedSeconds)
+                val avgPace = SpeedCalculator.speedKmhToPaceSecondsPerKm(avgSpd)
+                val ghostPreview = computeGhostSnapshot(
+                    elapsedSeconds = current.elapsedSeconds,
+                    actualDistanceKm = updatedDistKm,
+                    liveRoutePoints = current.routePoints,
+                    lastKnownLat = filtered.latitude,
+                    lastKnownLng = filtered.longitude,
+                    config = current.ghostConfig
+                )
+                voiceCallback?.onHalfKilometerAndGhostCue(
+                    halfKmMark = currentHalfKmIndex * 0.5,
+                    avgSpeedKmh = avgSpd,
+                    avgPaceSecPerKm = avgPace,
+                    ghostActive = current.ghostConfig.isActive,
+                    ghostDeltaMeters = ghostPreview.deltaMeters,
+                    settings = activeSettings
+                )
+            }
+        }
+
         sprintDetector.onSpeedSample(
             speedKmh = filtered.smoothedSpeedKmh,
             elapsedActiveSeconds = current.elapsedSeconds,
@@ -741,6 +807,7 @@ object WorkoutTrackingEngine {
         accumulatedHardwareSteps = 0L
         stationarySeconds = 0
         previousZone = null
+        lastHalfKmIndexAnnounced = 0
         val preservedGhostConfig = _sessionState.value.ghostConfig
         _sessionState.value = LiveGpsSessionState(
             activityType = keepActivity,

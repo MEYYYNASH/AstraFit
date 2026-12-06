@@ -2,6 +2,14 @@
 
 All notable changes to **AstraFit** are documented in this file.
 
+## [2.4.0] - 2026-12-06
+### 3D Flyover Camera Replay, 3D Kilometer & `⚡ MAX` Speed Pins, Shareable 3D Story Poster, Live Cadence (`SPM`) & Metronome Pacer, and Bilingual Voice Coach
+- **3D Flyover Camera Replay ("Strava-Style 3D Route Flyover" / កាមេរ៉ាហោះតាមផ្លូវ 3D)**: During route replay in 3D mode, the map camera now smoothly pans, zooms, and rotates its heading (`rotationZ` yaw + `52°` 3D pitch) along the moving GPS route head, complete with a floating 3D telemetry HUD pill (`km · km/h`) above the moving 3D beacon and a 1-tap `3D Flyover` toggle chip on the Map sheet.
+- **Auto 3D Kilometer Split Pillars (`1km`, `2km`...) & Gold `⚡ MAX` Peak Speed Trophy Pin (បង្គោលគីឡូម៉ែត្រ និង `⚡ MAX` លើផែនទី 3D)**: Automatically computes cumulative Haversine distance and peak speed along GPS routes and renders elevated 3D milestone pillars (`1km`, `2km`, or mid-route split on short routes) plus a gold `⚡ MAX` peak speed trophy pin on the 3D map canvas and in an interactive milestone chip bar.
+- **Shareable 3D Workout Story Poster Card (កាតរូបភាពសង្ខេបការហាត់ប្រាណ `1080×1440` PNG)**: Built `WorkoutPosterExporter` and `WorkoutPosterPreviewDialog` to render a high-resolution `1080×1440` 3D Speed Heatmap Story Poster card with the extruded 4-Zone route polyline, `⚡ MAX` speed badge, Distance, Duration, Avg/Max Speed, Pace, and Steps, shareable in 1 tap via Android `FileProvider` from both the Map screen and Post-Workout Summary screen.
+- **Live Step Cadence (`SPM`) & Metronome Pacer (`160–180 BPM` / ឧបករណ៍កំណត់ចង្វាក់ជំហានរត់)**: Added real-time Step Cadence (`SPM`) calculation in `WorkoutTrackingEngine` and a **Live Cadence & Metronome Pacer Card** (`Off`, `160 SPM`, `170 SPM`, `180 SPM`) on the Live Speed Dashboard with acoustic beat ticks (`ToneGenerator`) and visual beat pulse.
+- **Upgraded Khmer & English Voice Coach (`0.5 km` / `1.0 km` Splits + Ghost Pacer Lead/Behind Alerts)**: Upgraded `VoiceCoachManager` and `WorkoutTrackingEngine` to announce `0.5 km` and `1.0 km` splits alongside live Ghost Pacer lead/behind deltas (`+18m ahead` / `នាំមុខ Ghost Pacer +18m`), with a 1-tap bilingual **Voice Coach** preview button and live transcript banner.
+
 ## [2.3.2] - 2026-12-06
 ### Scrollable & Swipe-Collapsible Map Route Card
 - **Vertically Scrollable & Pull-Down Collapsible Map Route Card**: Fixed the bottom Map route card (`live_map_telemetry_sheet`) so it never covers the map when Speed Heatmap, Ghost Pacer, and Replay Speed are all available. The middle options area now scrolls vertically inside a compact bounded viewport (`152dp` max height) and automatically collapses into a slim bottom bar when pulled down at the top, swiped down on the handle/header, or toggled via the header chevron button (`map_sheet_collapse_toggle`).

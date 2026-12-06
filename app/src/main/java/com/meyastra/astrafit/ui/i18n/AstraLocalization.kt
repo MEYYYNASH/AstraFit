@@ -247,10 +247,10 @@ val EnglishAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "Weekly Goals",
     profileSaveGoalsBtn = "Save Goals",
     profileSignOutBtn = "Sign Out",
-    releaseNotesV230Title = "What's New in AstraFit v2.3.2",
-    releaseNotesV230Bullet1 = "Scrollable & Swipe-Collapsible Map Route Card: Scroll vertically inside the Map route card or swipe down / tap the minimize button to collapse Ghost Pacer & Replay Speed so the map stays wide open.",
-    releaseNotesV230Bullet2 = "Floating Frosted Glass Navigation: Borderless translucent glass pill (5 circular 46dp icon tabs with a spring-sliding solid indicator) + separate 64dp cyan '+' action circle that floats directly over scrolling content.",
-    releaseNotesV230Bullet3 = "Ghost Pacer & 4-Zone Speed Heatmap: Race against your past GPS routes or target pace (4:30, 5:00, 6:00 /km) with live +m/-s comparison and color-coded speed zones (Walk, Jog, Run, Sprint)."
+    releaseNotesV230Title = "What's New in AstraFit v2.4.0",
+    releaseNotesV230Bullet1 = "3D Flyover Camera Replay & 3D Milestone Pins: Smoothly pan, zoom & rotate the 3D map camera along your route during replay with floating km · km/h HUD, 1km split pillars, and a gold ⚡ MAX speed trophy pin.",
+    releaseNotesV230Bullet2 = "Shareable 3D Workout Story Poster Card: Generate high-res 1080×1440 PNG 3D Speed Heatmap Story Posters for Instagram, Telegram, or TikTok in 1 tap from Map & Workout Summary.",
+    releaseNotesV230Bullet3 = "Live Step Cadence (SPM), Metronome Pacer (160–180 BPM) & Bilingual Voice Coach: Track live SPM, run to a 160/170/180 SPM metronome beat, and hear Khmer/English 0.5km splits & Ghost Pacer lead/behind alerts."
 )
 
 val KhmerAstraStrings = AstraStrings(
@@ -352,10 +352,10 @@ val KhmerAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "គោលដៅប្រចាំសប្តាហ៍",
     profileSaveGoalsBtn = "រក្សាទុកគោលដៅ",
     profileSignOutBtn = "ចាកចេញពីគណនី",
-    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v2.3.2",
-    releaseNotesV230Bullet1 = "ផ្ទាំងផែនទីអាចអូសរំកិល និងបង្រួមចុះក្រោម (Scrollable & Collapsible Map Card): អាចអូសរំកិលឡើងចុះ ឬចុចបង្រួមផ្ទាំង Ghost Pacer & Replay Speed ដើម្បីមើលផែនទីបានធំទូលាយ។",
-    releaseNotesV230Bullet2 = "របារបញ្ជាកញ្ចក់អណ្តែត (Floating Frosted Glass Navigation): រចនាបថកញ្ចក់ថ្លាអណ្តែតពីលើអេក្រង់ ដោយមានរង្វង់រំកិល Spring ~500ms សម្រាប់ប៊ូតុងទាំង 5 និងប៊ូតុង '+' ពណ៌ Cyan (#08B4D4) ដាច់ដោយឡែក។",
-    releaseNotesV230Bullet3 = "មុខងារ Ghost Pacer និងខ្សែផ្លូវប្តូរពណ៌តាមល្បឿន (Speed Heatmap): ប្រណាំងជាមួយផ្លូវ GPS ចាស់ ឬល្បឿនគោលដៅ និងបង្ហាញពណ៌ខៀវ/បៃតង/ទឹកក្រូច/ក្រហមតាមល្បឿនរត់។"
+    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v2.4.0",
+    releaseNotesV230Bullet1 = "កាមេរ៉ាហោះតាមផ្លូវ 3D (3D Flyover Replay) និងបង្គោលគីឡូម៉ែត្រ 1km + ⚡ MAX Speed: កាមេរ៉ាបង្វិល និងហោះតាមចំណុចរត់ 3D ដោយស្វ័យប្រវត្តិ ព្រមទាំងបង្ហាញបង្គោល 1km, 2km និងកន្លែងរត់លឿនបំផុត ⚡ MAX។",
+    releaseNotesV230Bullet2 = "កាតរូបភាពហាត់ប្រាណ 3D (3D Workout Story Poster): បង្កើត និងចែករំលែករូបភាពកាតហាត់ប្រាណ 3D Speed Heatmap កម្រិតច្បាស់ 1080×1440 ទៅកាន់ Telegram, Facebook ឬ Instagram Story ដោយចុចតែ ១ ដង។",
+    releaseNotesV230Bullet3 = "ចង្វាក់ជំហានរត់ផ្ទាល់ (Cadence SPM), Metronome Pacer (160–180 SPM) និងគ្រូបង្វឹកសំឡេង ខ្មែរ-អង់គ្លេស: កំណត់ចង្វាក់ជំហានរត់ និងស្តាប់សំឡេងប្រាប់រាល់ 0.5km ព្រមទាំងគម្លាតនាំមុខ/តាមក្រោយ Ghost Pacer។"
 )
 
 fun stringsForLanguage(language: AstraLanguage): AstraStrings {

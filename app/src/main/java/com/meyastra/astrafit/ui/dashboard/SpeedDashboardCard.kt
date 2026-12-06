@@ -1,6 +1,8 @@
 package com.meyastra.astrafit.ui.dashboard
 
 import android.app.Activity
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.view.WindowManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -53,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +79,7 @@ import com.meyastra.astrafit.domain.model.GpsSignalStatus
 import com.meyastra.astrafit.domain.model.SpeedSettings
 import com.meyastra.astrafit.domain.model.SpeedUnit
 import com.meyastra.astrafit.tracking.RouteCodec
+import com.meyastra.astrafit.tracking.coach.VoiceCoachManager
 import com.meyastra.astrafit.ui.components.AstraVelocityBlue
 import com.meyastra.astrafit.ui.components.LivePulseDot
 import com.meyastra.astrafit.ui.components.LiveSpeedGraphCard
@@ -763,6 +768,19 @@ fun AdvancedLiveSpeedDashboard(
             }
         }
 
+        // Live Step Cadence (SPM), Metronome Pacer (160-180 BPM) & Bilingual Khmer/English Voice Coach Card
+        if (!activityType.equals("Gym", ignoreCase = true)) {
+            CadenceAndMetronomeVoiceCard(
+                activityType = activityType,
+                liveSession = liveSession,
+                speedSettings = speedSettings,
+                isKhmer = isKhmer,
+                card = card,
+                text = text,
+                secondary = secondary
+            )
+        }
+
         // Live Speed Graph
         LiveSpeedGraphCard(
             samples = liveSession.speedHistory,
@@ -1079,3 +1097,234 @@ private fun CompactStat(
         Text(text = value, color = text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
+
+@Composable
+fun CadenceAndMetronomeVoiceCard(
+    activityType: String,
+    liveSession: LiveGpsSessionState,
+    speedSettings: SpeedSettings,
+    isKhmer: Boolean,
+    card: Color,
+    text: Color,
+    secondary: Color
+) {
+    val context = LocalContext.current
+    var selectedMetronomeBpm by remember { mutableIntStateOf(0) }
+    var beatPulseToggle by remember { mutableStateOf(false) }
+    var spokenPreviewBanner by remember { mutableStateOf<String?>(null) }
+
+    val previewVoiceCoach = remember(context) {
+        VoiceCoachManager(context)
+    }
+
+    val toneGenerator = remember {
+        runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 65) }.getOrNull()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { previewVoiceCoach.shutdown() }
+            runCatching { toneGenerator?.release() }
+        }
+    }
+
+    LaunchedEffect(selectedMetronomeBpm) {
+        if (selectedMetronomeBpm <= 0) {
+            beatPulseToggle = false
+            return@LaunchedEffect
+        }
+        val intervalMs = (60_000L / selectedMetronomeBpm.toLong()).coerceIn(280L, 600L)
+        while (selectedMetronomeBpm > 0) {
+            beatPulseToggle = !beatPulseToggle
+            runCatching {
+                toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, 35)
+            }
+            delay(intervalMs)
+        }
+    }
+
+    val liveSpm = if (selectedMetronomeBpm > 0 && liveSession.currentCadenceSpm == 0) {
+        selectedMetronomeBpm
+    } else {
+        liveSession.currentCadenceSpm
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = card),
+        shape = RoundedCornerShape(24.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("cadence_metronome_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Top Row: Live Cadence (SPM) + Voice Coach Preview Button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(AstraVelocityBlue.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DirectionsRun,
+                            contentDescription = "Step Cadence SPM",
+                            tint = AstraVelocityBlue,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = if (isKhmer) "ចង្វាក់ជំហានរត់ (CADENCE · SPM)" else "STEP CADENCE · METRONOME PACER",
+                            color = secondary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp
+                        )
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = if (activityType.equals("Cycling", ignoreCase = true)) {
+                                    "--"
+                                } else {
+                                    "$liveSpm"
+                                },
+                                color = text,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.testTag("live_cadence_spm_value")
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = if (isKhmer) "SPM (ជំហាន/នាទី)" else "SPM (steps/min)",
+                                color = AstraVelocityBlue,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(bottom = 3.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 1-Tap Bilingual Voice Coach 0.5km + Ghost Pacer Alert Preview Button
+                Surface(
+                    onClick = {
+                        spokenPreviewBanner = previewVoiceCoach.buildAndSpeakPreviewCue(
+                            isKhmer = isKhmer,
+                            distanceKm = liveSession.distanceKm,
+                            currentSpeedKmh = liveSession.currentSpeedKmh,
+                            averagePaceSecPerKm = liveSession.averagePaceSecondsPerKm,
+                            cadenceSpm = liveSpm,
+                            ghostActive = liveSession.ghostConfig.isActive,
+                            ghostDeltaMeters = liveSession.ghostDeltaMeters,
+                            settings = speedSettings
+                        )
+                    },
+                    shape = RoundedCornerShape(50),
+                    color = AstraVelocityBlue.copy(alpha = 0.14f),
+                    modifier = Modifier.testTag("voice_coach_preview_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.VolumeUp,
+                            contentDescription = "Voice Coach Preview",
+                            tint = AstraVelocityBlue,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = if (isKhmer) "សំឡេងគ្រូបង្វឹក" else "Voice Coach",
+                            color = AstraVelocityBlue,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            // Metronome Pacer Selector (Off / 160 / 170 / 180 SPM)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(
+                    0 to (if (isKhmer) "បិទ" else "Off"),
+                    160 to "160 SPM",
+                    170 to "170 SPM",
+                    180 to "180 SPM"
+                ).forEach { (bpm, label) ->
+                    val selected = selectedMetronomeBpm == bpm
+                    val chipTag = if (bpm == 0) "metronome_chip_off" else "metronome_chip_$bpm"
+                    Surface(
+                        onClick = {
+                            selectedMetronomeBpm = if (selected && bpm > 0) 0 else bpm
+                        },
+                        shape = RoundedCornerShape(50),
+                        color = if (selected) AstraVelocityBlue else secondary.copy(alpha = 0.10f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag(chipTag)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (selected && bpm > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(if (beatPulseToggle) 7.dp else 5.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                            }
+                            Text(
+                                text = label,
+                                color = if (selected) Color.White else text,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Spoken Bilingual Voice Coach Transcript Banner (when tapped or active)
+            val bannerText = spokenPreviewBanner
+            if (!bannerText.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = AstraVelocityBlue.copy(alpha = 0.10f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("voice_coach_preview_banner")
+                ) {
+                    Text(
+                        text = bannerText,
+                        color = text,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+

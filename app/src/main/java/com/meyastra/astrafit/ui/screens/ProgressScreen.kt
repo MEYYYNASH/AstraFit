@@ -55,12 +55,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.meyastra.astrafit.data.database.WorkoutEntity
 import com.meyastra.astrafit.data.models.UserProfile
 import com.meyastra.astrafit.data.models.WorkoutSession
 import com.meyastra.astrafit.ui.components.AnimatedIntText
 import com.meyastra.astrafit.ui.components.AnimatedProgressBar
 import com.meyastra.astrafit.ui.components.ShimmerBox
 import com.meyastra.astrafit.ui.components.StaggeredSection
+import com.meyastra.astrafit.ui.components.WeeklyDistanceAndCaloriesBarChartCard
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
@@ -73,6 +75,7 @@ import com.meyastra.astrafit.ui.theme.PastelPeachLight
 import com.meyastra.astrafit.ui.theme.PastelRoseInkDark
 import com.meyastra.astrafit.ui.theme.PastelRoseLight
 import com.meyastra.astrafit.viewmodel.AiCoachUiState
+import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
 import com.meyastra.astrafit.viewmodel.UiState
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -92,6 +95,8 @@ fun ProgressScreen(
     secondary: Color,
     isDark: Boolean,
     workoutsState: UiState<List<WorkoutSession>>,
+    savedSpeedWorkouts: List<WorkoutEntity> = emptyList(),
+    liveSession: LiveGpsSessionState? = null,
     profile: UserProfile?,
     selectedCategoryIds: Set<String>,
     aiCoachState: AiCoachUiState,
@@ -141,6 +146,23 @@ fun ProgressScreen(
                     fontWeight = FontWeight.Bold
                 )
             }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // Interactive 7-Day Weekly Distance (km) & Calories Burned (kcal) Compose Bar Chart
+        StaggeredSection(delayMillis = 40) {
+            WeeklyDistanceAndCaloriesBarChartCard(
+                workouts = workouts,
+                savedSpeedWorkouts = savedSpeedWorkouts,
+                liveSession = liveSession,
+                weeklyDistanceGoalKm = distanceGoal,
+                weeklyCalorieGoalKcal = (profile?.weeklyCalorieGoalKcal ?: 2000L).coerceAtLeast(100L),
+                card = card,
+                text = text,
+                secondary = secondary,
+                isDark = isDark
+            )
         }
 
         Spacer(modifier = Modifier.height(18.dp))

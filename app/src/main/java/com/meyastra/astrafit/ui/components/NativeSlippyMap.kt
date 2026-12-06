@@ -28,7 +28,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -38,6 +41,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -53,17 +58,23 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
+import kotlin.math.asin
 import kotlin.math.atan
+import kotlin.math.atan2
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.math.sinh
+import kotlin.math.sqrt
 import kotlin.math.tan
 
 enum class MapTileStyle(val label: String, val cacheBucket: String) {
@@ -206,6 +217,9 @@ fun NativeInteractiveStreetMap(
     replaySpeedMultiplier: Float = 1.0f,
     activityType: String = "Running",
     enableSpeedHeatmap: Boolean = true,
+    is3DMode: Boolean = true,
+    enableFlyoverCamera: Boolean = true,
+    showKilometerAndMaxPins: Boolean = true,
     ghostRoutePoints: List<GpsCoordinatePoint> = emptyList(),
     ghostCurrentPoint: GpsCoordinatePoint? = null,
     modifier: Modifier = Modifier
@@ -297,12 +311,87 @@ fun NativeInteractiveStreetMap(
         }
     }
 
+    // Precompute 3D Kilometer Split Pins (1km, 2km, 3km...) & Peak Max Speed Trophy Pin along the route
+    val routeMilestones = remember(points, activityType) {
+        computeRouteMilestones(points, activityType)
+    }
+
+    val drawFractionNow = routeDrawAnim.value.coerceIn(0f, 1f)
+    val isActivelyFlyingReplay = enableFlyoverCamera && points.size >= 2 && drawFractionNow in 0.01f..0.992f
+
+    // Compute live 3D Flyover Camera target coordinate & bearing angle along the route during replay
+    val flyoverTargetState = remember(points, drawFractionNow, isActivelyFlyingReplay) {
+        if (!isActivelyFlyingReplay || points.size < 2) {
+            null
+        } else {
+            val exactIndex = (points.size - 1) * drawFractionNow
+            val idx0 = exactIndex.toInt().coerceIn(0, points.size - 2)
+            val idx1 = (idx0 + 1).coerceAtMost(points.size - 1)
+            val localT = (exactIndex - idx0).coerceIn(0f, 1f)
+            val p0 = points[idx0]
+            val p1 = points[idx1]
+            val lat = p0.latitude + (p1.latitude - p0.latitude) * localT
+            val lng = p0.longitude + (p1.longitude - p0.longitude) * localT
+            val dLng = p1.longitude - p0.longitude
+            val dLat = p1.latitude - p0.latitude
+            val bearingDeg = Math.toDegrees(atan2(dLng, dLat)).toFloat()
+            val segSpeed = estimatePointSpeedKmh(p0, p1, idx1, points.size - 1, activityType)
+            FlyoverCameraSnapshot(
+                lat = lat,
+                lng = lng,
+                yawDegrees = (-bearingDeg * 0.22f).coerceIn(-24f, 24f),
+                liveSpeedKmh = segSpeed,
+                liveDistanceKm = routeMilestones.totalDistanceKm * drawFractionNow
+            )
+        }
+    }
+
     val animatedZoomFloat by animateFloatAsState(
-        targetValue = zoom.toFloat(),
-        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        targetValue = if (flyoverTargetState != null) {
+            (zoom.toFloat() + 0.45f).coerceIn(14.5f, 17.4f)
+        } else {
+            zoom.toFloat()
+        },
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 260, easing = FastOutSlowInEasing),
         label = "mapZoomAnim"
     )
     val renderZoom = animatedZoomFloat.toDouble()
+
+    // Smooth 3D perspective camera pitch (0° in 2D -> 46° in 3D, or 52° during 3D Flyover)
+    val animatedPitchDegrees by animateFloatAsState(
+        targetValue = when {
+            is3DMode && flyoverTargetState != null -> 52f
+            is3DMode -> 46f
+            else -> 0f
+        },
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 380, easing = FastOutSlowInEasing),
+        label = "map3DPitchAnim"
+    )
+    val pitchFraction = (animatedPitchDegrees / 46f).coerceIn(0f, 1.15f)
+
+    // Smooth 3D Flyover camera yaw rotation following the athlete's direction of travel
+    val animatedYawDegrees by animateFloatAsState(
+        targetValue = if (is3DMode && flyoverTargetState != null) flyoverTargetState.yawDegrees else 0f,
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 340, easing = FastOutSlowInEasing),
+        label = "map3DYawAnim"
+    )
+
+    // Blend camera center smoothly toward the moving replay head when 3D Flyover is active
+    val flyoverBlend by animateFloatAsState(
+        targetValue = if (flyoverTargetState != null) 0.72f else 0f,
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        label = "flyoverCenterBlend"
+    )
+    val effectiveCenterLat = if (flyoverTargetState != null) {
+        centerLat + (flyoverTargetState.lat - centerLat) * flyoverBlend
+    } else {
+        centerLat
+    }
+    val effectiveCenterLng = if (flyoverTargetState != null) {
+        centerLng + (flyoverTargetState.lng - centerLng) * flyoverBlend
+    } else {
+        centerLng
+    }
 
     val sonarTransition = rememberInfiniteTransition(label = "mapGpsSonar")
     val sonarProgress by sonarTransition.animateFloat(
@@ -341,7 +430,19 @@ fun NativeInteractiveStreetMap(
                 }
             }
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    rotationX = animatedPitchDegrees
+                    rotationZ = animatedYawDegrees
+                    val scaleBoost = 1f + (pitchFraction.coerceAtMost(1f) * 0.28f)
+                    scaleX = scaleBoost
+                    scaleY = scaleBoost
+                    translationY = -(pitchFraction.coerceAtMost(1f) * 24.dp.toPx())
+                    cameraDistance = 15f * density.density
+                }
+        ) {
             val unusedTick = tileRedrawTick
             if (unusedTick < 0) return@Canvas
 
@@ -353,11 +454,11 @@ fun NativeInteractiveStreetMap(
             val maxTileIndex = (1 shl tileZ)
             val renderTilePx = tileSizePx * 2.0.pow(renderZoom - tileZ)
 
-            val centerTileX = ((centerLng + 180.0) / 360.0) * maxTileIndex
-            val centerTileY = latToNormalizedY(centerLat) * maxTileIndex
+            val centerTileX = ((effectiveCenterLng + 180.0) / 360.0) * maxTileIndex
+            val centerTileY = latToNormalizedY(effectiveCenterLat) * maxTileIndex
 
-            val halfCols = ceil((width / 2.0) / renderTilePx).toInt() + 1
-            val halfRows = ceil((height / 2.0) / renderTilePx).toInt() + 1
+            val halfCols = ceil((width / 2.0) / renderTilePx).toInt() + 2
+            val halfRows = ceil((height / 2.0) / renderTilePx).toInt() + 2
 
             val minTx = floor(centerTileX).toInt() - halfCols
             val maxTx = floor(centerTileX).toInt() + halfCols
@@ -420,8 +521,8 @@ fun NativeInteractiveStreetMap(
 
             // Project & draw self-drawing GPS route polyline + start & end markers
             val worldPx = tileSizePx * 2.0.pow(renderZoom)
-            val centerWorldX = lngToWorldX(centerLng, worldPx)
-            val centerWorldY = latToWorldY(centerLat, worldPx)
+            val centerWorldX = lngToWorldX(effectiveCenterLng, worldPx)
+            val centerWorldY = latToWorldY(effectiveCenterLat, worldPx)
 
             fun project(lat: Double, lng: Double): Offset {
                 val px = (width / 2.0) + (lngToWorldX(lng, worldPx) - centerWorldX)
@@ -471,13 +572,33 @@ fun NativeInteractiveStreetMap(
                     segment
                 }
 
+                // 3D Elevation Extrusion & Ground Drop-Shadow when 3D Mode is enabled
+                val extrusionLiftPx = 9.dp.toPx() * pitchFraction
+                if (pitchFraction > 0.02f) {
+                    val groundShadowPath = Path().apply {
+                        moveTo(projected.first().x, projected.first().y + extrusionLiftPx)
+                        for (i in 1 until projected.size) {
+                            lineTo(projected[i].x, projected[i].y + extrusionLiftPx)
+                        }
+                    }
+                    drawPath(
+                        path = groundShadowPath,
+                        color = Color.Black.copy(alpha = 0.34f * pitchFraction),
+                        style = Stroke(
+                            width = 12.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
+                    )
+                }
+
                 if (enableSpeedHeatmap) {
                     // Outer dark contrast casing so all 4 Speed Zone colors stand out clearly on Street, Sat & Dark
                     drawPath(
                         path = visiblePath,
                         color = Color(0xFF101310).copy(alpha = if (mapStyle == MapTileStyle.STREET) 0.78f else 0.65f),
                         style = Stroke(
-                            width = 9.5.dp.toPx(),
+                            width = (9.5f + 2f * pitchFraction).dp.toPx(),
                             cap = StrokeCap.Round,
                             join = StrokeJoin.Round
                         )
@@ -496,11 +617,21 @@ fun NativeInteractiveStreetMap(
                             totalSegments = projected.size - 1,
                             activityType = activityType
                         )
+                        if (pitchFraction > 0.02f) {
+                            // 3D side-wall extrusion ribbon below segment
+                            drawLine(
+                                color = segColor.copy(alpha = 0.35f * pitchFraction),
+                                start = Offset(p0.x, p0.y + extrusionLiftPx * 0.55f),
+                                end = Offset(p1.x, p1.y + extrusionLiftPx * 0.55f),
+                                strokeWidth = 7.5.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
                         drawLine(
                             color = segColor,
                             start = p0,
                             end = p1,
-                            strokeWidth = 5.dp.toPx(),
+                            strokeWidth = (5f + 1.2f * pitchFraction).dp.toPx(),
                             cap = StrokeCap.Round
                         )
                     }
@@ -523,7 +654,7 @@ fun NativeInteractiveStreetMap(
                             color = segColor,
                             start = p0,
                             end = midEnd,
-                            strokeWidth = 5.dp.toPx(),
+                            strokeWidth = (5f + 1.2f * pitchFraction).dp.toPx(),
                             cap = StrokeCap.Round
                         )
                     }
@@ -547,7 +678,7 @@ fun NativeInteractiveStreetMap(
                         path = visiblePath,
                         color = if (mapStyle == MapTileStyle.STREET) Color(0xFF121411) else routeAccent,
                         style = Stroke(
-                            width = 4.dp.toPx(),
+                            width = 4.5.dp.toPx(),
                             cap = StrokeCap.Round,
                             join = StrokeJoin.Round
                         )
@@ -558,6 +689,73 @@ fun NativeInteractiveStreetMap(
                 val startPt = projected.first()
                 drawCircle(color = Color(0xFF121411), radius = 8.5.dp.toPx(), center = startPt)
                 drawCircle(color = Color.White, radius = 4.5.dp.toPx(), center = startPt)
+
+                // 3D Auto Kilometer Split Milestone Pins (1km, 2km, 3km...) & Peak Max Speed Trophy Pin
+                if (showKilometerAndMaxPins && routeMilestones.pins.isNotEmpty()) {
+                    val labelPaint = android.graphics.Paint().apply {
+                        isAntiAlias = true
+                        color = android.graphics.Color.WHITE
+                        textSize = 9.5.dp.toPx()
+                        typeface = android.graphics.Typeface.create(
+                            android.graphics.Typeface.DEFAULT,
+                            android.graphics.Typeface.BOLD
+                        )
+                        textAlign = android.graphics.Paint.Align.CENTER
+                    }
+                    routeMilestones.pins.forEach { pin ->
+                        if (drawFraction >= pin.routeProgressFraction * 0.96f) {
+                            val pinGround = project(pin.latitude, pin.longitude)
+                            val pinHeightPx = (if (pin.isMaxSpeedTrophy) 28.dp else 21.dp).toPx() *
+                                (0.45f + 0.55f * pitchFraction.coerceIn(0f, 1f))
+                            val pinTop = Offset(pinGround.x, pinGround.y - pinHeightPx)
+                            val pinBadgeColor = if (pin.isMaxSpeedTrophy) Color(0xFFF59E0B) else Color(0xFF141815)
+                            val pinAccentBorder = if (pin.isMaxSpeedTrophy) Color(0xFFFFE082) else routeAccent
+
+                            // Ground ring + vertical 3D stem
+                            drawCircle(color = pinAccentBorder.copy(alpha = 0.40f), radius = 6.dp.toPx(), center = pinGround)
+                            drawCircle(color = Color(0xFF121411), radius = 3.5.dp.toPx(), center = pinGround)
+                            drawLine(
+                                color = pinAccentBorder,
+                                start = pinGround,
+                                end = pinTop,
+                                strokeWidth = 2.2.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+
+                            // Pill badge at top of 3D pin
+                            val textWidth = labelPaint.measureText(pin.label)
+                            val pillW = (textWidth + 13.dp.toPx()).coerceAtLeast(28.dp.toPx())
+                            val pillH = 17.dp.toPx()
+                            val pillTopLeft = Offset(pinTop.x - pillW / 2f, pinTop.y - pillH)
+
+                            drawRoundRect(
+                                color = pinBadgeColor,
+                                topLeft = pillTopLeft,
+                                size = Size(pillW, pillH),
+                                cornerRadius = CornerRadius(pillH / 2f, pillH / 2f)
+                            )
+                            drawRoundRect(
+                                color = pinAccentBorder,
+                                topLeft = pillTopLeft,
+                                size = Size(pillW, pillH),
+                                cornerRadius = CornerRadius(pillH / 2f, pillH / 2f),
+                                style = Stroke(width = 1.4.dp.toPx())
+                            )
+
+                            labelPaint.color = if (pin.isMaxSpeedTrophy) {
+                                android.graphics.Color.parseColor("#141613")
+                            } else {
+                                android.graphics.Color.WHITE
+                            }
+                            drawContext.canvas.nativeCanvas.drawText(
+                                pin.label,
+                                pinTop.x,
+                                pillTopLeft.y + pillH * 0.72f,
+                                labelPaint
+                            )
+                        }
+                    }
+                }
 
                 // Animated head / End marker (User's live or replay position)
                 val headPos = if (drawFraction >= 0.999f) {
@@ -573,7 +771,6 @@ fun NativeInteractiveStreetMap(
                     ghostCurrentPoint != null && drawFraction >= 0.999f ->
                         project(ghostCurrentPoint.latitude, ghostCurrentPoint.longitude)
                     ghostCurrentPoint != null && drawFraction < 0.999f -> {
-                        // During route replay, show the Ghost Pacer dot slightly ahead/behind along the path
                         pathMeasure.setPath(fullPath, false)
                         val len = pathMeasure.length
                         val ghostFraction = (drawFraction * 0.92f).coerceIn(0f, 1f)
@@ -583,6 +780,22 @@ fun NativeInteractiveStreetMap(
                 }
 
                 if (ghostPos != null) {
+                    if (pitchFraction > 0.02f) {
+                        val ghostTop = Offset(ghostPos.x, ghostPos.y - 22.dp.toPx() * pitchFraction)
+                        drawLine(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(GhostPacerViolet, GhostPacerViolet.copy(alpha = 0.15f)),
+                                startY = ghostTop.y,
+                                endY = ghostPos.y
+                            ),
+                            start = ghostPos,
+                            end = ghostTop,
+                            strokeWidth = 4.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                        drawCircle(color = GhostPacerViolet, radius = 5.dp.toPx(), center = ghostTop)
+                        drawCircle(color = Color.White, radius = 2.dp.toPx(), center = ghostTop)
+                    }
                     drawCircle(color = GhostPacerViolet.copy(alpha = 0.35f), radius = 15.dp.toPx(), center = ghostPos)
                     drawCircle(color = Color(0xFF121411), radius = 9.dp.toPx(), center = ghostPos)
                     drawCircle(color = GhostPacerViolet, radius = 6.dp.toPx(), center = ghostPos)
@@ -593,6 +806,67 @@ fun NativeInteractiveStreetMap(
                     val sonarRadius = (12f + 22f * sonarProgress).dp.toPx()
                     val sonarAlpha = (1f - sonarProgress) * 0.45f
                     drawCircle(color = routeAccent.copy(alpha = sonarAlpha), radius = sonarRadius, center = headPos)
+                }
+                if (pitchFraction > 0.02f) {
+                    // 3D Vertical GPS Beacon Pillar above the ground marker
+                    val beaconTop = Offset(headPos.x, headPos.y - 26.dp.toPx() * pitchFraction)
+                    drawLine(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(routeAccent, routeAccent.copy(alpha = 0.15f)),
+                            startY = beaconTop.y,
+                            endY = headPos.y
+                        ),
+                        start = headPos,
+                        end = beaconTop,
+                        strokeWidth = 4.5.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(color = Color(0xFF121411), radius = 7.dp.toPx(), center = beaconTop)
+                    drawCircle(color = routeAccent, radius = 4.5.dp.toPx(), center = beaconTop)
+                    drawCircle(color = Color.White, radius = 1.8.dp.toPx(), center = beaconTop)
+
+                    // Live 3D Flyover Camera HUD Capsule above moving beacon during replay
+                    if (flyoverTargetState != null) {
+                        val hudPaint = android.graphics.Paint().apply {
+                            isAntiAlias = true
+                            color = android.graphics.Color.WHITE
+                            textSize = 10.dp.toPx()
+                            typeface = android.graphics.Typeface.create(
+                                android.graphics.Typeface.DEFAULT,
+                                android.graphics.Typeface.BOLD
+                            )
+                            textAlign = android.graphics.Paint.Align.CENTER
+                        }
+                        val hudLabel = String.format(
+                            Locale.US,
+                            "%.2f km · %.1f km/h",
+                            flyoverTargetState.liveDistanceKm,
+                            flyoverTargetState.liveSpeedKmh
+                        )
+                        val hudTextW = hudPaint.measureText(hudLabel)
+                        val hudW = hudTextW + 16.dp.toPx()
+                        val hudH = 20.dp.toPx()
+                        val hudTopLeft = Offset(beaconTop.x - hudW / 2f, beaconTop.y - hudH - 10.dp.toPx())
+                        drawRoundRect(
+                            color = Color(0xFF121512).copy(alpha = 0.92f),
+                            topLeft = hudTopLeft,
+                            size = Size(hudW, hudH),
+                            cornerRadius = CornerRadius(hudH / 2f, hudH / 2f)
+                        )
+                        drawRoundRect(
+                            color = routeAccent,
+                            topLeft = hudTopLeft,
+                            size = Size(hudW, hudH),
+                            cornerRadius = CornerRadius(hudH / 2f, hudH / 2f),
+                            style = Stroke(width = 1.5.dp.toPx())
+                        )
+                        drawContext.canvas.nativeCanvas.drawText(
+                            hudLabel,
+                            beaconTop.x,
+                            hudTopLeft.y + hudH * 0.72f,
+                            hudPaint
+                        )
+                    }
                 }
                 drawCircle(color = routeAccent.copy(alpha = 0.28f), radius = 15.dp.toPx(), center = headPos)
                 drawCircle(color = Color(0xFF121411), radius = 9.5.dp.toPx(), center = headPos)
@@ -613,16 +887,219 @@ fun NativeInteractiveStreetMap(
                         val sonarAlpha = (1f - sonarProgress) * 0.45f
                         drawCircle(color = routeAccent.copy(alpha = sonarAlpha), radius = sonarRadius, center = pt)
                     }
+                    if (pitchFraction > 0.02f) {
+                        val beaconTop = Offset(pt.x, pt.y - 26.dp.toPx() * pitchFraction)
+                        drawLine(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(routeAccent, routeAccent.copy(alpha = 0.15f)),
+                                startY = beaconTop.y,
+                                endY = pt.y
+                            ),
+                            start = pt,
+                            end = beaconTop,
+                            strokeWidth = 4.5.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                        drawCircle(color = Color(0xFF121411), radius = 7.dp.toPx(), center = beaconTop)
+                        drawCircle(color = routeAccent, radius = 4.5.dp.toPx(), center = beaconTop)
+                        drawCircle(color = Color.White, radius = 1.8.dp.toPx(), center = beaconTop)
+                    }
                     drawCircle(color = routeAccent.copy(alpha = 0.25f), radius = 17.dp.toPx(), center = pt)
                     drawCircle(color = Color(0xFF121411), radius = 9.5.dp.toPx(), center = pt)
                     drawCircle(color = routeAccent, radius = 5.5.dp.toPx(), center = pt)
                 }
             }
         }
+
+        // 3D Atmospheric Horizon Sky & Depth Fog Overlay when 3D perspective is active
+        if (pitchFraction > 0.02f) {
+            val horizonFogColor = when (mapStyle) {
+                MapTileStyle.STREET -> Color(0xFFDCE6EE)
+                MapTileStyle.DARK -> Color(0xFF0E1311)
+                MapTileStyle.SATELLITE -> Color(0xFF10191E)
+            }
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val fogHeight = size.height * 0.24f * pitchFraction
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            horizonFogColor.copy(alpha = 0.88f * pitchFraction),
+                            horizonFogColor.copy(alpha = 0.32f * pitchFraction),
+                            Color.Transparent
+                        ),
+                        startY = 0f,
+                        endY = fogHeight.coerceAtLeast(1f)
+                    ),
+                    size = size.copy(height = fogHeight.coerceAtLeast(1f))
+                )
+            }
+        }
     }
 }
 
-private fun classifySegmentSpeedZoneColor(
+internal data class FlyoverCameraSnapshot(
+    val lat: Double,
+    val lng: Double,
+    val yawDegrees: Float,
+    val liveSpeedKmh: Double,
+    val liveDistanceKm: Double
+)
+
+internal data class RouteMilestonePin(
+    val label: String,
+    val detailLabel: String,
+    val latitude: Double,
+    val longitude: Double,
+    val speedKmh: Double,
+    val routeProgressFraction: Float,
+    val isMaxSpeedTrophy: Boolean = false
+)
+
+internal data class RouteMilestoneSummary(
+    val totalDistanceKm: Double,
+    val peakSpeedKmh: Double,
+    val pins: List<RouteMilestonePin>
+)
+
+internal fun computeRouteMilestones(
+    points: List<GpsCoordinatePoint>,
+    activityType: String
+): RouteMilestoneSummary {
+    if (points.size < 2) {
+        return RouteMilestoneSummary(0.0, 0.0, emptyList())
+    }
+
+    val pins = mutableListOf<RouteMilestonePin>()
+    var cumulativeKm = 0.0
+    var nextWholeKm = 1
+    var peakSpeedKmh = 0.0
+    var peakIndex = 1
+    val totalSegs = (points.size - 1).coerceAtLeast(1)
+
+    for (i in 1 until points.size) {
+        val prev = points[i - 1]
+        val curr = points[i]
+        val segKm = haversineDistanceKm(prev.latitude, prev.longitude, curr.latitude, curr.longitude)
+        val prevCum = cumulativeKm
+        cumulativeKm += segKm
+
+        val segSpeed = estimatePointSpeedKmh(prev, curr, i, totalSegs, activityType)
+        if (segSpeed > peakSpeedKmh) {
+            peakSpeedKmh = segSpeed
+            peakIndex = i
+        }
+
+        while (cumulativeKm >= nextWholeKm.toDouble() && nextWholeKm <= 42) {
+            val neededKm = nextWholeKm.toDouble() - prevCum
+            val ratio = if (segKm > 0.00001) (neededKm / segKm).coerceIn(0.0, 1.0) else 1.0
+            val mLat = prev.latitude + (curr.latitude - prev.latitude) * ratio
+            val mLng = prev.longitude + (curr.longitude - prev.longitude) * ratio
+            val progressFrac = ((i - 1 + ratio) / totalSegs.toDouble()).toFloat().coerceIn(0f, 1f)
+            pins.add(
+                RouteMilestonePin(
+                    label = "${nextWholeKm}km",
+                    detailLabel = String.format(Locale.US, "%d km · %.1f km/h", nextWholeKm, segSpeed),
+                    latitude = mLat,
+                    longitude = mLng,
+                    speedKmh = segSpeed,
+                    routeProgressFraction = progressFrac,
+                    isMaxSpeedTrophy = false
+                )
+            )
+            nextWholeKm++
+        }
+    }
+
+    // If the recorded route is shorter than 1.0 km, place a mid-route split marker so 3D split pins are always visible
+    if (pins.isEmpty() && points.size >= 2) {
+        val midIdx = (points.size / 2).coerceIn(1, points.size - 1)
+        val midPt = points[midIdx]
+        val midSpeed = estimatePointSpeedKmh(points[midIdx - 1], midPt, midIdx, totalSegs, activityType)
+        val halfDistLabel = if (cumulativeKm >= 0.1) {
+            String.format(Locale.US, "%.1fkm", cumulativeKm * 0.5)
+        } else {
+            "Split 1"
+        }
+        pins.add(
+            RouteMilestonePin(
+                label = halfDistLabel,
+                detailLabel = String.format(Locale.US, "%s · %.1f km/h", halfDistLabel, midSpeed),
+                latitude = midPt.latitude,
+                longitude = midPt.longitude,
+                speedKmh = midSpeed,
+                routeProgressFraction = (midIdx.toFloat() / totalSegs.toFloat()).coerceIn(0.1f, 0.9f),
+                isMaxSpeedTrophy = false
+            )
+        )
+    }
+
+    // Add Peak Speed Trophy Pin (⚡ MAX) at the fastest point along the route
+    val peakPt = points[peakIndex.coerceIn(0, points.lastIndex)]
+    val peakProgress = (peakIndex.toFloat() / totalSegs.toFloat()).coerceIn(0.1f, 0.95f)
+    pins.add(
+        RouteMilestonePin(
+            label = String.format(Locale.US, "⚡ %.1f", peakSpeedKmh),
+            detailLabel = String.format(Locale.US, "⚡ MAX %.1f km/h", peakSpeedKmh),
+            latitude = peakPt.latitude,
+            longitude = peakPt.longitude,
+            speedKmh = peakSpeedKmh,
+            routeProgressFraction = peakProgress,
+            isMaxSpeedTrophy = true
+        )
+    )
+
+    return RouteMilestoneSummary(
+        totalDistanceKm = cumulativeKm,
+        peakSpeedKmh = peakSpeedKmh,
+        pins = pins
+    )
+}
+
+internal fun estimatePointSpeedKmh(
+    prev: GpsCoordinatePoint,
+    curr: GpsCoordinatePoint,
+    segmentIndex: Int,
+    totalSegments: Int,
+    activityType: String
+): Double {
+    val walkMax: Double
+    val jogMax: Double
+    val runMax: Double
+    when {
+        activityType.equals("Cycling", ignoreCase = true) -> {
+            walkMax = 12.0
+            jogMax = 20.0
+            runMax = 30.0
+        }
+        activityType.equals("Walking", ignoreCase = true) -> {
+            walkMax = 4.0
+            jogMax = 5.5
+            runMax = 7.0
+        }
+        else -> {
+            walkMax = 6.0
+            jogMax = 9.0
+            runMax = 14.0
+        }
+    }
+
+    return when {
+        curr.speedKmh > 0.1 && prev.speedKmh > 0.1 -> (curr.speedKmh + prev.speedKmh) / 2.0
+        curr.speedKmh > 0.1 -> curr.speedKmh
+        prev.speedKmh > 0.1 -> prev.speedKmh
+        else -> {
+            val progress = segmentIndex.toDouble() / totalSegments.coerceAtLeast(1).toDouble()
+            when {
+                progress < 0.16 || progress > 0.88 -> walkMax * 0.85
+                progress in 0.58..0.78 -> runMax + 1.8
+                progress in 0.34..0.58 -> (jogMax + runMax) / 2.0
+                else -> (walkMax + jogMax) / 2.0
+            }
+        }
+    }
+}
+
+internal fun classifySegmentSpeedZoneColor(
     prev: GpsCoordinatePoint,
     curr: GpsCoordinatePoint,
     segmentIndex: Int,
@@ -650,21 +1127,7 @@ private fun classifySegmentSpeedZoneColor(
         }
     }
 
-    val measuredKmh = when {
-        curr.speedKmh > 0.1 && prev.speedKmh > 0.1 -> (curr.speedKmh + prev.speedKmh) / 2.0
-        curr.speedKmh > 0.1 -> curr.speedKmh
-        prev.speedKmh > 0.1 -> prev.speedKmh
-        else -> {
-            // For compressed polyline routes without per-point speed metadata, estimate from segment profile
-            val progress = segmentIndex.toDouble() / totalSegments.coerceAtLeast(1).toDouble()
-            when {
-                progress < 0.16 || progress > 0.88 -> walkMax * 0.85 // Warm-up & cool-down (Blue)
-                progress in 0.58..0.78 -> runMax + 1.8 // Peak sprint push segment (Red)
-                progress in 0.34..0.58 -> (jogMax + runMax) / 2.0 // Cruise running segment (Orange)
-                else -> (walkMax + jogMax) / 2.0 // Jogging build-up segment (Green)
-            }
-        }
-    }
+    val measuredKmh = estimatePointSpeedKmh(prev, curr, segmentIndex, totalSegments, activityType)
 
     return when {
         measuredKmh < walkMax -> HeatmapWalkBlue
@@ -672,6 +1135,22 @@ private fun classifySegmentSpeedZoneColor(
         measuredKmh < runMax -> HeatmapRunOrange
         else -> HeatmapSprintRed
     }
+}
+
+internal fun haversineDistanceKm(
+    lat1: Double,
+    lon1: Double,
+    lat2: Double,
+    lon2: Double
+): Double {
+    val earthRadiusKm = 6371.0
+    val dLat = Math.toRadians(lat2 - lat1)
+    val dLon = Math.toRadians(lon2 - lon1)
+    val rLat1 = Math.toRadians(lat1)
+    val rLat2 = Math.toRadians(lat2)
+    val a = sin(dLat / 2.0).pow(2.0) + cos(rLat1) * cos(rLat2) * sin(dLon / 2.0).pow(2.0)
+    val c = 2.0 * asin(sqrt(a.coerceIn(0.0, 1.0)))
+    return earthRadiusKm * c
 }
 
 private fun latToNormalizedY(lat: Double): Double {

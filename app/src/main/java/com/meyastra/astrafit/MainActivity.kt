@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AstraFitRootApp(
-    forceLocalOfflineMode: Boolean = false,
+    forceLocalOfflineMode: Boolean = true,
     skipOnboardingForTest: Boolean = false
 ) {
     val context = LocalContext.current
@@ -179,10 +179,11 @@ fun AstraFitRootApp(
         customConfig = customThemeConfig,
         language = selectedLanguage
     ) {
-        if (!firebaseReady) {
+        val activeUser = currentUser
+        if (!firebaseReady || activeUser == null) {
             AstraFitAuthenticatedApp(
                 currentUserId = LocalOfflineAstraFitRepository.LOCAL_USER_ID,
-                userEmail = "Local Device Mode (Offline)",
+                userEmail = "Local Device Mode",
                 selectedTheme = selectedTheme,
                 customThemeConfig = customThemeConfig,
                 selectedLanguage = selectedLanguage,
@@ -201,42 +202,28 @@ fun AstraFitRootApp(
                 onSignedOut = {}
             )
         } else {
-            Crossfade(
-                targetState = currentUser,
-                animationSpec = if (reducedMotion) snap() else tween(durationMillis = 320, easing = FastOutSlowInEasing),
-                label = "authCrossfade"
-            ) { user ->
-                if (user == null) {
-                    AuthScreen(
-                        onAuthSuccess = {
-                            currentUser = runCatching { Firebase.auth.currentUser }.getOrNull()
+            val uid = activeUser.uid
+            key(uid) {
+                AstraFitAuthenticatedApp(
+                    currentUserId = uid,
+                    userEmail = activeUser.email,
+                    selectedTheme = selectedTheme,
+                    customThemeConfig = customThemeConfig,
+                    selectedLanguage = selectedLanguage,
+                    useCloudBackend = true,
+                    skipOnboardingForTest = skipOnboardingForTest,
+                    onSelectTheme = onSelectTheme,
+                    onApplyCustomTheme = onApplyCustomTheme,
+                    onSelectLanguage = onSelectLanguage,
+                    onThemeChange = { wantDark ->
+                        if (selectedTheme == AstraThemePreset.CUSTOM_STUDIO) {
+                            onApplyCustomTheme(customThemeConfig.copy(isDark = wantDark))
+                        } else {
+                            onSelectTheme(AstraThemePreset.toggledDarkVariant(selectedTheme, wantDark))
                         }
-                    )
-                } else {
-                    val uid = user.uid
-                    key(uid) {
-                        AstraFitAuthenticatedApp(
-                            currentUserId = uid,
-                            userEmail = user.email,
-                            selectedTheme = selectedTheme,
-                            customThemeConfig = customThemeConfig,
-                            selectedLanguage = selectedLanguage,
-                            useCloudBackend = true,
-                            skipOnboardingForTest = skipOnboardingForTest,
-                            onSelectTheme = onSelectTheme,
-                            onApplyCustomTheme = onApplyCustomTheme,
-                            onSelectLanguage = onSelectLanguage,
-                            onThemeChange = { wantDark ->
-                                if (selectedTheme == AstraThemePreset.CUSTOM_STUDIO) {
-                                    onApplyCustomTheme(customThemeConfig.copy(isDark = wantDark))
-                                } else {
-                                    onSelectTheme(AstraThemePreset.toggledDarkVariant(selectedTheme, wantDark))
-                                }
-                            },
-                            onSignedOut = { currentUser = null }
-                        )
-                    }
-                }
+                    },
+                    onSignedOut = { currentUser = null }
+                )
             }
         }
     }
@@ -627,6 +614,8 @@ fun AstraFitAuthenticatedApp(
                                 secondary = secondary,
                                 isDark = isDark,
                                 workoutsState = workoutsState,
+                                savedSpeedWorkouts = savedSpeedWorkouts,
+                                liveSession = liveSession,
                                 profile = userProfile,
                                 selectedCategoryIds = selectedCategoryIds,
                                 aiCoachState = aiCoachState,

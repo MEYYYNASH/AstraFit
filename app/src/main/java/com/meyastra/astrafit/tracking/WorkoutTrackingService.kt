@@ -172,10 +172,31 @@ class WorkoutTrackingService : Service(), SensorEventListener, WorkoutVoiceCallb
         avgPaceSecPerKm: Long,
         settings: SpeedSettings
     ) {
+        val currentSession = WorkoutTrackingEngine.sessionState.value
         voiceCoach?.onKilometerCompleted(
             kilometerNumber = split.kilometerNumber,
             averageSpeedKmh = avgSpeedKmh,
             averagePaceSecPerKm = avgPaceSecPerKm,
+            settings = settings,
+            ghostActive = currentSession.ghostConfig.isActive,
+            ghostDeltaMeters = currentSession.ghostDeltaMeters
+        )
+    }
+
+    override fun onHalfKilometerAndGhostCue(
+        halfKmMark: Double,
+        avgSpeedKmh: Double,
+        avgPaceSecPerKm: Long,
+        ghostActive: Boolean,
+        ghostDeltaMeters: Int,
+        settings: SpeedSettings
+    ) {
+        voiceCoach?.onHalfKilometerAndGhostCue(
+            halfKmMark = halfKmMark,
+            averageSpeedKmh = avgSpeedKmh,
+            averagePaceSecPerKm = avgPaceSecPerKm,
+            ghostActive = ghostActive,
+            ghostDeltaMeters = ghostDeltaMeters,
             settings = settings
         )
     }
