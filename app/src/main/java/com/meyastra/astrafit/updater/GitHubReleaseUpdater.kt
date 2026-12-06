@@ -28,7 +28,7 @@ object GitHubReleaseUpdater {
     ): ReleaseInfo? = withContext(Dispatchers.IO) {
         val result = checkForUpdateWithStatus(
             currentVersionCode = currentVersionCode,
-            currentVersionName = "1.2.1",
+            currentVersionName = "1.2.4",
             owner = owner,
             repo = repo,
             channel = "Stable"
@@ -340,7 +340,7 @@ object GitHubReleaseUpdater {
             requestMethod = "GET"
             instanceFollowRedirects = true
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "AstraFit-Android/1.2.1")
+            setRequestProperty("User-Agent", "AstraFit-Android/1.2.4")
             connectTimeout = 10_000
             readTimeout = 12_000
         }
@@ -352,7 +352,7 @@ object GitHubReleaseUpdater {
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "AstraFit-Android/1.2.1")
+                setRequestProperty("User-Agent", "AstraFit-Android/1.2.4")
                 connectTimeout = 15_000
                 readTimeout = 30_000
             }
@@ -369,7 +369,7 @@ object GitHubReleaseUpdater {
         return (URL(currentUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "AstraFit-Android/1.2.1")
+            setRequestProperty("User-Agent", "AstraFit-Android/1.2.4")
             connectTimeout = 15_000
             readTimeout = 30_000
         }

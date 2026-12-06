@@ -2,6 +2,11 @@
 
 All notable changes to **AstraFit** are documented in this file.
 
+## [1.2.4] - 2026-12-05
+### Release v1.2.4
+- Bumped release version to `1.2.4` (`versionCode 10204`) with permanent consistent APK signing for seamless one-tap in-app updates.
+- Includes 8 curated Light & Dark themes, the 2-step first-time Focus & Theme setup flow, and upgraded screen transition animations.
+
 ## [1.2.2] - 2026-12-05
 ### Permanent Update Signing, 8 Themes & First-Time Setup
 - Fixed Android "App not installed as package conflicts with an existing package" errors by permanently aligning GitHub Release APK signing with the repository's consistent signing certificate and deterministic SemVer `versionCode` (`10202`).
