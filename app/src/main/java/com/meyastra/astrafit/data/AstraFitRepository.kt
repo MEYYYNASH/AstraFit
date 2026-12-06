@@ -72,7 +72,9 @@ fun handleFirestoreError(
     return jsonString
 }
 
-class AstraFitRepository(private val db: FirebaseFirestore) {
+class AstraFitRepository(private val db: FirebaseFirestore) : WorkoutDataRepository {
+
+    override val isCloudBacked: Boolean = true
 
     constructor(context: Context) : this(
         FirebaseFirestore.getInstance(
@@ -87,7 +89,7 @@ class AstraFitRepository(private val db: FirebaseFirestore) {
             ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
     }
 
-    fun observeWorkouts(userId: String): Flow<List<WorkoutSession>> = flow {
+    override fun observeWorkouts(userId: String): Flow<List<WorkoutSession>> = flow {
         val uid = requireUserId()
         check(uid == userId) { "Signed-in user mismatch" }
         val path = "users/$uid/workouts"
@@ -114,7 +116,7 @@ class AstraFitRepository(private val db: FirebaseFirestore) {
         )
     }
 
-    fun observeUserProfile(userId: String): Flow<UserProfile?> = flow {
+    override fun observeUserProfile(userId: String): Flow<UserProfile?> = flow {
         val uid = requireUserId()
         check(uid == userId) { "Signed-in user mismatch" }
         val path = "users/$uid"
@@ -145,7 +147,7 @@ class AstraFitRepository(private val db: FirebaseFirestore) {
         )
     }
 
-    suspend fun saveUserProfile(
+    override suspend fun saveUserProfile(
         displayName: String,
         weeklyDistanceGoalKm: Double,
         weeklyCalorieGoalKcal: Long,
@@ -214,7 +216,7 @@ class AstraFitRepository(private val db: FirebaseFirestore) {
         }
     }
 
-    suspend fun addWorkout(workout: WorkoutSession): Result<Unit> {
+    override suspend fun addWorkout(workout: WorkoutSession): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/workouts"
         return try {
             val uid = requireUserId()
@@ -256,7 +258,7 @@ class AstraFitRepository(private val db: FirebaseFirestore) {
         }
     }
 
-    suspend fun updateWorkoutNotes(workoutId: String, notes: String): Result<Unit> {
+    override suspend fun updateWorkoutNotes(workoutId: String, notes: String): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/workouts/$workoutId"
         return try {
             val uid = requireUserId()
@@ -278,7 +280,7 @@ class AstraFitRepository(private val db: FirebaseFirestore) {
         }
     }
 
-    suspend fun deleteWorkout(workoutId: String): Result<Unit> {
+    override suspend fun deleteWorkout(workoutId: String): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/workouts/$workoutId"
         return try {
             val uid = requireUserId()

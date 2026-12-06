@@ -53,11 +53,13 @@ import com.example.BuildConfig
 import com.example.R
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.meyastra.astrafit.auth.AuthScreen
 import com.meyastra.astrafit.auth.signOutUser
 import com.meyastra.astrafit.data.AstraFitRepository
+import com.meyastra.astrafit.data.LocalOfflineAstraFitRepository
 import com.meyastra.astrafit.ui.components.AppTab
 import com.meyastra.astrafit.ui.components.AstraFitBottomNavigation
 import com.meyastra.astrafit.ui.components.AstraFitNavigationRail
@@ -95,18 +97,30 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun AstraFitRootApp() {
+fun AstraFitRootApp(forceLocalOfflineMode: Boolean = false) {
+    val context = LocalContext.current
     val reducedMotion = rememberReducedMotion()
     var isDark by remember { mutableStateOf(false) }
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    val firebaseReady = remember(context, forceLocalOfflineMode) {
+        !forceLocalOfflineMode && isFirebaseAvailable(context)
+    }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
-        }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose {
-            Firebase.auth.removeAuthStateListener(listener)
+    var currentUser by remember(firebaseReady) {
+        mutableStateOf<FirebaseUser?>(
+            if (firebaseReady) runCatching { Firebase.auth.currentUser }.getOrNull() else null
+        )
+    }
+
+    if (firebaseReady) {
+        DisposableEffect(Unit) {
+            val authInstance = runCatching { Firebase.auth }.getOrNull()
+            val listener = FirebaseAuth.AuthStateListener { auth ->
+                currentUser = auth.currentUser
+            }
+            authInstance?.addAuthStateListener(listener)
+            onDispose {
+                authInstance?.removeAuthStateListener(listener)
+            }
         }
     }
 
@@ -123,27 +137,39 @@ fun AstraFitRootApp() {
     }
 
     AstraFitTheme(isDark = isDark) {
-        Crossfade(
-            targetState = currentUser,
-            animationSpec = if (reducedMotion) snap() else tween(durationMillis = 300, easing = FastOutSlowInEasing),
-            label = "authCrossfade"
-        ) { user ->
-            if (user == null) {
-                AuthScreen(
-                    onAuthSuccess = {
-                        currentUser = Firebase.auth.currentUser
-                    }
-                )
-            } else {
-                val uid = user.uid
-                key(uid) {
-                    AstraFitAuthenticatedApp(
-                        currentUserId = uid,
-                        userEmail = user.email,
-                        isDark = isDark,
-                        onThemeChange = { isDark = it },
-                        onSignedOut = { currentUser = null }
+        if (!firebaseReady) {
+            AstraFitAuthenticatedApp(
+                currentUserId = LocalOfflineAstraFitRepository.LOCAL_USER_ID,
+                userEmail = "Local Device Mode (Offline)",
+                isDark = isDark,
+                useCloudBackend = false,
+                onThemeChange = { isDark = it },
+                onSignedOut = {}
+            )
+        } else {
+            Crossfade(
+                targetState = currentUser,
+                animationSpec = if (reducedMotion) snap() else tween(durationMillis = 300, easing = FastOutSlowInEasing),
+                label = "authCrossfade"
+            ) { user ->
+                if (user == null) {
+                    AuthScreen(
+                        onAuthSuccess = {
+                            currentUser = runCatching { Firebase.auth.currentUser }.getOrNull()
+                        }
                     )
+                } else {
+                    val uid = user.uid
+                    key(uid) {
+                        AstraFitAuthenticatedApp(
+                            currentUserId = uid,
+                            userEmail = user.email,
+                            isDark = isDark,
+                            useCloudBackend = true,
+                            onThemeChange = { isDark = it },
+                            onSignedOut = { currentUser = null }
+                        )
+                    }
                 }
             }
         }
@@ -155,6 +181,7 @@ fun AstraFitAuthenticatedApp(
     currentUserId: String,
     userEmail: String?,
     isDark: Boolean,
+    useCloudBackend: Boolean = true,
     onThemeChange: (Boolean) -> Unit,
     onSignedOut: () -> Unit
 ) {
@@ -164,16 +191,24 @@ fun AstraFitAuthenticatedApp(
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val viewModel: AstraFitViewModel = viewModel(
-        key = currentUserId,
+        key = "${currentUserId}_${useCloudBackend}",
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
+                val repo = if (useCloudBackend && isFirebaseAvailable(app)) {
+                    runCatching {
+                        val databaseId = app.getString(R.string.firestore_database_id)
+                        AstraFitRepository(FirebaseFirestore.getInstance(databaseId))
+                    }.getOrElse {
+                        LocalOfflineAstraFitRepository(app)
+                    }
+                } else {
+                    LocalOfflineAstraFitRepository(app)
+                }
                 AstraFitViewModel(
-                    repository = AstraFitRepository(db),
+                    repository = repo,
                     currentUserId = currentUserId
                 )
             }

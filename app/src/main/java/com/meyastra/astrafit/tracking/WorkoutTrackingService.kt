@@ -331,7 +331,7 @@ class WorkoutTrackingService : Service(), SensorEventListener {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_astrafit)
             .setContentTitle(title)
             .setContentText(contentText)
             .setOngoing(true)

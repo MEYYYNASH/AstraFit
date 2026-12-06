@@ -16,7 +16,7 @@ import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import com.google.firebase.firestore.FirebaseFirestoreException
-import com.meyastra.astrafit.data.AstraFitRepository
+import com.meyastra.astrafit.data.WorkoutDataRepository
 import com.meyastra.astrafit.data.models.CustomCategoryTile
 import com.meyastra.astrafit.data.models.DefaultCategoriesCatalog
 import com.meyastra.astrafit.data.models.GymExerciseSet
@@ -64,7 +64,7 @@ sealed interface AiCoachUiState {
 }
 
 class AstraFitViewModel(
-    private val repository: AstraFitRepository,
+    private val repository: WorkoutDataRepository,
     private val currentUserId: String
 ) : ViewModel() {
 
@@ -308,6 +308,12 @@ class AstraFitViewModel(
     }
 
     fun generateAiCoachInsights(customQuestion: String = "") {
+        if (!repository.isCloudBacked) {
+            _aiCoachState.value = AiCoachUiState.Error(
+                "AI Coach requires Firebase configuration (add GOOGLE_SERVICES_JSON_BASE64 in GitHub Secrets and rebuild)."
+            )
+            return
+        }
         val currentWorkouts = (workoutsState.value as? UiState.Success)?.data.orEmpty()
         val profile = (profileState.value as? UiState.Success)?.data
         val activeFocusTags = _selectedCategoryIds.value.joinToString(", ")
