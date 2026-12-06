@@ -247,10 +247,10 @@ val EnglishAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "Weekly Goals",
     profileSaveGoalsBtn = "Save Goals",
     profileSignOutBtn = "Sign Out",
-    releaseNotesV230Title = "What's New in AstraFit v2.5.0",
-    releaseNotesV230Bullet1 = "Real Map Tiles in 3D Poster & Video (Street / Sat / Dark): The 3D Story Poster now renders real Web Mercator map tiles underneath your 3D 4-Zone Speed Heatmap route with a live Street / Sat / Dark layer switcher.",
-    releaseNotesV230Bullet2 = "Save & Share Workout History as Video (MP4) or Photo (PNG): Export any session or history track as an animated 4-second H.264 MP4 3D Route Replay Video or 1080×1440 PNG Photo directly to Gallery or social apps.",
-    releaseNotesV230Bullet3 = "True Sensor Cadence, 2D-First Live Map & Weekly Chart Upgrade: Reports SPM only from verified step sensor cadence (55–220 SPM, showing kcal when not stepping), keeps live tracking crisp in 2D (auto-3D on Replay), and defaults the Weekly Bar Chart to clean Distance bars."
+    releaseNotesV230Title = "What's New in AstraFit v2.9.0",
+    releaseNotesV230Bullet1 = "Custom GPS Self-Pointers & Adaptive Speed Zones: Choose Runner, Walking, Bicycle, Motorbike, Car, or 3D Arrow for live tracking, 3D replay, and exported media—with automatic vehicle speed heatmap zones & Max km/h telemetry.",
+    releaseNotesV230Bullet2 = "Video Speed Selector (0.2x–2.0x) & Real Map 3D Exports: Customize MP4 video playback speed from 0.2x slow-motion to 2.0x fast-forward with real Street / Sat / Dark map tiles in both Photo (PNG) and Video (MP4) exports.",
+    releaseNotesV230Bullet3 = "Collision-Free 3D Milestone Pins & Clean Khmer Action Bar: Smart pin elevation prevents ⚡ MAX speed badges from overlapping 1km/2km split pins, and compact action buttons keep Khmer GPS controls on a single clean line."
 )
 
 val KhmerAstraStrings = AstraStrings(
@@ -352,10 +352,10 @@ val KhmerAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "គោលដៅប្រចាំសប្តាហ៍",
     profileSaveGoalsBtn = "រក្សាទុកគោលដៅ",
     profileSignOutBtn = "ចាកចេញពីគណនី",
-    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v2.5.0",
-    releaseNotesV230Bullet1 = "បង្ហាញផែនទីពិតក្នុងកាត 3D និងវីដេអូ (Street / Sat / Dark): កាតសង្ខេបការហាត់ប្រាណ 3D ឥឡូវបង្ហាញផែនទីផ្លូវពិត (Street, Satellite ឬ Dark) នៅក្រោមខ្សែផ្លូវ GPS ប្តូរពណ៌តាមល្បឿន 3D។",
-    releaseNotesV230Bullet2 = "រក្សាទុក និងចែករំលែកប្រវត្តិហាត់ប្រាណជាវីដេអូ (MP4) និងរូបភាព (PNG): អាចរក្សាទុកចូល Gallery ទូរស័ព្ទ ឬចែករំលែកជាវីដេអូចលនាផ្លូវរត់ 3D (MP4) និងរូបភាព 3D (PNG) ពីគ្រប់ប្រវត្តិហាត់ប្រាណទាំងអស់។",
-    releaseNotesV230Bullet3 = "ចង្វាក់ជំហាន SPM ពិតប្រាកដ, ផែនទី 2D ពេលរត់ផ្ទាល់ និងក្រាហ្វប្រចាំសប្តាហ៍ថ្មី: បង្ហាញ SPM តែពេលរត់ពិត (បង្ហាញ kcal ជំនួសពេលជិះយានយន្ត), បង្ហាញផែនទី 2D ច្បាស់ពេលកំពុងរត់ (ប្តូរទៅ 3D ស្វ័យប្រវត្តិពេលចុច Replay) និងក្រាហ្វសសរប្រចាំសប្តាហ៍កាន់តែស្អាត។"
+    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v2.9.0",
+    releaseNotesV230Bullet1 = "ប្តូររូបសញ្ញាទីតាំង GPS (Self-Pointer) និងតំបន់ល្បឿនឆ្លាតវៃ: អាចជ្រើសរើស អ្នករត់, អ្នកដើរ, ជិះកង់, ម៉ូតូ, ឡាន ឬ ព្រួញ 3D ព្រមទាំងប្តូរពណ៌ខ្សែផ្លូវតាមល្បឿនយានយន្ត និងបង្ហាញ Max km/h ស្វ័យប្រវត្តិ។",
+    releaseNotesV230Bullet2 = "កំណត់ល្បឿនវីដេអូ (0.2x–2.0x) និងរក្សាទុកវីដេអូ 3D ផែនទីពិត: អាចកំណត់ល្បឿនចលនាវីដេអូ MP4 ពី 0.2x ដល់ 2.0x ជាមួយផែនទីពិត (Street / Sat / Dark) ទាំងក្នុងរូបភាព (PNG) និងវីដេអូ (MP4)។",
+    releaseNotesV230Bullet3 = "បង្គោលគីឡូម៉ែត្រ 3D មិនជាន់គ្នា និងប៊ូតុងភាសាខ្មែរកាន់តែស្អាត: បង្គោលល្បឿនខ្ពស់បំផុត ⚡ MAX លែងជាន់លើបង្គោលគីឡូម៉ែត្រ ហើយប៊ូតុង ចាប់ផ្តើម GPS បង្ហាញពេញមួយជួរយ៉ាងស្អាត។"
 )
 
 fun stringsForLanguage(language: AstraLanguage): AstraStrings {
