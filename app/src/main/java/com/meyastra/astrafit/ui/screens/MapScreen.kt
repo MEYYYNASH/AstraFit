@@ -8,15 +8,22 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,20 +32,25 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DirectionsBike
 import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.material.icons.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Pause
@@ -73,7 +85,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -287,7 +304,8 @@ fun MapScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp)
+            .navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 82.dp)
             .testTag("map_screen_column")
     ) {
         Box(
@@ -580,9 +598,41 @@ fun MapScreen(
                 }
             }
 
-            // Bottom Route Summary / Live Control Card (28dp)
+            // Bottom Route Summary / Live Control Card (Scrollable & Swipe-Down Collapsible)
             val canReplaySavedRoute = activePoints.size >= 2 &&
                 (inspectingHistory || liveSession.trackerState == ActiveTrackerState.IDLE)
+            var isSheetCollapsed by remember { mutableStateOf(false) }
+            val sheetScrollState = rememberScrollState()
+
+            // When at the top of the inner scroll view, pulling down collapses the sheet smoothly
+            val pullDownToCollapseConnection = remember(sheetScrollState) {
+                object : NestedScrollConnection {
+                    var downwardPull = 0f
+                    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                        if (available.y < 0f) {
+                            downwardPull = 0f
+                        }
+                        return Offset.Zero
+                    }
+
+                    override fun onPostScroll(
+                        consumed: Offset,
+                        available: Offset,
+                        source: NestedScrollSource
+                    ): Offset {
+                        if (source == NestedScrollSource.UserInput && sheetScrollState.value == 0 && available.y > 0f) {
+                            downwardPull += available.y
+                            if (downwardPull > 28f) {
+                                isSheetCollapsed = true
+                                downwardPull = 0f
+                            }
+                        } else if (available.y <= 0f) {
+                            downwardPull = 0f
+                        }
+                        return Offset.Zero
+                    }
+                }
+            }
 
             Card(
                 shape = RoundedCornerShape(28.dp),
@@ -593,23 +643,89 @@ fun MapScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(12.dp)
+                    .padding(horizontal = 10.dp, vertical = 10.dp)
+                    .animateContentSize(
+                        animationSpec = if (reducedMotion) snap() else spring(
+                            dampingRatio = 0.82f,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    )
                     .testTag("live_map_telemetry_sheet")
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Box(
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    // Interactive Drag Handle + Swipe-Down/Up & Tap-to-Collapse/Expand Header Bar
+                    Row(
                         modifier = Modifier
-                            .width(36.dp)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(secondary.copy(alpha = 0.35f))
-                            .align(Alignment.CenterHorizontally)
-                    )
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { isSheetCollapsed = !isSheetCollapsed }
+                            .pointerInput(isSheetCollapsed) {
+                                var totalDragY = 0f
+                                detectVerticalDragGestures(
+                                    onDragStart = { totalDragY = 0f },
+                                    onVerticalDrag = { change, dragAmount ->
+                                        change.consume()
+                                        totalDragY += dragAmount
+                                        if (totalDragY > 22f && !isSheetCollapsed) {
+                                            isSheetCollapsed = true
+                                            totalDragY = 0f
+                                        } else if (totalDragY < -22f && isSheetCollapsed) {
+                                            isSheetCollapsed = false
+                                            totalDragY = 0f
+                                        }
+                                    }
+                                )
+                            }
+                            .padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(36.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(secondary.copy(alpha = 0.40f))
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isSheetCollapsed) {
+                                if (isKhmer) "បើកផ្ទាំង Pacer & Replay ▴" else "Expand Pacer & Replay ▴"
+                            } else {
+                                if (isKhmer) "អូសចុះ ឬចុចដើម្បីបង្រួម ▾" else "Scroll or tap to minimize ▾"
+                            },
+                            color = secondary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(isSheetCollapsed) {
+                                var totalDragY = 0f
+                                detectVerticalDragGestures(
+                                    onDragStart = { totalDragY = 0f },
+                                    onVerticalDrag = { change, dragAmount ->
+                                        change.consume()
+                                        totalDragY += dragAmount
+                                        if (totalDragY > 24f && !isSheetCollapsed) {
+                                            isSheetCollapsed = true
+                                            totalDragY = 0f
+                                        } else if (totalDragY < -24f && isSheetCollapsed) {
+                                            isSheetCollapsed = false
+                                            totalDragY = 0f
+                                        }
+                                    }
+                                )
+                            },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val routeIcon = when (
@@ -621,7 +737,7 @@ fun MapScreen(
                         }
                         Box(
                             modifier = Modifier
-                                .size(46.dp)
+                                .size(42.dp)
                                 .clip(CircleShape)
                                 .background(palette.accent),
                             contentAlignment = Alignment.Center
@@ -630,11 +746,11 @@ fun MapScreen(
                                 imageVector = routeIcon,
                                 contentDescription = null,
                                 tint = palette.onAccent,
-                                modifier = Modifier.size(23.dp)
+                                modifier = Modifier.size(21.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -650,7 +766,7 @@ fun MapScreen(
                                 color = secondary,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.2.sp
+                                letterSpacing = 1.1.sp
                             )
 
                             Text(
@@ -667,17 +783,17 @@ fun MapScreen(
                                 },
                                 color = text,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
+                                fontSize = 15.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
 
-                            Spacer(modifier = Modifier.height(3.dp))
+                            Spacer(modifier = Modifier.height(2.dp))
 
                             if (isLiveActive || displayedSavedWorkout != null) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -685,13 +801,13 @@ fun MapScreen(
                                             imageVector = Icons.Outlined.Schedule,
                                             contentDescription = null,
                                             tint = secondary,
-                                            modifier = Modifier.size(13.dp)
+                                            modifier = Modifier.size(12.dp)
                                         )
                                         Spacer(modifier = Modifier.width(3.dp))
                                         Text(
                                             text = displayDuration,
                                             color = secondary,
-                                            fontSize = 12.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Medium
                                         )
                                     }
@@ -701,7 +817,7 @@ fun MapScreen(
                                             imageVector = Icons.Outlined.Place,
                                             contentDescription = null,
                                             tint = secondary,
-                                            modifier = Modifier.size(13.dp)
+                                            modifier = Modifier.size(12.dp)
                                         )
                                         Spacer(modifier = Modifier.width(3.dp))
                                         Text(
@@ -724,12 +840,35 @@ fun MapScreen(
                                 Text(
                                     text = "Start tracking to record live speed, pace, and route polyline",
                                     color = secondary,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
+
+                        // Collapse / Expand panel button
+                        IconButton(
+                            onClick = { isSheetCollapsed = !isSheetCollapsed },
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(palette.surfaceVariant)
+                                .testTag("map_sheet_collapse_toggle")
+                        ) {
+                            Icon(
+                                imageVector = if (isSheetCollapsed) {
+                                    Icons.Outlined.KeyboardArrowUp
+                                } else {
+                                    Icons.Outlined.KeyboardArrowDown
+                                },
+                                contentDescription = if (isSheetCollapsed) "Expand route options" else "Minimize route options",
+                                tint = text,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(6.dp))
 
                         // Subtle external map launcher icon in the card header
                         IconButton(
@@ -753,7 +892,7 @@ fun MapScreen(
                                 }
                             },
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(34.dp)
                                 .clip(CircleShape)
                                 .background(palette.surfaceVariant)
                                 .testTag("launch_google_maps_button")
@@ -762,65 +901,81 @@ fun MapScreen(
                                 imageVector = Icons.Outlined.OpenInNew,
                                 contentDescription = "Open external maps",
                                 tint = secondary,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
 
-                    // 4-Zone Speed Heatmap Legend & Toggle (visible whenever a route polyline is on the map)
-                    if (activePoints.size >= 2) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        SpeedHeatmapLegendBar(
-                            enabled = enableSpeedHeatmap,
-                            textColor = text,
-                            secondaryColor = secondary,
-                            onToggle = { enableSpeedHeatmap = !enableSpeedHeatmap }
-                        )
-                    }
-
-                    // Live Ghost Pacer Delta Banner when actively tracking with Ghost Pacer enabled
-                    if (!inspectingHistory && liveSession.trackerState != ActiveTrackerState.IDLE && liveSession.ghostConfig.isActive) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        LiveGhostPacerDeltaBanner(
-                            liveSession = liveSession,
-                            isKhmer = isKhmer
-                        )
-                    }
-
-                    // Pre-Workout Ghost Pacer Selector ("Race Yourself" on Saved Route or Target Pace)
-                    if (!inspectingHistory && liveSession.trackerState == ActiveTrackerState.IDLE) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        GhostPacerSelectorBar(
-                            currentConfig = liveSession.ghostConfig,
-                            latestSavedRoute = fallbackLatestSavedWorkout,
-                            latestSavedRoutePoints = remember(fallbackLatestSavedWorkout) {
-                                RouteCodec.decodeRoute(fallbackLatestSavedWorkout?.routeSummary.orEmpty())
-                            },
-                            textColor = text,
-                            secondaryColor = secondary,
-                            onConfigureGhost = onConfigureGhostPacer
-                        )
-                    }
-
-                    // Route Replay Speed Selector ONLY appears when a recorded route actually exists on the map!
-                    if (canReplaySavedRoute) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        RouteReplaySpeedSelector(
-                            speedMultiplier = replaySpeedMultiplier,
-                            showCustomSlider = showCustomSpeedSlider,
-                            textColor = text,
-                            secondaryColor = secondary,
-                            onSelectSpeed = { newSpeed ->
-                                replaySpeedMultiplier = newSpeed.coerceIn(0.2f, 1.0f)
-                                replayRouteTrigger++
-                            },
-                            onToggleCustomSlider = {
-                                showCustomSpeedSlider = !showCustomSpeedSlider
+                    // Collapsible + Vertically Scrollable Options Drawer (Heatmap, Ghost Pacer, Replay Speed)
+                    AnimatedVisibility(
+                        visible = !isSheetCollapsed,
+                        enter = fadeIn(tween(180)) + expandVertically(tween(220)),
+                        exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 152.dp)
+                                .nestedScroll(pullDownToCollapseConnection)
+                                .verticalScroll(sheetScrollState)
+                                .testTag("map_sheet_scrollable_body")
+                        ) {
+                            // 4-Zone Speed Heatmap Legend & Toggle (visible whenever a route polyline is on the map)
+                            if (activePoints.size >= 2) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                SpeedHeatmapLegendBar(
+                                    enabled = enableSpeedHeatmap,
+                                    textColor = text,
+                                    secondaryColor = secondary,
+                                    onToggle = { enableSpeedHeatmap = !enableSpeedHeatmap }
+                                )
                             }
-                        )
+
+                            // Live Ghost Pacer Delta Banner when actively tracking with Ghost Pacer enabled
+                            if (!inspectingHistory && liveSession.trackerState != ActiveTrackerState.IDLE && liveSession.ghostConfig.isActive) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                LiveGhostPacerDeltaBanner(
+                                    liveSession = liveSession,
+                                    isKhmer = isKhmer
+                                )
+                            }
+
+                            // Pre-Workout Ghost Pacer Selector ("Race Yourself" on Saved Route or Target Pace)
+                            if (!inspectingHistory && liveSession.trackerState == ActiveTrackerState.IDLE) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                GhostPacerSelectorBar(
+                                    currentConfig = liveSession.ghostConfig,
+                                    latestSavedRoute = fallbackLatestSavedWorkout,
+                                    latestSavedRoutePoints = remember(fallbackLatestSavedWorkout) {
+                                        RouteCodec.decodeRoute(fallbackLatestSavedWorkout?.routeSummary.orEmpty())
+                                    },
+                                    textColor = text,
+                                    secondaryColor = secondary,
+                                    onConfigureGhost = onConfigureGhostPacer
+                                )
+                            }
+
+                            // Route Replay Speed Selector ONLY appears when a recorded route actually exists on the map!
+                            if (canReplaySavedRoute) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                RouteReplaySpeedSelector(
+                                    speedMultiplier = replaySpeedMultiplier,
+                                    showCustomSlider = showCustomSpeedSlider,
+                                    textColor = text,
+                                    secondaryColor = secondary,
+                                    onSelectSpeed = { newSpeed ->
+                                        replaySpeedMultiplier = newSpeed.coerceIn(0.2f, 1.0f)
+                                        replayRouteTrigger++
+                                    },
+                                    onToggleCustomSlider = {
+                                        showCustomSpeedSlider = !showCustomSpeedSlider
+                                    }
+                                )
+                            }
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     AnimatedContent(
                         targetState = if (inspectingHistory) "HISTORY" else liveSession.trackerState.name,

@@ -2,6 +2,10 @@
 
 All notable changes to **AstraFit** are documented in this file.
 
+## [2.3.2] - 2026-12-06
+### Scrollable & Swipe-Collapsible Map Route Card
+- **Vertically Scrollable & Pull-Down Collapsible Map Route Card**: Fixed the bottom Map route card (`live_map_telemetry_sheet`) so it never covers the map when Speed Heatmap, Ghost Pacer, and Replay Speed are all available. The middle options area now scrolls vertically inside a compact bounded viewport (`152dp` max height) and automatically collapses into a slim bottom bar when pulled down at the top, swiped down on the handle/header, or toggled via the header chevron button (`map_sheet_collapse_toggle`).
+
 ## [2.3.1] - 2026-12-06
 ### Floating Frosted Glass Navigation (No Background Bar)
 - **Borderless Floating Glass Layout**: Redesigned the bottom navigation into two separate floating frosted glass shapes (`64dp` height) aligned on one center line, `12dp` apart and `16dp` from the screen edges above the system gesture area (`WindowInsets.navigationBars`), with zero full-width bar, container color, divider, or fade behind it so screen content visibly scrolls underneath:

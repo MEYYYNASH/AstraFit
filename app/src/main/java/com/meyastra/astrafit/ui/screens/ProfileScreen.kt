@@ -1180,7 +1180,7 @@ private fun BuiltInV230ReleaseNotesBox(
                     color = accentColor.copy(alpha = 0.18f)
                 ) {
                     Text(
-                        text = "v2.3.1",
+                        text = "v2.3.2",
                         color = accentColor,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
