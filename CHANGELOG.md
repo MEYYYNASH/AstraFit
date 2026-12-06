@@ -2,6 +2,14 @@
 
 All notable changes to **AstraFit** are documented in this file.
 
+## [1.5.0] - 2026-12-05
+### Advanced Speed Tracking System
+- Built a complete real GPS Speed Tracking Engine using `FusedLocationProviderClient` with accuracy gating, teleportation jump rejection, stationary jitter filtering, spike-protected Max Speed confirmation, and live GPS signal quality monitoring.
+- Added the live Speed Dashboard with smooth animated speed readout (`km/h`, `mph`, `m/s`), current & average pace (`min/km`, `min/mile`), live Canvas speed graph, 4 customizable Speed Zones (Walking, Jogging, Running, Sprint) per activity, automatic Sprint Detection, kilometer splits, acceleration tracking, and speed consistency analysis.
+- Added Room Database local storage (`WorkoutEntity`, `LocationPointEntity`, `SpeedZoneEntity`) for full workout history, GPS route tracks, and speed zone analytics.
+- Added a dedicated GPS & Speed Settings screen (units, GPS accuracy preference, Auto-Pause, Keep Screen On, Text-to-Speech Voice Coach categories, sprint thresholds, and per-activity speed zone sliders), Gym Indoor Rest Timer, Discard Workout confirmation, and a shareable Post-Workout Summary screen.
+- Added 4-step pre-install APK verification (file size, SHA-256 release checksum, package ID/version, signing certificate) in the GitHub Releases updater.
+
 ## [1.2.6] - 2026-12-05
 ### True Persistent Release Signing Across GitHub Builds
 - Fixed the root cause of signature conflicts between GitHub Releases (`1.2.2` -> `1.2.4` -> `1.2.5`): AI Studio excludes `debug.keystore.base64` on GitHub push, which caused each workflow run to generate a new random key. The GitHub Actions workflow now persists the release signing keystore automatically across runs via GitHub Actions Cache + 90-day workflow artifact backup (with `KEYSTORE_BASE64` secret priority).

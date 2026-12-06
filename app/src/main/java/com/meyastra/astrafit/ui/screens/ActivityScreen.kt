@@ -75,17 +75,20 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.meyastra.astrafit.data.database.WorkoutEntity
 import com.meyastra.astrafit.data.models.GymExerciseSet
-import com.meyastra.astrafit.ui.components.ActivityTile
-import com.meyastra.astrafit.ui.components.LivePulseDot
-import com.meyastra.astrafit.ui.components.MapTileStyle
-import com.meyastra.astrafit.ui.components.NativeInteractiveStreetMap
+import com.meyastra.astrafit.domain.model.GpsSignalStatus
+import com.meyastra.astrafit.domain.model.SpeedSettings
 import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
+import com.meyastra.astrafit.ui.dashboard.AdvancedLiveSpeedDashboard
+import com.meyastra.astrafit.ui.dashboard.GymRestTimerCard
+import com.meyastra.astrafit.ui.dashboard.RecentLocalSpeedWorkoutsCard
+import com.meyastra.astrafit.ui.dashboard.SpeedDashboardTopHeader
+import com.meyastra.astrafit.ui.dashboard.StartWorkoutActivityGrid
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
-import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -95,12 +98,18 @@ fun ActivityScreen(
     secondary: Color,
     selectedActivityType: String,
     liveSession: LiveGpsSessionState,
+    speedSettings: SpeedSettings = SpeedSettings(),
+    savedSpeedWorkouts: List<WorkoutEntity> = emptyList(),
     gymDraftSets: List<GymExerciseSet>,
     onSelectActivityType: (String) -> Unit,
+    onCycleSpeedUnit: () -> Unit = {},
+    onOpenSpeedSettings: () -> Unit = {},
+    onOpenSavedSummary: (Long) -> Unit = {},
     onStartGps: (Boolean) -> Unit,
     onPauseGps: () -> Unit,
     onResumeGps: (Boolean) -> Unit,
     onFinishGps: (String) -> Unit,
+    onDiscardGps: () -> Unit = {},
     onToggleAutoPause: (Boolean) -> Unit = {},
     onOpenMapScreen: () -> Unit,
     onAddGymSet: (String, Int, Int, Double) -> Unit,
@@ -145,6 +154,14 @@ fun ActivityScreen(
         onStartGps(granted)
     }
 
+    val displayGpsStatus = if (selectedActivityType.equals("Gym", ignoreCase = true)) {
+        GpsSignalStatus.INDOOR_MODE
+    } else if (!hasLocationPermission && liveSession.trackerState == ActiveTrackerState.IDLE) {
+        GpsSignalStatus.PERMISSION_DENIED
+    } else {
+        liveSession.gpsSignalStatus
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -153,86 +170,34 @@ fun ActivityScreen(
             .testTag("activity_screen_column")
     ) {
         StaggeredSection(delayMillis = 0) {
-            Column {
-                Text(
-                    text = "ACTIVITIES",
-                    color = secondary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp
-                )
-                Text(
-                    text = "Train & Track",
-                    color = text,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            SpeedDashboardTopHeader(
+                gpsStatus = displayGpsStatus,
+                accuracyMeters = liveSession.gpsAccuracyMeters,
+                text = text,
+                secondary = secondary,
+                onOpenSettings = onOpenSpeedSettings
+            )
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        StaggeredSection(delayMillis = 60) {
-            Column {
-                ActivityTile(
-                    title = "Running",
-                    subtitle = "Live GPS distance & pace",
-                    icon = Icons.Outlined.DirectionsRun,
-                    cardColor = card,
-                    textColor = text,
-                    secondaryColor = secondary,
-                    badgeText = if (selectedActivityType == "Running") "Active" else null,
-                    modifier = Modifier.testTag("activity_tile_running")
-                ) {
-                    onSelectActivityType("Running")
-                }
-
-                ActivityTile(
-                    title = "Gym",
-                    subtitle = "Strength sets, reps & load",
-                    icon = Icons.Outlined.FitnessCenter,
-                    cardColor = card,
-                    textColor = text,
-                    secondaryColor = secondary,
-                    badgeText = if (selectedActivityType == "Gym") "Active" else null,
-                    modifier = Modifier.testTag("activity_tile_gym")
-                ) {
-                    onSelectActivityType("Gym")
-                }
-
-                ActivityTile(
-                    title = "Walking",
-                    subtitle = "Outdoor stride & steps",
-                    icon = Icons.Outlined.DirectionsWalk,
-                    cardColor = card,
-                    textColor = text,
-                    secondaryColor = secondary,
-                    badgeText = if (selectedActivityType == "Walking") "Active" else null,
-                    modifier = Modifier.testTag("activity_tile_walking")
-                ) {
-                    onSelectActivityType("Walking")
-                }
-
-                ActivityTile(
-                    title = "Cycling",
-                    subtitle = "Road & trail speed telemetry",
-                    icon = Icons.Outlined.DirectionsBike,
-                    cardColor = card,
-                    textColor = text,
-                    secondaryColor = secondary,
-                    badgeText = if (selectedActivityType == "Cycling") "Active" else null,
-                    modifier = Modifier.testTag("activity_tile_cycling")
-                ) {
-                    onSelectActivityType("Cycling")
-                }
+        // Activity Selector Grid (Running, Walking, Cycling, Gym)
+        if (liveSession.trackerState == ActiveTrackerState.IDLE) {
+            StaggeredSection(delayMillis = 50) {
+                StartWorkoutActivityGrid(
+                    selectedActivity = selectedActivityType,
+                    card = card,
+                    text = text,
+                    secondary = secondary,
+                    onSelectActivity = onSelectActivityType
+                )
             }
+            Spacer(modifier = Modifier.height(14.dp))
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
-
-        StaggeredSection(delayMillis = 120) {
+        StaggeredSection(delayMillis = 100) {
             AnimatedContent(
-                targetState = selectedActivityType == "Gym",
+                targetState = selectedActivityType.equals("Gym", ignoreCase = true),
                 transitionSpec = {
                     if (reducedMotion) {
                         fadeIn(snap()) togetherWith fadeOut(snap())
@@ -245,444 +210,68 @@ fun ActivityScreen(
                 label = "activityTrackerMode"
             ) { isGymMode ->
                 if (isGymMode) {
-                    GymWorkoutLoggerCard(
-                        card = card,
-                        text = text,
-                        secondary = secondary,
-                        reducedMotion = reducedMotion,
-                        gymDraftSets = gymDraftSets,
-                        onAddGymSet = onAddGymSet,
-                        onRemoveGymSet = onRemoveGymSet,
-                        onSaveGymWorkout = onSaveGymWorkout
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        GymRestTimerCard(
+                            card = card,
+                            text = text,
+                            secondary = secondary
+                        )
+                        GymWorkoutLoggerCard(
+                            card = card,
+                            text = text,
+                            secondary = secondary,
+                            reducedMotion = reducedMotion,
+                            gymDraftSets = gymDraftSets,
+                            onAddGymSet = onAddGymSet,
+                            onRemoveGymSet = onRemoveGymSet,
+                            onSaveGymWorkout = onSaveGymWorkout
+                        )
+                    }
                 } else {
-                    GpsOutdoorTrackerCard(
-                        card = card,
-                        text = text,
-                        secondary = secondary,
-                        activityType = selectedActivityType,
-                        liveSession = liveSession,
-                        hasLocationPermission = hasLocationPermission,
-                        onStartClick = {
-                            val needsExtraPerms = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                                ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) ||
-                                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-                            if (hasLocationPermission && !needsExtraPerms) {
-                                onStartGps(true)
-                            } else {
-                                permissionLauncher.launch(requiredTrackingPermissions)
-                            }
-                        },
-                        onPauseClick = onPauseGps,
-                        onResumeClick = { onResumeGps(hasLocationPermission) },
-                        onFinishClick = onFinishGps,
-                        onToggleAutoPause = onToggleAutoPause,
-                        onOpenMapScreen = onOpenMapScreen,
-                        onLogQuickSession = onLogQuickSession
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        AdvancedLiveSpeedDashboard(
+                            activityType = selectedActivityType,
+                            liveSession = liveSession,
+                            speedSettings = speedSettings,
+                            hasLocationPermission = hasLocationPermission,
+                            card = card,
+                            text = text,
+                            secondary = secondary,
+                            onCycleSpeedUnit = onCycleSpeedUnit,
+                            onStartClick = {
+                                val needsExtraPerms = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) ||
+                                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                                if (hasLocationPermission && !needsExtraPerms) {
+                                    onStartGps(true)
+                                } else {
+                                    permissionLauncher.launch(requiredTrackingPermissions)
+                                }
+                            },
+                            onPauseClick = onPauseGps,
+                            onResumeClick = { onResumeGps(hasLocationPermission) },
+                            onFinishClick = onFinishGps,
+                            onDiscardClick = onDiscardGps,
+                            onOpenMapScreen = onOpenMapScreen
+                        )
+
+                        if (liveSession.trackerState == ActiveTrackerState.IDLE) {
+                            RecentLocalSpeedWorkoutsCard(
+                                workouts = savedSpeedWorkouts,
+                                speedSettings = speedSettings,
+                                card = card,
+                                text = text,
+                                secondary = secondary,
+                                onOpenSummary = onOpenSavedSummary
+                            )
+                        }
+                    }
                 }
             }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-    }
-}
-
-@Composable
-private fun GpsOutdoorTrackerCard(
-    card: Color,
-    text: Color,
-    secondary: Color,
-    activityType: String,
-    liveSession: LiveGpsSessionState,
-    hasLocationPermission: Boolean,
-    onStartClick: () -> Unit,
-    onPauseClick: () -> Unit,
-    onResumeClick: () -> Unit,
-    onFinishClick: (String) -> Unit,
-    onToggleAutoPause: (Boolean) -> Unit,
-    onOpenMapScreen: () -> Unit,
-    onLogQuickSession: (String, String, Double, Long, Long, Long, String) -> Unit
-) {
-    val palette = LocalAstraPalette.current
-    var workoutTitleInput by remember(activityType) {
-        mutableStateOf("$activityType Session")
-    }
-    var quickDistanceInput by remember(activityType) {
-        mutableStateOf(
-            when (activityType) {
-                "Running" -> "5.0"
-                "Cycling" -> "15.0"
-                else -> "3.2"
-            }
-        )
-    }
-    var quickDurationInput by remember(activityType) {
-        mutableStateOf("30")
-    }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("gps_outdoor_tracker_card"),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = card),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        LivePulseDot(
-                            color = MaterialTheme.colorScheme.primary,
-                            isPulsing = liveSession.trackerState == ActiveTrackerState.RUNNING,
-                            dotSize = 7.dp
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "$activityType Background GPS",
-                            color = text,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Text(
-                        text = liveSession.locationStatusMessage,
-                        color = secondary,
-                        fontSize = 12.sp
-                    )
-                }
-
-                IconButton(
-                    onClick = onOpenMapScreen,
-                    modifier = Modifier.testTag("open_live_map_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Map,
-                        contentDescription = "Open Live Route Map",
-                        tint = text
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Background service + Auto-pause status pills
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (liveSession.isBackgroundServiceActive) palette.accent else MaterialTheme.colorScheme.surfaceVariant
-                ) {
-                    Text(
-                        text = if (liveSession.isBackgroundServiceActive) "Background Active" else "Screen-Off Ready",
-                        color = if (liveSession.isBackgroundServiceActive) palette.onAccent else secondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-
-                Surface(
-                    onClick = { onToggleAutoPause(!liveSession.autoPauseEnabled) },
-                    shape = RoundedCornerShape(50),
-                    color = if (liveSession.autoPauseEnabled) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    },
-                    modifier = Modifier.testTag("auto_pause_toggle_chip")
-                ) {
-                    Text(
-                        text = if (liveSession.autoPauseEnabled) "Auto-Pause On" else "Auto-Pause Off",
-                        color = text,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Live GPS Route Map Preview for Running / Cycling / Walking
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(176.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .border(
-                        width = 1.dp,
-                        color = palette.secondary.copy(alpha = 0.22f),
-                        shape = RoundedCornerShape(22.dp)
-                    )
-                    .clickable(onClick = onOpenMapScreen)
-                    .testTag("activity_live_gps_map_preview")
-            ) {
-                NativeInteractiveStreetMap(
-                    points = liveSession.routePoints,
-                    currentLat = liveSession.lastKnownLat,
-                    currentLng = liveSession.lastKnownLng,
-                    mapStyle = if (palette.isDark) MapTileStyle.DARK else MapTileStyle.STREET,
-                    activityType = activityType,
-                    modifier = Modifier.fillMaxSize()
-                )
-
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color(0xFF141613).copy(alpha = 0.85f),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(10.dp)
-                ) {
-                    Text(
-                        text = if (liveSession.routePoints.isNotEmpty()) {
-                            "${liveSession.routePoints.size} GPS pts · Expand"
-                        } else {
-                            "Live Route · Expand"
-                        },
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                TelemetryMetric(
-                    label = "DISTANCE",
-                    value = String.format(Locale.US, "%.2f", liveSession.distanceKm),
-                    unit = "KM",
-                    text = text,
-                    secondary = secondary
-                )
-                TelemetryMetric(
-                    label = "TIME",
-                    value = liveSession.formattedDuration,
-                    unit = "ELAPSED",
-                    text = text,
-                    secondary = secondary
-                )
-                TelemetryMetric(
-                    label = "STEPS",
-                    value = liveSession.stepsCount.toString(),
-                    unit = liveSession.stepSource.label.uppercase(),
-                    text = text,
-                    secondary = secondary
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Pace: ${liveSession.formattedPace}",
-                    color = secondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    text = String.format(Locale.US, "Avg %.1f km/h", liveSession.averageSpeedKmh),
-                    color = secondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            OutlinedTextField(
-                value = workoutTitleInput,
-                onValueChange = { workoutTitleInput = it },
-                label = { Text("Session Title") },
-                singleLine = true,
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("gps_session_title_input")
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            when (liveSession.trackerState) {
-                ActiveTrackerState.IDLE -> {
-                    Button(
-                        onClick = onStartClick,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.accent,
-                            contentColor = palette.onAccent
-                        ),
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("gps_start_button")
-                    ) {
-                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (hasLocationPermission) {
-                                "Start Live $activityType"
-                            } else {
-                                "Enable GPS & Start"
-                            },
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                ActiveTrackerState.RUNNING -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton(
-                            onClick = onPauseClick,
-                            shape = RoundedCornerShape(18.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(52.dp)
-                                .testTag("gps_pause_button")
-                        ) {
-                            Icon(Icons.Outlined.Pause, contentDescription = null, tint = text, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Pause", color = text, fontWeight = FontWeight.SemiBold)
-                        }
-
-                        Button(
-                            onClick = { onFinishClick(workoutTitleInput) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = palette.accent,
-                                contentColor = palette.onAccent
-                            ),
-                            shape = RoundedCornerShape(18.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(52.dp)
-                                .testTag("gps_finish_button")
-                        ) {
-                            Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Finish", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-
-                ActiveTrackerState.PAUSED -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton(
-                            onClick = onResumeClick,
-                            shape = RoundedCornerShape(18.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(52.dp)
-                                .testTag("gps_resume_button")
-                        ) {
-                            Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = text, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Resume", color = text, fontWeight = FontWeight.SemiBold)
-                        }
-
-                        Button(
-                            onClick = { onFinishClick(workoutTitleInput) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = palette.accent,
-                                contentColor = palette.onAccent
-                            ),
-                            shape = RoundedCornerShape(18.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(52.dp)
-                                .testTag("gps_finish_paused_button")
-                        ) {
-                            Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Finish", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-
-            Text(
-                text = "Log Completed $activityType",
-                color = text,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = quickDistanceInput,
-                    onValueChange = { quickDistanceInput = it },
-                    label = { Text("Distance (km)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("quick_distance_input")
-                )
-
-                OutlinedTextField(
-                    value = quickDurationInput,
-                    onValueChange = { quickDurationInput = it },
-                    label = { Text("Duration (min)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("quick_duration_input")
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            OutlinedButton(
-                onClick = {
-                    val dist = quickDistanceInput.toDoubleOrNull()?.coerceIn(0.1, 500.0) ?: 3.0
-                    val dur = quickDurationInput.toLongOrNull()?.coerceIn(1L, 1440L) ?: 25L
-                    val kcal = (dist * 64.0).toLong().coerceAtLeast(dur * 6L)
-                    val steps = if (activityType == "Cycling") 0L else (dist * 1310.0).toLong()
-                    onLogQuickSession(
-                        activityType,
-                        workoutTitleInput,
-                        dist,
-                        dur,
-                        kcal,
-                        steps,
-                        "Logged completed $activityType session"
-                    )
-                },
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("save_quick_session_button")
-            ) {
-                Icon(Icons.Outlined.Add, contentDescription = null, tint = text, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Save $activityType Session", color = text, fontWeight = FontWeight.SemiBold)
-            }
-        }
     }
 }
 
@@ -929,37 +518,5 @@ private fun GymWorkoutLoggerCard(
                 Text("Save Gym Workout", fontWeight = FontWeight.Bold)
             }
         }
-    }
-}
-
-@Composable
-private fun TelemetryMetric(
-    label: String,
-    value: String,
-    unit: String,
-    text: Color,
-    secondary: Color
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = label,
-            color = secondary,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.8.sp
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = value,
-            color = text,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = unit,
-            color = secondary,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold
-        )
     }
 }

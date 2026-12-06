@@ -148,21 +148,35 @@ class RouteCodecAndEngineTest {
             backgroundServiceActive = true
         )
 
+        val t0 = 1_700_000_000_000L
+
         // First lock accepted
-        WorkoutTrackingEngine.onNewGpsLocation(11.55640, 104.92820, speedMetersPerSec = 2.5f, accuracyMeters = 8f)
+        WorkoutTrackingEngine.onNewGpsLocation(
+            11.55640, 104.92820,
+            speedMetersPerSec = 2.5f, accuracyMeters = 8f, timestampMs = t0
+        )
         assertEquals(1, WorkoutTrackingEngine.sessionState.value.routePoints.size)
 
         // Noisy indoor reading (> 45m accuracy) rejected
-        WorkoutTrackingEngine.onNewGpsLocation(11.55900, 104.93100, speedMetersPerSec = 3.0f, accuracyMeters = 80f)
+        WorkoutTrackingEngine.onNewGpsLocation(
+            11.55900, 104.93100,
+            speedMetersPerSec = 3.0f, accuracyMeters = 80f, timestampMs = t0 + 5_000L
+        )
         assertEquals(1, WorkoutTrackingEngine.sessionState.value.routePoints.size)
 
         // Micro jitter (< 3m) rejected
-        WorkoutTrackingEngine.onNewGpsLocation(11.556405, 104.928205, speedMetersPerSec = 0.1f, accuracyMeters = 6f)
+        WorkoutTrackingEngine.onNewGpsLocation(
+            11.556405, 104.928205,
+            speedMetersPerSec = 0.1f, accuracyMeters = 6f, timestampMs = t0 + 10_000L
+        )
         assertEquals(1, WorkoutTrackingEngine.sessionState.value.routePoints.size)
         assertEquals(0.0, WorkoutTrackingEngine.sessionState.value.distanceKm, 1e-6)
 
-        // Real movement (~55m) accepted
-        WorkoutTrackingEngine.onNewGpsLocation(11.55690, 104.92820, speedMetersPerSec = 3.2f, accuracyMeters = 7f)
+        // Real movement (~55m over 15s -> ~13.2 km/h) accepted
+        WorkoutTrackingEngine.onNewGpsLocation(
+            11.55690, 104.92820,
+            speedMetersPerSec = 3.2f, accuracyMeters = 7f, timestampMs = t0 + 25_000L
+        )
         assertEquals(2, WorkoutTrackingEngine.sessionState.value.routePoints.size)
         assertTrue(WorkoutTrackingEngine.sessionState.value.distanceKm > 0.04)
         assertFalse(WorkoutTrackingEngine.sessionState.value.isAutoPaused)

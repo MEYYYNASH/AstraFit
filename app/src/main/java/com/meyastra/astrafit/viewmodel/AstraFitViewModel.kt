@@ -17,11 +17,19 @@ import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.meyastra.astrafit.data.WorkoutDataRepository
+import com.meyastra.astrafit.data.database.WorkoutEntity
 import com.meyastra.astrafit.data.models.CustomCategoryTile
 import com.meyastra.astrafit.data.models.DefaultCategoriesCatalog
 import com.meyastra.astrafit.data.models.GymExerciseSet
 import com.meyastra.astrafit.data.models.UserProfile
 import com.meyastra.astrafit.data.models.WorkoutSession
+import com.meyastra.astrafit.data.preferences.SpeedSettingsPreferences
+import com.meyastra.astrafit.data.repository.WorkoutTelemetryRepository
+import com.meyastra.astrafit.domain.calculator.SpeedCalculator
+import com.meyastra.astrafit.domain.model.CompletedWorkoutSummary
+import com.meyastra.astrafit.domain.model.PaceUnit
+import com.meyastra.astrafit.domain.model.SpeedSettings
+import com.meyastra.astrafit.domain.model.SpeedUnit
 import com.meyastra.astrafit.tracking.RouteCodec
 import com.meyastra.astrafit.tracking.WorkoutTrackingEngine
 import com.meyastra.astrafit.tracking.WorkoutTrackingService
@@ -65,7 +73,8 @@ sealed interface AiCoachUiState {
 
 class AstraFitViewModel(
     private val repository: WorkoutDataRepository,
-    private val currentUserId: String
+    private val currentUserId: String,
+    private val telemetryRepository: WorkoutTelemetryRepository? = null
 ) : ViewModel() {
 
     val workoutsState: StateFlow<UiState<List<WorkoutSession>>> =
@@ -132,6 +141,22 @@ class AstraFitViewModel(
     // Observes the process-scoped background Foreground Service tracking engine
     val liveGpsState: StateFlow<LiveGpsSessionState> = WorkoutTrackingEngine.sessionState
 
+    // Speed & GPS Tracking Settings (units, accuracy, voice coach, custom zones)
+    val speedSettings: StateFlow<SpeedSettings> = WorkoutTrackingEngine.settings
+
+    // Room-backed local speed workout history
+    val savedSpeedWorkouts: StateFlow<List<WorkoutEntity>> =
+        (telemetryRepository?.allSavedWorkouts ?: kotlinx.coroutines.flow.flowOf(emptyList()))
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000L),
+                initialValue = emptyList()
+            )
+
+    // Active post-workout or history summary sheet
+    private val _activeWorkoutSummary = MutableStateFlow<CompletedWorkoutSummary?>(null)
+    val activeWorkoutSummary: StateFlow<CompletedWorkoutSummary?> = _activeWorkoutSummary.asStateFlow()
+
     // Selected historical saved route ID for viewing on MapScreen (null = latest or live)
     private val _selectedHistoryWorkoutId = MutableStateFlow<String?>(null)
     val selectedHistoryWorkoutId: StateFlow<String?> = _selectedHistoryWorkoutId.asStateFlow()
@@ -149,6 +174,39 @@ class AstraFitViewModel(
     val updateDownloadState: StateFlow<UpdateDownloadState> = _updateDownloadState.asStateFlow()
 
     private var downloadJob: Job? = null
+
+    fun loadSpeedSettings(context: Context) {
+        val loaded = SpeedSettingsPreferences.load(context.applicationContext)
+        WorkoutTrackingEngine.updateSettings(loaded)
+    }
+
+    fun updateSpeedSettings(context: Context, newSettings: SpeedSettings) {
+        SpeedSettingsPreferences.save(context.applicationContext, newSettings)
+        WorkoutTrackingEngine.updateSettings(newSettings)
+    }
+
+    fun cycleSpeedUnit(context: Context) {
+        val current = WorkoutTrackingEngine.settings.value
+        val entries = SpeedUnit.entries
+        val next = entries[(entries.indexOf(current.speedUnit) + 1) % entries.size]
+        updateSpeedSettings(context, current.copy(speedUnit = next))
+    }
+
+    fun openSavedWorkoutSummary(workoutId: Long) {
+        val repo = telemetryRepository ?: return
+        viewModelScope.launch {
+            val loaded = repo.loadWorkoutSummary(workoutId)
+            if (loaded != null) {
+                _activeWorkoutSummary.value = loaded
+            } else {
+                _actionError.value = "Could not load saved workout summary."
+            }
+        }
+    }
+
+    fun dismissWorkoutSummary() {
+        _activeWorkoutSummary.value = null
+    }
 
     private fun syncCategoriesFromProfile(profile: UserProfile) {
         if (profile.selectedCategoriesCsv.isNotBlank()) {
@@ -448,47 +506,67 @@ class AstraFitViewModel(
         }
     }
 
+    fun discardGpsWorkout(context: Context? = null) {
+        if (context != null) {
+            WorkoutTrackingService.stop(context.applicationContext)
+        }
+        WorkoutTrackingEngine.discardSession()
+        _actionMessage.value = "Workout discarded."
+    }
+
     fun finishAndSaveGpsWorkout(context: Context? = null, customTitle: String = "") {
         if (context != null) {
             WorkoutTrackingService.stop(context.applicationContext)
         }
-        val session = WorkoutTrackingEngine.resetAfterSave()
-        val durationMin = (session.elapsedSeconds / 60L).coerceAtLeast(1L)
-        val title = customTitle.ifBlank {
-            "${session.activityType} Route"
-        }
+        val (summary, recordedPoints) = WorkoutTrackingEngine.finishAndBuildSummary(customTitle)
+        val durationMin = (summary.activeDurationSeconds / 60L).coerceAtLeast(1L)
 
-        // Compress the entire route using Douglas-Peucker + Encoded Polyline (fits 4+ hour rides in <= 7800 chars!)
-        val routeEncoded = RouteCodec.encodeRoute(session.routePoints)
+        // Show rich post-workout summary immediately
+        _activeWorkoutSummary.value = summary
+
+        // Compress the entire route using Douglas-Peucker + Encoded Polyline for cloud/journal sync
+        val routeEncoded = RouteCodec.encodeRoute(summary.routePoints)
         val summaryNote = String.format(
             Locale.US,
-            "Avg %.1f km/h · Max %.1f km/h · %s · %d GPS pts",
-            session.averageSpeedKmh,
-            session.maxSpeedKmh,
-            session.stepSource.label,
-            session.routePoints.size
+            "Avg %.1f km/h · Max %.1f km/h · +%dm climb · %d sprints · %d GPS pts",
+            summary.averageSpeedKmh,
+            summary.maximumSpeedKmh,
+            summary.elevationGainMeters.toInt(),
+            summary.sprints.size,
+            summary.routePoints.size
         )
 
         val workout = WorkoutSession(
             userId = currentUserId,
-            activityType = session.activityType,
-            title = title,
-            distanceKm = (session.distanceKm * 100.0).roundToLong() / 100.0,
+            activityType = summary.activityType,
+            title = summary.title,
+            distanceKm = (summary.distanceKm * 100.0).roundToLong() / 100.0,
             durationMinutes = durationMin,
-            caloriesKcal = session.caloriesKcal.coerceAtLeast(durationMin * 6L),
-            stepsCount = session.stepsCount,
-            paceMinPerKm = session.formattedPace,
+            caloriesKcal = summary.caloriesKcal.coerceAtLeast(durationMin * 6L),
+            stepsCount = summary.stepsCount,
+            paceMinPerKm = SpeedCalculator.formatPaceSeconds(summary.averagePaceSecondsPerKm, PaceUnit.MIN_PER_KM),
             routeSummary = routeEncoded,
             gymSetsSummary = "",
             notes = summaryNote
         )
 
         viewModelScope.launch {
+            // Save full GPS coordinates, speed zones, and analytics locally into Room Database
+            val savedRoomId = runCatching {
+                telemetryRepository?.saveWorkoutSummary(summary, recordedPoints)
+            }.getOrNull()
+            if (savedRoomId != null && _activeWorkoutSummary.value == summary) {
+                _activeWorkoutSummary.value = summary.copy(workoutId = savedRoomId)
+            }
+
+            // Also sync workout session into existing AstraFit journal repository
             val result = repository.addWorkout(workout)
             result.onSuccess {
-                _actionMessage.value = "Saved ${workout.title} (${session.routePoints.size} GPS points, ${workout.stepsCount} steps)."
+                _actionMessage.value = "Saved ${workout.title} (${recordedPoints.size} GPS pts, Max ${
+                    String.format(Locale.US, "%.1f", summary.maximumSpeedKmh)
+                } km/h)."
             }.onFailure { err ->
-                _actionError.value = err.localizedMessage ?: "Failed to save GPS workout."
+                _actionError.value = err.localizedMessage ?: "Saved locally; cloud sync pending."
             }
         }
     }

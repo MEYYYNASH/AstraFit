@@ -61,6 +61,7 @@ import com.meyastra.astrafit.auth.AuthScreen
 import com.meyastra.astrafit.auth.signOutUser
 import com.meyastra.astrafit.data.AstraFitRepository
 import com.meyastra.astrafit.data.LocalOfflineAstraFitRepository
+import com.meyastra.astrafit.data.repository.WorkoutTelemetryRepository
 import com.meyastra.astrafit.ui.components.AppTab
 import com.meyastra.astrafit.ui.components.AstraFitBottomNavigation
 import com.meyastra.astrafit.ui.components.AstraFitNavigationRail
@@ -72,6 +73,8 @@ import com.meyastra.astrafit.ui.screens.HomeScreen
 import com.meyastra.astrafit.ui.screens.MapScreen
 import com.meyastra.astrafit.ui.screens.ProfileScreen
 import com.meyastra.astrafit.ui.screens.ProgressScreen
+import com.meyastra.astrafit.ui.settings.SpeedSettingsScreen
+import com.meyastra.astrafit.ui.summary.WorkoutSummaryScreen
 import com.meyastra.astrafit.ui.theme.AstraAppearancePrefs
 import com.meyastra.astrafit.ui.theme.AstraFitTheme
 import com.meyastra.astrafit.ui.theme.AstraThemePreset
@@ -228,15 +231,23 @@ fun AstraFitAuthenticatedApp(
                 }
                 AstraFitViewModel(
                     repository = repo,
-                    currentUserId = currentUserId
+                    currentUserId = currentUserId,
+                    telemetryRepository = WorkoutTelemetryRepository(app)
                 )
             }
         }
     )
 
+    LaunchedEffect(Unit) {
+        viewModel.loadSpeedSettings(context)
+    }
+
     val workoutsState by viewModel.workoutsState.collectAsStateWithLifecycle()
     val profileState by viewModel.profileState.collectAsStateWithLifecycle()
     val liveSession by viewModel.liveGpsState.collectAsStateWithLifecycle()
+    val speedSettings by viewModel.speedSettings.collectAsStateWithLifecycle()
+    val savedSpeedWorkouts by viewModel.savedSpeedWorkouts.collectAsStateWithLifecycle()
+    val activeWorkoutSummary by viewModel.activeWorkoutSummary.collectAsStateWithLifecycle()
     val selectedHistoryWorkoutId by viewModel.selectedHistoryWorkoutId.collectAsStateWithLifecycle()
     val gymDraftSets by viewModel.gymDraftSets.collectAsStateWithLifecycle()
     val aiCoachState by viewModel.aiCoachState.collectAsStateWithLifecycle()
@@ -256,12 +267,13 @@ fun AstraFitAuthenticatedApp(
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var selectedActivityType by remember { mutableStateOf("Running") }
     var showQuickLogSheet by remember { mutableStateOf(false) }
+    var showSpeedSettings by remember { mutableStateOf(false) }
     var showFirstTimeSetup by remember(skipOnboardingForTest) {
         mutableStateOf(!skipOnboardingForTest && !AstraAppearancePrefs.isOnboardingCompleted(context))
     }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    BackHandler(enabled = !showFirstTimeSetup && selectedTab != AppTab.HOME) {
+    BackHandler(enabled = !showFirstTimeSetup && !showSpeedSettings && activeWorkoutSummary == null && selectedTab != AppTab.HOME) {
         selectedTab = AppTab.HOME
     }
 
@@ -461,10 +473,21 @@ fun AstraFitAuthenticatedApp(
                                 secondary = secondary,
                                 selectedActivityType = selectedActivityType,
                                 liveSession = liveSession,
+                                speedSettings = speedSettings,
+                                savedSpeedWorkouts = savedSpeedWorkouts,
                                 gymDraftSets = gymDraftSets,
                                 onSelectActivityType = { type ->
                                     selectedActivityType = type
                                     viewModel.selectLiveActivityType(type)
+                                },
+                                onCycleSpeedUnit = {
+                                    viewModel.cycleSpeedUnit(context)
+                                },
+                                onOpenSpeedSettings = {
+                                    showSpeedSettings = true
+                                },
+                                onOpenSavedSummary = { workoutId ->
+                                    viewModel.openSavedWorkoutSummary(workoutId)
                                 },
                                 onStartGps = { hasPermission ->
                                     viewModel.selectLiveActivityType(selectedActivityType)
@@ -476,6 +499,9 @@ fun AstraFitAuthenticatedApp(
                                 },
                                 onFinishGps = { customTitle ->
                                     viewModel.finishAndSaveGpsWorkout(context, customTitle)
+                                },
+                                onDiscardGps = {
+                                    viewModel.discardGpsWorkout(context)
                                 },
                                 onToggleAutoPause = { enabled ->
                                     viewModel.toggleAutoPause(enabled)
@@ -619,6 +645,34 @@ fun AstraFitAuthenticatedApp(
                             )
                         }
                     }
+
+                            if (showSpeedSettings) {
+                                SpeedSettingsScreen(
+                                    settings = speedSettings,
+                                    background = background,
+                                    card = card,
+                                    text = textColor,
+                                    secondary = secondary,
+                                    onUpdateSettings = { updated ->
+                                        viewModel.updateSpeedSettings(context, updated)
+                                    },
+                                    onBack = { showSpeedSettings = false }
+                                )
+                            }
+
+                            val summaryToShow = activeWorkoutSummary
+                            if (summaryToShow != null) {
+                                WorkoutSummaryScreen(
+                                    summary = summaryToShow,
+                                    settings = speedSettings,
+                                    isDark = isDark,
+                                    background = background,
+                                    card = card,
+                                    text = textColor,
+                                    secondary = secondary,
+                                    onDone = { viewModel.dismissWorkoutSummary() }
+                                )
+                            }
                 }
             }
         }

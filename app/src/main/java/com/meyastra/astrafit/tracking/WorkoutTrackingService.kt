@@ -16,6 +16,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.Location
+import android.location.LocationManager
 import android.os.Build
 import android.os.IBinder
 import android.os.Looper
@@ -31,6 +32,12 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.meyastra.astrafit.MainActivity
+import com.meyastra.astrafit.domain.calculator.SpeedCalculator
+import com.meyastra.astrafit.domain.model.GpsAccuracyMode
+import com.meyastra.astrafit.domain.model.KilometerSplit
+import com.meyastra.astrafit.domain.model.SpeedSettings
+import com.meyastra.astrafit.domain.model.SpeedZoneType
+import com.meyastra.astrafit.tracking.coach.VoiceCoachManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,18 +49,18 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
- * Foreground Service (foregroundServiceType="location") that keeps GPS route recording,
- * elapsed timer, and real hardware step counting alive when AstraFit is in the background
- * or the screen is turned off.
+ * Foreground Service (foregroundServiceType="location") that keeps GPS speed/route recording,
+ * speed zone analytics, voice coaching, elapsed timer, and hardware step counting alive
+ * when AstraFit is backgrounded or the screen is locked.
  */
-class WorkoutTrackingService : Service(), SensorEventListener {
+class WorkoutTrackingService : Service(), SensorEventListener, WorkoutVoiceCallback {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var timerJob: Job? = null
     private var fusedLocationClient: FusedLocationProviderClient? = null
     private var locationCallback: LocationCallback? = null
     private var sensorManager: SensorManager? = null
-    private var usingStepCounter = false
+    private var voiceCoach: VoiceCoachManager? = null
     private var hasStepSensorRegistered = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -62,6 +69,8 @@ class WorkoutTrackingService : Service(), SensorEventListener {
         super.onCreate()
         createNotificationChannel()
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        voiceCoach = VoiceCoachManager(applicationContext)
+        WorkoutTrackingEngine.setVoiceCallback(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -82,14 +91,21 @@ class WorkoutTrackingService : Service(), SensorEventListener {
     }
 
     private fun startTrackingInForeground(activityType: String) {
-        val hasLoc = hasLocationPermission()
-        val hasStep = registerStepSensorIfAvailable(activityType)
+        val isGym = activityType.equals("Gym", ignoreCase = true)
+        val hasLoc = !isGym && hasLocationPermission()
+        val gpsEnabled = !isGym && isGpsProviderEnabled()
+        val hasStep = !isGym && registerStepSensorIfAvailable(activityType)
+
+        if (WorkoutTrackingEngine.sessionState.value.trackerState == ActiveTrackerState.IDLE) {
+            voiceCoach?.resetSession()
+        }
 
         WorkoutTrackingEngine.markStarted(
             activityType = activityType,
             hasLocationPermission = hasLoc,
             hasHardwareStepSensor = hasStep,
-            backgroundServiceActive = true
+            backgroundServiceActive = true,
+            isGpsProviderEnabled = gpsEnabled
         )
 
         val notification = buildTrackingNotification(WorkoutTrackingEngine.sessionState.value)
@@ -110,14 +126,13 @@ class WorkoutTrackingService : Service(), SensorEventListener {
             return
         }
 
-        if (hasLoc) {
+        if (hasLoc && !isGym) {
             attachLocationUpdates()
         }
         startTicker()
     }
 
     private fun pauseTracking() {
-        timerJob?.cancel()
         detachLocationUpdates()
         unregisterStepSensor()
         WorkoutTrackingEngine.markPaused()
@@ -138,13 +153,52 @@ class WorkoutTrackingService : Service(), SensorEventListener {
         timerJob = serviceScope.launch {
             while (isActive) {
                 delay(1000L)
+                val currentActivity = WorkoutTrackingEngine.sessionState.value.activityType
+                if (!currentActivity.equals("Gym", ignoreCase = true)) {
+                    WorkoutTrackingEngine.updateGpsProviderState(isGpsProviderEnabled())
+                }
                 WorkoutTrackingEngine.onTickSecond()
                 val state = WorkoutTrackingEngine.sessionState.value
-                if (state.elapsedSeconds % 2L == 0L || state.isAutoPaused) {
+                if (state.totalWallSeconds % 2L == 0L || state.isAutoPaused) {
                     updateNotification(state)
                 }
             }
         }
+    }
+
+    override fun onKilometerSplit(
+        split: KilometerSplit,
+        avgSpeedKmh: Double,
+        avgPaceSecPerKm: Long,
+        settings: SpeedSettings
+    ) {
+        voiceCoach?.onKilometerCompleted(
+            kilometerNumber = split.kilometerNumber,
+            averageSpeedKmh = avgSpeedKmh,
+            averagePaceSecPerKm = avgPaceSecPerKm,
+            settings = settings
+        )
+    }
+
+    override fun onZoneEntered(zone: SpeedZoneType, nowMs: Long, settings: SpeedSettings) {
+        voiceCoach?.onZoneChanged(zone, nowMs, settings)
+    }
+
+    override fun onPeriodicCue(
+        currentSpeedKmh: Double,
+        avgPaceSecPerKm: Long,
+        nowMs: Long,
+        settings: SpeedSettings
+    ) {
+        voiceCoach?.onPeriodicSpeedCue(currentSpeedKmh, avgPaceSecPerKm, nowMs, settings)
+    }
+
+    private fun isGpsProviderEnabled(): Boolean {
+        val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return true
+        return runCatching {
+            lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        }.getOrDefault(true)
     }
 
     private fun hasLocationPermission(): Boolean {
@@ -177,7 +231,6 @@ class WorkoutTrackingService : Service(), SensorEventListener {
         if (stepCounter != null) {
             val ok = mgr.registerListener(this, stepCounter, SensorManager.SENSOR_DELAY_UI)
             if (ok) {
-                usingStepCounter = true
                 hasStepSensorRegistered = true
                 return true
             }
@@ -187,7 +240,6 @@ class WorkoutTrackingService : Service(), SensorEventListener {
         if (stepDetector != null) {
             val ok = mgr.registerListener(this, stepDetector, SensorManager.SENSOR_DELAY_UI)
             if (ok) {
-                usingStepCounter = false
                 hasStepSensorRegistered = true
                 return true
             }
@@ -224,20 +276,23 @@ class WorkoutTrackingService : Service(), SensorEventListener {
             val client = LocationServices.getFusedLocationProviderClient(applicationContext)
             fusedLocationClient = client
 
-            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000L)
-                .setMinUpdateIntervalMillis(1000L)
-                .setMinUpdateDistanceMeters(2.5f)
+            val accuracyMode = WorkoutTrackingEngine.settings.value.gpsAccuracyMode
+            val priority = when (accuracyMode) {
+                GpsAccuracyMode.HIGH_ACCURACY -> Priority.PRIORITY_HIGH_ACCURACY
+                GpsAccuracyMode.BALANCED -> Priority.PRIORITY_BALANCED_POWER_ACCURACY
+                GpsAccuracyMode.BATTERY_SAVER -> Priority.PRIORITY_BALANCED_POWER_ACCURACY
+            }
+
+            val request = LocationRequest.Builder(priority, accuracyMode.intervalMs)
+                .setMinUpdateIntervalMillis(accuracyMode.minIntervalMs)
+                .setMinUpdateDistanceMeters(accuracyMode.minDistanceMeters)
                 .build()
 
             val callback = object : LocationCallback() {
                 override fun onLocationResult(result: LocationResult) {
-                    val loc: Location = result.lastLocation ?: return
-                    WorkoutTrackingEngine.onNewGpsLocation(
-                        lat = loc.latitude,
-                        lng = loc.longitude,
-                        speedMetersPerSec = if (loc.hasSpeed()) loc.speed else 0f,
-                        accuracyMeters = if (loc.hasAccuracy()) loc.accuracy else 10f
-                    )
+                    result.locations.forEach { loc ->
+                        dispatchLocation(loc)
+                    }
                 }
             }
             locationCallback = callback
@@ -245,17 +300,31 @@ class WorkoutTrackingService : Service(), SensorEventListener {
 
             client.lastLocation.addOnSuccessListener { lastLoc ->
                 if (lastLoc != null) {
-                    WorkoutTrackingEngine.onNewGpsLocation(
-                        lat = lastLoc.latitude,
-                        lng = lastLoc.longitude,
-                        speedMetersPerSec = if (lastLoc.hasSpeed()) lastLoc.speed else 0f,
-                        accuracyMeters = if (lastLoc.hasAccuracy()) lastLoc.accuracy else 15f
-                    )
+                    dispatchLocation(lastLoc)
                 }
             }
         } catch (e: Exception) {
             Log.w(TAG, "Unable to attach location updates in service", e)
         }
+    }
+
+    private fun dispatchLocation(loc: Location) {
+        val speedAcc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && loc.hasSpeedAccuracy()) {
+            loc.speedAccuracyMetersPerSecond
+        } else {
+            null
+        }
+        WorkoutTrackingEngine.onNewGpsLocation(
+            lat = loc.latitude,
+            lng = loc.longitude,
+            speedMetersPerSec = if (loc.hasSpeed()) loc.speed else 0f,
+            accuracyMeters = if (loc.hasAccuracy()) loc.accuracy else 15f,
+            altitudeMeters = if (loc.hasAltitude()) loc.altitude else 0.0,
+            hasAltitude = loc.hasAltitude(),
+            hasSpeed = loc.hasSpeed(),
+            speedAccuracyMetersPerSec = speedAcc,
+            timestampMs = if (loc.time > 0L) loc.time else System.currentTimeMillis()
+        )
     }
 
     private fun detachLocationUpdates() {
@@ -274,7 +343,7 @@ class WorkoutTrackingService : Service(), SensorEventListener {
                 "Active Workout Tracking",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Shows live GPS distance, duration, and steps while tracking in the background."
+                description = "Shows live GPS speed, zone, distance, and duration while tracking in the background."
                 setShowBadge(false)
             }
             val nm = getSystemService(NotificationManager::class.java)
@@ -310,24 +379,22 @@ class WorkoutTrackingService : Service(), SensorEventListener {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val speedUnit = WorkoutTrackingEngine.settings.value.speedUnit
+        val paceUnit = WorkoutTrackingEngine.settings.value.paceUnit
+        val formattedSpeed = SpeedCalculator.formatSpeedWithUnit(state.currentSpeedKmh, speedUnit)
+
         val title = when {
             isPaused -> "${state.activityType} Paused · ${state.formattedDuration}"
             state.isAutoPaused -> "${state.activityType} Auto-Paused · ${state.formattedDuration}"
-            else -> "Tracking ${state.activityType} · ${state.formattedDuration}"
-        }
-
-        val stepsPart = if (state.stepSource == StepSource.NOT_APPLICABLE) {
-            String.format(Locale.US, "%.1f km/h avg", state.averageSpeedKmh)
-        } else {
-            "${state.stepsCount} steps"
+            else -> "${state.activityType} · $formattedSpeed · ${state.currentSpeedZone.displayName}"
         }
 
         val contentText = String.format(
             Locale.US,
-            "%.2f km · %s · %s",
-            state.distanceKm,
-            stepsPart,
-            state.formattedPace
+            "%s · %s · %s",
+            SpeedCalculator.formatDistance(state.distanceKm, paceUnit),
+            state.formattedDuration,
+            state.formattedAveragePace(paceUnit)
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
@@ -350,7 +417,9 @@ class WorkoutTrackingService : Service(), SensorEventListener {
         timerJob?.cancel()
         detachLocationUpdates()
         unregisterStepSensor()
+        WorkoutTrackingEngine.setVoiceCallback(null)
         WorkoutTrackingEngine.markServiceStopped()
+        voiceCoach?.shutdown()
         serviceScope.cancel()
         super.onDestroy()
     }
