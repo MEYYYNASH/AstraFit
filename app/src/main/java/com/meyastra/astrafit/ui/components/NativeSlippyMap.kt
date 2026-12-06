@@ -226,6 +226,115 @@ val HeatmapSprintRed = Color(0xFFEF4444)
 val GhostPacerViolet = Color(0xFFA855F7)
 val GhostPacerCyan = Color(0xFF38BDF8)
 
+enum class MapAvatarPointer(
+    val id: String,
+    val labelEn: String,
+    val labelKm: String,
+    val shortBadgeEn: String,
+    val shortBadgeKm: String,
+    val accentColor: Color,
+    val walkMaxKmh: Double,
+    val jogMaxKmh: Double,
+    val runMaxKmh: Double,
+    val isMotorized: Boolean = false
+) {
+    RUNNER(
+        id = "runner",
+        labelEn = "Runner",
+        labelKm = "អ្នករត់",
+        shortBadgeEn = "RUN",
+        shortBadgeKm = "រត់",
+        accentColor = Color(0xFFF97316),
+        walkMaxKmh = 6.0,
+        jogMaxKmh = 9.0,
+        runMaxKmh = 14.0,
+        isMotorized = false
+    ),
+    WALKER(
+        id = "walker",
+        labelEn = "Walking",
+        labelKm = "អ្នកដើរ",
+        shortBadgeEn = "WALK",
+        shortBadgeKm = "ដើរ",
+        accentColor = Color(0xFF38BDF8),
+        walkMaxKmh = 4.0,
+        jogMaxKmh = 5.5,
+        runMaxKmh = 7.2,
+        isMotorized = false
+    ),
+    CYCLIST(
+        id = "bicycle",
+        labelEn = "Bicycle",
+        labelKm = "ជិះកង់",
+        shortBadgeEn = "BIKE",
+        shortBadgeKm = "កង់",
+        accentColor = Color(0xFF00D1FF),
+        walkMaxKmh = 12.0,
+        jogMaxKmh = 20.0,
+        runMaxKmh = 30.0,
+        isMotorized = false
+    ),
+    MOTORBIKE(
+        id = "motorbike",
+        labelEn = "Motorbike",
+        labelKm = "ម៉ូតូ",
+        shortBadgeEn = "MOTO",
+        shortBadgeKm = "ម៉ូតូ",
+        accentColor = Color(0xFF10B981),
+        walkMaxKmh = 16.0,
+        jogMaxKmh = 28.0,
+        runMaxKmh = 42.0,
+        isMotorized = true
+    ),
+    CAR(
+        id = "car",
+        labelEn = "Car",
+        labelKm = "ឡាន",
+        shortBadgeEn = "CAR",
+        shortBadgeKm = "ឡាន",
+        accentColor = Color(0xFFA855F7),
+        walkMaxKmh = 22.0,
+        jogMaxKmh = 42.0,
+        runMaxKmh = 65.0,
+        isMotorized = true
+    ),
+    CYBER_ARROW(
+        id = "arrow_3d",
+        labelEn = "3D Arrow",
+        labelKm = "ព្រួញ 3D",
+        shortBadgeEn = "3D GPS",
+        shortBadgeKm = "3D",
+        accentColor = Color(0xFF22C55E),
+        walkMaxKmh = 8.0,
+        jogMaxKmh = 18.0,
+        runMaxKmh = 32.0,
+        isMotorized = false
+    );
+
+    val englishLabel: String
+        get() = labelEn
+
+    fun displayLabel(isKhmer: Boolean): String = if (isKhmer) labelKm else labelEn
+
+    companion object {
+        fun defaultForActivity(
+            activityType: String,
+            avgSpeedKmh: Double = 0.0,
+            stepsCount: Long = 100L
+        ): MapAvatarPointer {
+            return when {
+                activityType.equals("Cycling", ignoreCase = true) -> CYCLIST
+                activityType.equals("Walking", ignoreCase = true) -> WALKER
+                activityType.equals("Motorbike", ignoreCase = true) -> MOTORBIKE
+                activityType.equals("Car", ignoreCase = true) -> CAR
+                avgSpeedKmh >= 42.0 && stepsCount <= 50L -> CAR
+                avgSpeedKmh >= 20.0 && stepsCount <= 50L -> MOTORBIKE
+                else -> RUNNER
+            }
+        }
+    }
+}
+
 @Composable
 fun NativeInteractiveStreetMap(
     points: List<GpsCoordinatePoint>,
@@ -237,6 +346,7 @@ fun NativeInteractiveStreetMap(
     replayRouteTrigger: Int = 0,
     replaySpeedMultiplier: Float = 1.0f,
     activityType: String = "Running",
+    avatarPointer: MapAvatarPointer = MapAvatarPointer.defaultForActivity(activityType),
     enableSpeedHeatmap: Boolean = true,
     is3DMode: Boolean = true,
     enableFlyoverCamera: Boolean = true,
@@ -251,6 +361,7 @@ fun NativeInteractiveStreetMap(
     val scope = rememberCoroutineScope()
     val reducedMotion = rememberReducedMotion()
     val routeAccent = when {
+        avatarPointer != MapAvatarPointer.RUNNER -> avatarPointer.accentColor
         activityType.equals("Cycling", ignoreCase = true) -> Color(0xFF00D1FF)
         palette.accent == Color(0xFF151515) -> Color(0xFFE5E5E5)
         else -> palette.accent
@@ -300,13 +411,13 @@ fun NativeInteractiveStreetMap(
                 val minLng = points.minOf { it.longitude }
                 val maxLng = points.maxOf { it.longitude }
 
-                val latSpan = (maxLat - minLat).coerceAtLeast(0.0012)
-                val lngSpan = (maxLng - minLng).coerceAtLeast(0.0012)
+                val latSpan = (maxLat - minLat).coerceAtLeast(0.0014)
+                val lngSpan = (maxLng - minLng).coerceAtLeast(0.0014)
                 val maxSpan = max(latSpan, lngSpan)
 
-                val targetZoom = (ln(360.0 / (maxSpan * 2.4)) / ln(2.0)).coerceIn(11.0, 17.2)
+                val targetZoom = (ln(360.0 / (maxSpan * 2.85)) / ln(2.0)).coerceIn(11.0, 16.9)
                 zoom = targetZoom
-                centerLat = (minLat + maxLat) / 2.0 - (latSpan * 0.22)
+                centerLat = (minLat + maxLat) / 2.0 - (latSpan * 0.25)
                 centerLng = (minLng + maxLng) / 2.0
             }
             points.size == 1 -> {
@@ -636,7 +747,8 @@ fun NativeInteractiveStreetMap(
                             curr = points[i],
                             segmentIndex = i,
                             totalSegments = projected.size - 1,
-                            activityType = activityType
+                            activityType = activityType,
+                            avatarPointer = avatarPointer
                         )
                         if (pitchFraction > 0.02f) {
                             // 3D side-wall extrusion ribbon below segment
@@ -669,7 +781,8 @@ fun NativeInteractiveStreetMap(
                             curr = points[maxVisibleSegIndex + 1],
                             segmentIndex = maxVisibleSegIndex + 1,
                             totalSegments = projected.size - 1,
-                            activityType = activityType
+                            activityType = activityType,
+                            avatarPointer = avatarPointer
                         )
                         drawLine(
                             color = segColor,
@@ -712,6 +825,7 @@ fun NativeInteractiveStreetMap(
                 drawCircle(color = Color.White, radius = 4.5.dp.toPx(), center = startPt)
 
                 // 3D Auto Kilometer Split Milestone Pins (1km, 2km, 3km...) & Peak Max Speed Trophy Pin
+                // with screen-space collision avoidance so ⚡ MAX never overlaps 1km/2km split pills!
                 if (showKilometerAndMaxPins && routeMilestones.pins.isNotEmpty()) {
                     val labelPaint = android.graphics.Paint().apply {
                         isAntiAlias = true
@@ -723,12 +837,26 @@ fun NativeInteractiveStreetMap(
                         )
                         textAlign = android.graphics.Paint.Align.CENTER
                     }
+                    val placedKmPillCenters = mutableListOf<Offset>()
+
                     routeMilestones.pins.forEach { pin ->
                         if (drawFraction >= pin.routeProgressFraction * 0.96f) {
                             val pinGround = project(pin.latitude, pin.longitude)
-                            val pinHeightPx = (if (pin.isMaxSpeedTrophy) 28.dp else 21.dp).toPx() *
-                                (0.45f + 0.55f * pitchFraction.coerceIn(0f, 1f))
-                            val pinTop = Offset(pinGround.x, pinGround.y - pinHeightPx)
+                            val baseHeightPx = (if (pin.isMaxSpeedTrophy) 29.dp else 20.dp).toPx() *
+                                (0.48f + 0.52f * pitchFraction.coerceIn(0f, 1f))
+                            var pinTop = Offset(pinGround.x, pinGround.y - baseHeightPx)
+
+                            // If this pin (especially ⚡ MAX) collides with an already-drawn km split badge,
+                            // lift it higher so both pills are 100% legible without overlap.
+                            val collides = placedKmPillCenters.any { prev ->
+                                kotlin.math.abs(prev.x - pinTop.x) < 48.dp.toPx() &&
+                                    kotlin.math.abs(prev.y - pinTop.y) < 26.dp.toPx()
+                            }
+                            if (collides) {
+                                pinTop = Offset(pinTop.x, pinTop.y - 23.dp.toPx())
+                            }
+                            placedKmPillCenters.add(pinTop)
+
                             val pinBadgeColor = if (pin.isMaxSpeedTrophy) Color(0xFFF59E0B) else Color(0xFF141815)
                             val pinAccentBorder = if (pin.isMaxSpeedTrophy) Color(0xFFFFE082) else routeAccent
 
@@ -779,12 +907,29 @@ fun NativeInteractiveStreetMap(
                 }
 
                 // Animated head / End marker (User's live or replay position)
+                var headHeadingRad = -PI.toFloat() / 2f
                 val headPos = if (drawFraction >= 0.999f) {
+                    if (projected.size >= 2) {
+                        val pPrev = projected[projected.size - 2]
+                        val pLast = projected.last()
+                        if (kotlin.math.hypot((pLast.x - pPrev.x).toDouble(), (pLast.y - pPrev.y).toDouble()) > 1.0) {
+                            headHeadingRad = atan2(pLast.y - pPrev.y, pLast.x - pPrev.x)
+                        }
+                    }
                     projected.last()
                 } else {
                     pathMeasure.setPath(fullPath, false)
                     val len = pathMeasure.length
-                    if (len > 0f) pathMeasure.getPosition(len * drawFraction) else projected.last()
+                    if (len > 0f) {
+                        val targetDist = len * drawFraction
+                        val tan = pathMeasure.getTangent(targetDist)
+                        if (tan != Offset.Unspecified && (tan.x != 0f || tan.y != 0f)) {
+                            headHeadingRad = atan2(tan.y, tan.x)
+                        }
+                        pathMeasure.getPosition(targetDist)
+                    } else {
+                        projected.last()
+                    }
                 }
 
                 // Simultaneous Ghost Pacer moving marker (2 dots racing together!)
@@ -824,13 +969,13 @@ fun NativeInteractiveStreetMap(
                 }
 
                 if (!reducedMotion && drawFraction >= 0.98f) {
-                    val sonarRadius = (12f + 22f * sonarProgress).dp.toPx()
+                    val sonarRadius = (15f + 22f * sonarProgress).dp.toPx()
                     val sonarAlpha = (1f - sonarProgress) * 0.45f
                     drawCircle(color = routeAccent.copy(alpha = sonarAlpha), radius = sonarRadius, center = headPos)
                 }
                 if (pitchFraction > 0.02f) {
                     // 3D Vertical GPS Beacon Pillar above the ground marker
-                    val beaconTop = Offset(headPos.x, headPos.y - 26.dp.toPx() * pitchFraction)
+                    val beaconTop = Offset(headPos.x, headPos.y - 28.dp.toPx() * pitchFraction)
                     drawLine(
                         brush = Brush.verticalGradient(
                             colors = listOf(routeAccent, routeAccent.copy(alpha = 0.15f)),
@@ -860,7 +1005,8 @@ fun NativeInteractiveStreetMap(
                         }
                         val hudLabel = String.format(
                             Locale.US,
-                            "%.2f km · %.1f km/h",
+                            "%s · %.2f km · %.1f km/h",
+                            avatarPointer.shortBadgeEn,
                             flyoverTargetState.liveDistanceKm,
                             flyoverTargetState.liveSpeedKmh
                         )
@@ -889,9 +1035,12 @@ fun NativeInteractiveStreetMap(
                         )
                     }
                 }
-                drawCircle(color = routeAccent.copy(alpha = 0.28f), radius = 15.dp.toPx(), center = headPos)
-                drawCircle(color = Color(0xFF121411), radius = 9.5.dp.toPx(), center = headPos)
-                drawCircle(color = routeAccent, radius = 5.5.dp.toPx(), center = headPos)
+                drawCustomAvatarMapPuck(
+                    center = headPos,
+                    avatarPointer = avatarPointer,
+                    accentColor = routeAccent,
+                    headingRad = headHeadingRad
+                )
             } else {
                 val singleLat = points.firstOrNull()?.latitude ?: currentLat
                 val singleLng = points.firstOrNull()?.longitude ?: currentLng
@@ -904,12 +1053,12 @@ fun NativeInteractiveStreetMap(
                         drawCircle(color = GhostPacerViolet, radius = 5.5.dp.toPx(), center = ghostPt)
                     }
                     if (!reducedMotion) {
-                        val sonarRadius = (12f + 24f * sonarProgress).dp.toPx()
+                        val sonarRadius = (15f + 24f * sonarProgress).dp.toPx()
                         val sonarAlpha = (1f - sonarProgress) * 0.45f
                         drawCircle(color = routeAccent.copy(alpha = sonarAlpha), radius = sonarRadius, center = pt)
                     }
                     if (pitchFraction > 0.02f) {
-                        val beaconTop = Offset(pt.x, pt.y - 26.dp.toPx() * pitchFraction)
+                        val beaconTop = Offset(pt.x, pt.y - 28.dp.toPx() * pitchFraction)
                         drawLine(
                             brush = Brush.verticalGradient(
                                 colors = listOf(routeAccent, routeAccent.copy(alpha = 0.15f)),
@@ -925,9 +1074,12 @@ fun NativeInteractiveStreetMap(
                         drawCircle(color = routeAccent, radius = 4.5.dp.toPx(), center = beaconTop)
                         drawCircle(color = Color.White, radius = 1.8.dp.toPx(), center = beaconTop)
                     }
-                    drawCircle(color = routeAccent.copy(alpha = 0.25f), radius = 17.dp.toPx(), center = pt)
-                    drawCircle(color = Color(0xFF121411), radius = 9.5.dp.toPx(), center = pt)
-                    drawCircle(color = routeAccent, radius = 5.5.dp.toPx(), center = pt)
+                    drawCustomAvatarMapPuck(
+                        center = pt,
+                        avatarPointer = avatarPointer,
+                        accentColor = routeAccent,
+                        headingRad = -PI.toFloat() / 2f
+                    )
                 }
             }
         }
@@ -1120,31 +1272,266 @@ internal fun estimatePointSpeedKmh(
     }
 }
 
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCustomAvatarMapPuck(
+    center: Offset,
+    avatarPointer: MapAvatarPointer,
+    accentColor: Color,
+    headingRad: Float
+) {
+    // 1. Directional heading nose triangle pointing along travel bearing
+    val noseDist = 21.dp.toPx()
+    val wingDist = 14.5.dp.toPx()
+    val wingSpreadRad = 0.50f
+    val noseTip = Offset(
+        center.x + cos(headingRad) * noseDist,
+        center.y + sin(headingRad) * noseDist
+    )
+    val leftWing = Offset(
+        center.x + cos(headingRad - wingSpreadRad) * wingDist,
+        center.y + sin(headingRad - wingSpreadRad) * wingDist
+    )
+    val rightWing = Offset(
+        center.x + cos(headingRad + wingSpreadRad) * wingDist,
+        center.y + sin(headingRad + wingSpreadRad) * wingDist
+    )
+    val nosePath = Path().apply {
+        moveTo(noseTip.x, noseTip.y)
+        lineTo(leftWing.x, leftWing.y)
+        lineTo(rightWing.x, rightWing.y)
+        close()
+    }
+    drawPath(path = nosePath, color = accentColor)
+
+    // 2. Outer halo + dark shield + colored ring
+    drawCircle(color = accentColor.copy(alpha = 0.28f), radius = 19.dp.toPx(), center = center)
+    drawCircle(color = Color(0xFF101412), radius = 14.dp.toPx(), center = center)
+    drawCircle(
+        color = accentColor,
+        radius = 12.5.dp.toPx(),
+        center = center,
+        style = Stroke(width = 2.2.dp.toPx())
+    )
+
+    // 3. Custom vector glyph inside the 28dp puck for Runner, Walker, Bicycle, Motorbike, Car, or 3D Arrow
+    val strokePx = 1.9.dp.toPx()
+    when (avatarPointer) {
+        MapAvatarPointer.RUNNER -> {
+            // Dynamic running figure: head + forward-leaning torso + pumping arms + striding legs
+            drawCircle(
+                color = Color.White,
+                radius = 2.2.dp.toPx(),
+                center = Offset(center.x + 1.8.dp.toPx(), center.y - 5.2.dp.toPx())
+            )
+            // Torso
+            drawLine(
+                color = Color.White,
+                start = Offset(center.x + 1.2.dp.toPx(), center.y - 2.6.dp.toPx()),
+                end = Offset(center.x - 1.2.dp.toPx(), center.y + 1.8.dp.toPx()),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+            // Arms
+            drawLine(
+                color = accentColor,
+                start = Offset(center.x - 3.6.dp.toPx(), center.y - 1.2.dp.toPx()),
+                end = Offset(center.x + 4.4.dp.toPx(), center.y - 0.8.dp.toPx()),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+            // Front striding leg
+            drawLine(
+                color = Color.White,
+                start = Offset(center.x - 1.2.dp.toPx(), center.y + 1.8.dp.toPx()),
+                end = Offset(center.x + 4.2.dp.toPx(), center.y + 5.6.dp.toPx()),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+            // Back kicking leg
+            drawLine(
+                color = Color.White,
+                start = Offset(center.x - 1.2.dp.toPx(), center.y + 1.8.dp.toPx()),
+                end = Offset(center.x - 4.8.dp.toPx(), center.y + 5.2.dp.toPx()),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+        }
+
+        MapAvatarPointer.WALKER -> {
+            // Upright walking figure: head + straight torso + walking stride
+            drawCircle(
+                color = Color.White,
+                radius = 2.2.dp.toPx(),
+                center = Offset(center.x, center.y - 5.2.dp.toPx())
+            )
+            drawLine(
+                color = Color.White,
+                start = Offset(center.x, center.y - 2.6.dp.toPx()),
+                end = Offset(center.x, center.y + 1.8.dp.toPx()),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = accentColor,
+                start = Offset(center.x - 3.0.dp.toPx(), center.y - 0.5.dp.toPx()),
+                end = Offset(center.x + 3.0.dp.toPx(), center.y - 0.5.dp.toPx()),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color.White,
+                start = Offset(center.x, center.y + 1.8.dp.toPx()),
+                end = Offset(center.x + 2.8.dp.toPx(), center.y + 5.8.dp.toPx()),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color.White,
+                start = Offset(center.x, center.y + 1.8.dp.toPx()),
+                end = Offset(center.x - 2.8.dp.toPx(), center.y + 5.8.dp.toPx()),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+        }
+
+        MapAvatarPointer.CYCLIST -> {
+            // Bicycle vector: two wheels + diamond frame + handlebars
+            val leftWheel = Offset(center.x - 4.4.dp.toPx(), center.y + 2.8.dp.toPx())
+            val rightWheel = Offset(center.x + 4.4.dp.toPx(), center.y + 2.8.dp.toPx())
+            val crank = Offset(center.x - 0.4.dp.toPx(), center.y + 2.8.dp.toPx())
+            val seat = Offset(center.x - 2.0.dp.toPx(), center.y - 1.8.dp.toPx())
+            val stem = Offset(center.x + 2.8.dp.toPx(), center.y - 2.2.dp.toPx())
+
+            drawCircle(
+                color = Color.White,
+                radius = 2.8.dp.toPx(),
+                center = leftWheel,
+                style = Stroke(width = 1.6.dp.toPx())
+            )
+            drawCircle(
+                color = Color.White,
+                radius = 2.8.dp.toPx(),
+                center = rightWheel,
+                style = Stroke(width = 1.6.dp.toPx())
+            )
+            drawLine(color = accentColor, start = leftWheel, end = seat, strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
+            drawLine(color = accentColor, start = seat, end = stem, strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
+            drawLine(color = accentColor, start = crank, end = stem, strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
+            drawLine(color = accentColor, start = stem, end = rightWheel, strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
+            drawCircle(color = Color.White, radius = 1.6.dp.toPx(), center = Offset(center.x + 0.5.dp.toPx(), center.y - 4.6.dp.toPx()))
+        }
+
+        MapAvatarPointer.MOTORBIKE -> {
+            // Motorbike vector: thicker tires + body chassis + rider helmet + headlight
+            val rearTire = Offset(center.x - 4.6.dp.toPx(), center.y + 2.8.dp.toPx())
+            val frontTire = Offset(center.x + 4.6.dp.toPx(), center.y + 2.8.dp.toPx())
+            drawCircle(color = Color.White, radius = 2.8.dp.toPx(), center = rearTire, style = Stroke(width = 2.0.dp.toPx()))
+            drawCircle(color = Color.White, radius = 2.8.dp.toPx(), center = frontTire, style = Stroke(width = 2.0.dp.toPx()))
+            // Chassis body
+            drawRoundRect(
+                color = accentColor,
+                topLeft = Offset(center.x - 4.2.dp.toPx(), center.y - 1.5.dp.toPx()),
+                size = Size(8.6.dp.toPx(), 3.6.dp.toPx()),
+                cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+            )
+            // Front fork + handlebar
+            drawLine(
+                color = Color.White,
+                start = Offset(center.x + 2.4.dp.toPx(), center.y - 3.6.dp.toPx()),
+                end = frontTire,
+                strokeWidth = 1.8.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            // Rider helmet
+            drawCircle(
+                color = Color.White,
+                radius = 2.1.dp.toPx(),
+                center = Offset(center.x - 0.6.dp.toPx(), center.y - 4.4.dp.toPx())
+            )
+        }
+
+        MapAvatarPointer.CAR -> {
+            // Top-down / profile sports car vector: body + cabin + wheels + headlights
+            val bodyW = 12.6.dp.toPx()
+            val bodyH = 7.4.dp.toPx()
+            val topLeft = Offset(center.x - bodyW / 2f, center.y - bodyH / 2f)
+            drawRoundRect(
+                color = accentColor,
+                topLeft = topLeft,
+                size = Size(bodyW, bodyH),
+                cornerRadius = CornerRadius(3.2.dp.toPx(), 3.2.dp.toPx())
+            )
+            // Windshield cabin
+            drawRoundRect(
+                color = Color(0xFF101412),
+                topLeft = Offset(center.x - 3.2.dp.toPx(), center.y - 2.3.dp.toPx()),
+                size = Size(6.4.dp.toPx(), 4.6.dp.toPx()),
+                cornerRadius = CornerRadius(1.8.dp.toPx(), 1.8.dp.toPx())
+            )
+            // Headlight dots
+            drawCircle(color = Color.White, radius = 1.2.dp.toPx(), center = Offset(center.x + 4.8.dp.toPx(), center.y - 2.0.dp.toPx()))
+            drawCircle(color = Color.White, radius = 1.2.dp.toPx(), center = Offset(center.x + 4.8.dp.toPx(), center.y + 2.0.dp.toPx()))
+        }
+
+        MapAvatarPointer.CYBER_ARROW -> {
+            // Rotated 3D Navigation Chevron inside the puck
+            val r = 6.5.dp.toPx()
+            val tip = Offset(center.x + cos(headingRad) * r, center.y + sin(headingRad) * r)
+            val backLeft = Offset(
+                center.x + cos(headingRad + 2.45f) * r,
+                center.y + sin(headingRad + 2.45f) * r
+            )
+            val backNotch = Offset(
+                center.x - cos(headingRad) * (r * 0.35f),
+                center.y - sin(headingRad) * (r * 0.35f)
+            )
+            val backRight = Offset(
+                center.x + cos(headingRad - 2.45f) * r,
+                center.y + sin(headingRad - 2.45f) * r
+            )
+            val arrowPath = Path().apply {
+                moveTo(tip.x, tip.y)
+                lineTo(backLeft.x, backLeft.y)
+                lineTo(backNotch.x, backNotch.y)
+                lineTo(backRight.x, backRight.y)
+                close()
+            }
+            drawPath(path = arrowPath, color = Color.White)
+        }
+    }
+}
+
 internal fun classifySegmentSpeedZoneColor(
     prev: GpsCoordinatePoint,
     curr: GpsCoordinatePoint,
     segmentIndex: Int,
     totalSegments: Int,
-    activityType: String
+    activityType: String,
+    avatarPointer: MapAvatarPointer? = null
 ): Color {
     val walkMax: Double
     val jogMax: Double
     val runMax: Double
-    when {
-        activityType.equals("Cycling", ignoreCase = true) -> {
-            walkMax = 12.0
-            jogMax = 20.0
-            runMax = 30.0
-        }
-        activityType.equals("Walking", ignoreCase = true) -> {
-            walkMax = 4.0
-            jogMax = 5.5
-            runMax = 7.0
-        }
-        else -> {
-            walkMax = 6.0
-            jogMax = 9.0
-            runMax = 14.0
+    if (avatarPointer != null) {
+        walkMax = avatarPointer.walkMaxKmh
+        jogMax = avatarPointer.jogMaxKmh
+        runMax = avatarPointer.runMaxKmh
+    } else {
+        when {
+            activityType.equals("Cycling", ignoreCase = true) -> {
+                walkMax = 12.0
+                jogMax = 20.0
+                runMax = 30.0
+            }
+            activityType.equals("Walking", ignoreCase = true) -> {
+                walkMax = 4.0
+                jogMax = 5.5
+                runMax = 7.0
+            }
+            else -> {
+                walkMax = 6.0
+                jogMax = 9.0
+                runMax = 14.0
+            }
         }
     }
 

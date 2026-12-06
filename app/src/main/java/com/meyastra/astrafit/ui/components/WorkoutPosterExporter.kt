@@ -50,17 +50,21 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,6 +91,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -95,12 +101,15 @@ import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
+
+private val PosterVideoSpeedPresets = listOf(0.2f, 0.5f, 0.6f, 0.8f, 1.0f, 1.5f, 2.0f)
 
 enum class PosterExportMediaMode {
     PHOTO_PNG,
@@ -118,6 +127,7 @@ data class WorkoutPosterPayload(
     val stepsCount: Long,
     val cadenceSpm: Int = 0,
     val caloriesKcal: Long = 0L,
+    val avatarPointer: MapAvatarPointer? = null,
     val points: List<GpsCoordinatePoint> = emptyList(),
     val timestampMs: Long = System.currentTimeMillis()
 )
@@ -541,6 +551,12 @@ object WorkoutPosterExporter {
             strokeCap = Paint.Cap.ROUND
         }
 
+        val effectiveAvatar = payload.avatarPointer ?: MapAvatarPointer.defaultForActivity(
+            activityType = payload.activityType,
+            avgSpeedKmh = payload.avgSpeedKmh,
+            stepsCount = payload.stepsCount
+        )
+
         var peakIdx = 0
         var peakSpd = 0.0
         var headX = mappedOffsets.first().first
@@ -555,7 +571,8 @@ object WorkoutPosterExporter {
                 curr = routePoints[i],
                 segmentIndex = i,
                 totalSegments = totalSegs,
-                activityType = payload.activityType
+                activityType = payload.activityType,
+                avatarPointer = effectiveAvatar
             )
             val spd = estimatePointSpeedKmh(routePoints[i - 1], routePoints[i], i, totalSegs, payload.activityType)
             if (spd > peakSpd) {
@@ -584,7 +601,8 @@ object WorkoutPosterExporter {
                 curr = routePoints[idx],
                 segmentIndex = idx,
                 totalSegments = totalSegs,
-                activityType = payload.activityType
+                activityType = payload.activityType,
+                avatarPointer = effectiveAvatar
             )
             val spd = estimatePointSpeedKmh(routePoints[idx - 1], routePoints[idx], idx, totalSegs, payload.activityType)
             if (spd > peakSpd) {
@@ -602,7 +620,7 @@ object WorkoutPosterExporter {
             canvas.drawLine(p0.first, p0.second, ix, iy, segPaint)
         }
 
-        // Start & Current/Finish 3D Pins + Peak Speed Trophy Pin
+        // Start & Current/Finish 3D Avatar Puck + Peak Speed Trophy Pin
         val startPt = mappedOffsets.first()
         val markerRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.parseColor("#0E1318")
@@ -612,14 +630,31 @@ object WorkoutPosterExporter {
         canvas.drawCircle(startPt.first, startPt.second, 18f, markerRingPaint)
         canvas.drawCircle(startPt.first, startPt.second, 10f, whitePaint)
 
-        // Pulsing halo around current moving head or finish pin
+        // Pulsing halo + 3D Avatar Marker Puck at current moving head or finish pin
+        val avatarColorInt = effectiveAvatar.accentColor.toArgb()
         val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accentColor.copy(alpha = 0.32f).toArgb()
+            color = effectiveAvatar.accentColor.copy(alpha = 0.34f).toArgb()
         }
-        canvas.drawCircle(headX, headY, 34f, haloPaint)
-        canvas.drawCircle(headX, headY, 21f, markerRingPaint)
-        canvas.drawCircle(headX, headY, 13f, dotPaint)
-        canvas.drawCircle(headX, headY, 5.5f, whitePaint)
+        val avatarRingStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = avatarColorInt
+            style = Paint.Style.STROKE
+            strokeWidth = 5f
+        }
+        val avatarTagTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = 13f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawCircle(headX, headY, 38f, haloPaint)
+        canvas.drawCircle(headX, headY, 26f, markerRingPaint)
+        canvas.drawCircle(headX, headY, 23f, avatarRingStrokePaint)
+        canvas.drawText(
+            if (isKhmer) effectiveAvatar.shortBadgeKm else effectiveAvatar.shortBadgeEn,
+            headX,
+            headY + 5f,
+            avatarTagTextPaint
+        )
 
         // Peak Speed Trophy Badge on Map
         val displayMaxKmh = maxOf(payload.maxSpeedKmh, peakSpd)
@@ -644,7 +679,13 @@ object WorkoutPosterExporter {
         // Floating Live Telemetry HUD above moving beacon during video replay frames
         if (clampedProgress < 0.98f) {
             val currentDist = payload.distanceKm * clampedProgress
-            val hudText = String.format(Locale.US, "%.2f km · %.1f km/h", currentDist, currentHeadSpeedKmh)
+            val hudText = String.format(
+                Locale.US,
+                "%s · %.2f km · %.1f km/h",
+                if (isKhmer) effectiveAvatar.labelKm else effectiveAvatar.labelEn,
+                currentDist,
+                currentHeadSpeedKmh
+            )
             val hudTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = android.graphics.Color.WHITE
                 textSize = 21f
@@ -926,8 +967,10 @@ object WorkoutPosterExporter {
     }
 
     /**
-     * Encodes an animated 4.0-second H.264 MP4 Video (720x960 @ 24fps) of the 3D Route Replay
-     * over the real map tiles using Android's built-in MediaCodec + MediaMuxer.
+     * Encodes an animated H.264 MP4 Video (720x960 @ 24fps) of the 3D Route Replay
+     * over the real map tiles using Android's built-in MediaCodec + MediaMuxer,
+     * scaled to the user's chosen [speedMultiplier] (0.2x slow-mo up to 2.0x fast replay)
+     * with exact deterministic frame presentation timestamps.
      */
     suspend fun encodeWorkoutReplayVideoMp4(
         context: Context,
@@ -935,22 +978,28 @@ object WorkoutPosterExporter {
         accentColor: Color,
         isKhmer: Boolean,
         mapStyle: MapTileStyle,
+        speedMultiplier: Float = 1.0f,
         onProgress: (Int) -> Unit = {}
     ): File? = withContext(Dispatchers.Default) {
         runCatching {
             preloadMapTilesForPayload(context, payload, mapStyle)
 
+            val clampedSpeed = speedMultiplier.coerceIn(0.2f, 2.0f)
+            val speedTag = String.format(Locale.US, "%.1fx", clampedSpeed).replace(".", "_")
             val postersDir = File(context.cacheDir, "posters").apply { mkdirs() }
             val safeName = payload.title.ifBlank { payload.activityType }
                 .replace(Regex("[^a-zA-Z0-9_-]"), "_")
                 .take(24)
-            val mp4File = File(postersDir, "AstraFit_3D_Replay_${safeName}.mp4")
+            val mp4File = File(postersDir, "AstraFit_3D_Replay_${safeName}_${speedTag}.mp4")
             if (mp4File.exists()) mp4File.delete()
 
             val videoW = 720
             val videoH = 960
             val fps = 24
-            val totalFrames = 96 // 4.0 seconds @ 24fps
+            val frameDurationUs = 1_000_000L / fps
+            // Base 1.0x duration = 4.0s (96 frames); 0.5x = 8.0s (192 frames); 0.2x = 12.0s (288 frames); 2.0x = 2.0s (48 frames)
+            val targetDurationSec = (4.0f / clampedSpeed).coerceIn(2.0f, 12.0f)
+            val totalFrames = (targetDurationSec * fps).roundToInt().coerceIn(48, 288)
 
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, videoW, videoH).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
@@ -968,6 +1017,7 @@ object WorkoutPosterExporter {
             val bufferInfo = MediaCodec.BufferInfo()
             var trackIndex = -1
             var muxerStarted = false
+            var encodedSampleIndex = 0L
 
             fun drainEncoder(endOfStream: Boolean) {
                 if (endOfStream) {
@@ -987,6 +1037,10 @@ object WorkoutPosterExporter {
                         val encodedData = encoder.getOutputBuffer(outIndex)
                         if (encodedData != null && bufferInfo.size > 0 && muxerStarted) {
                             if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                                // Enforce exact monotonic presentation timestamps at 24fps so the exported MP4
+                                // plays back at the exact selected speedMultiplier rather than CPU render speed.
+                                bufferInfo.presentationTimeUs = encodedSampleIndex * frameDurationUs
+                                encodedSampleIndex++
                                 encodedData.position(bufferInfo.offset)
                                 encodedData.limit(bufferInfo.offset + bufferInfo.size)
                                 muxer.writeSampleData(trackIndex, encodedData, bufferInfo)
@@ -1001,7 +1055,8 @@ object WorkoutPosterExporter {
             }
 
             try {
-                val activeDrawFrames = 78 // first 3.25s draws the route 0..100%, final 0.75s holds on 100%
+                // First 82% of frames draw the route progressively 0..100%; final 18% holds on 100% completion
+                val activeDrawFrames = (totalFrames * 0.82f).roundToInt().coerceAtLeast(24)
                 for (frameIdx in 0 until totalFrames) {
                     val progress = (frameIdx.toFloat() / activeDrawFrames.toFloat()).coerceIn(0.04f, 1.0f)
                     val frameBmp = renderPosterBitmap(
@@ -1194,6 +1249,7 @@ object WorkoutPosterExporter {
 fun WorkoutPosterPreviewDialog(
     payload: WorkoutPosterPayload,
     isKhmer: Boolean,
+    initialVideoSpeedMultiplier: Float = 1.0f,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1202,6 +1258,10 @@ fun WorkoutPosterPreviewDialog(
 
     var exportMode by remember { mutableStateOf(PosterExportMediaMode.PHOTO_PNG) }
     var selectedMapStyle by remember { mutableStateOf(MapTileStyle.STREET) }
+    var videoSpeedMultiplier by remember(initialVideoSpeedMultiplier) {
+        mutableFloatStateOf(initialVideoSpeedMultiplier.coerceIn(0.2f, 2.0f))
+    }
+    var showCustomVideoSpeedSlider by remember { mutableStateOf(false) }
     var loadedTileRevision by remember { mutableIntStateOf(0) }
     var isEncodingVideo by remember { mutableStateOf(false) }
     var encodingProgressPct by remember { mutableIntStateOf(0) }
@@ -1219,23 +1279,36 @@ fun WorkoutPosterPreviewDialog(
         }
     }
 
-    // Live animated progress when previewing Video (MP4) mode
-    val infiniteTransition = rememberInfiniteTransition(label = "videoPreviewLoop")
-    val animatedVideoProgress by infiniteTransition.animateFloat(
-        initialValue = 0.06f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "routeReplayLoop"
-    )
+    // Live speed-responsive progress loop when previewing Video (MP4) mode
+    var liveVideoProgress by remember { mutableFloatStateOf(0.06f) }
+    LaunchedEffect(exportMode, videoSpeedMultiplier) {
+        if (exportMode == PosterExportMediaMode.VIDEO_MP4) {
+            val tickMs = 70L
+            while (isActive) {
+                val clampedSpeed = videoSpeedMultiplier.coerceIn(0.2f, 2.0f)
+                val loopDurationSec = (4.0f / clampedSpeed).coerceIn(2.0f, 12.0f)
+                val stepDelta = (tickMs / 1000f) / (loopDurationSec * 0.84f)
+                val next = liveVideoProgress + stepDelta
+                if (next >= 1.16f) {
+                    liveVideoProgress = 0.06f
+                } else {
+                    liveVideoProgress = next
+                }
+                delay(tickMs)
+            }
+        } else {
+            liveVideoProgress = 1.0f
+        }
+    }
 
     val effectiveProgress = if (exportMode == PosterExportMediaMode.VIDEO_MP4) {
-        // Quantize to ~20 steps so bitmap preview updates smoothly without excessive GC
-        ((animatedVideoProgress * 22f).roundToInt() / 22f).coerceIn(0.06f, 1.0f)
+        liveVideoProgress.coerceIn(0.06f, 1.0f)
     } else {
         1.0f
+    }
+
+    val estimatedVideoDurationSec = remember(videoSpeedMultiplier) {
+        (4.0f / videoSpeedMultiplier.coerceIn(0.2f, 2.0f)).coerceIn(2.0f, 12.0f)
     }
 
     val posterBitmap = remember(
@@ -1244,7 +1317,7 @@ fun WorkoutPosterPreviewDialog(
         isKhmer,
         selectedMapStyle,
         loadedTileRevision,
-        effectiveProgress
+        ((effectiveProgress * 28f).roundToInt())
     ) {
         WorkoutPosterExporter.renderPosterBitmap(
             context = context,
@@ -1294,9 +1367,9 @@ fun WorkoutPosterPreviewDialog(
                         )
                         Text(
                             text = if (isKhmer) {
-                                "បង្ហាញផែនទី GPS ពិតប្រាកដ · រក្សាទុកចូល Gallery ឬ Share"
+                                "បង្ហាញផែនទី GPS ពិតប្រាកដ · កំណត់ល្បឿនវីដេអូ 0.2x–2.0x"
                             } else {
-                                "Real GPS Street/Satellite map · Save to Gallery or Share"
+                                "Real GPS map · Custom 0.2x–2.0x video speed · Save or Share"
                             },
                             color = Color(0xFF94A3B8),
                             fontSize = 11.sp
@@ -1370,7 +1443,149 @@ fun WorkoutPosterPreviewDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Video Replay Speed Control Bar (always accessible; tapping any speed activates Video MP4 mode!)
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White.copy(alpha = 0.06f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("poster_video_speed_selector_bar")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Speed,
+                                    contentDescription = null,
+                                    tint = Color(0xFFF59E0B),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = if (isKhmer) {
+                                        String.format(
+                                            Locale.US,
+                                            "ល្បឿនវីដេអូ · %.1fx (%.1fs)",
+                                            videoSpeedMultiplier,
+                                            estimatedVideoDurationSec
+                                        )
+                                    } else {
+                                        String.format(
+                                            Locale.US,
+                                            "VIDEO SPEED · %.1fx (%.1fs MP4)",
+                                            videoSpeedMultiplier,
+                                            estimatedVideoDurationSec
+                                        )
+                                    },
+                                    color = Color(0xFFE2E8F0),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.6.sp
+                                )
+                            }
+
+                            PosterChipButton(
+                                label = if (isKhmer) "កំណត់ផ្ទាល់ 0.2x–2.0x" else "Custom 0.2x–2.0x",
+                                selected = showCustomVideoSpeedSlider,
+                                activeColor = Color(0xFFF59E0B),
+                                tag = "poster_video_custom_speed_toggle",
+                                onClick = {
+                                    exportMode = PosterExportMediaMode.VIDEO_MP4
+                                    showCustomVideoSpeedSlider = !showCustomVideoSpeedSlider
+                                }
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            PosterVideoSpeedPresets.forEach { preset ->
+                                val isSelected = abs(videoSpeedMultiplier - preset) < 0.04f
+                                Surface(
+                                    onClick = {
+                                        exportMode = PosterExportMediaMode.VIDEO_MP4
+                                        videoSpeedMultiplier = preset
+                                        statusBannerMessage = null
+                                    },
+                                    shape = RoundedCornerShape(50),
+                                    color = if (isSelected) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.10f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag(
+                                            "poster_video_speed_${
+                                                String.format(Locale.US, "%.1f", preset).replace(".", "_")
+                                            }"
+                                        )
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(vertical = 5.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = String.format(Locale.US, "%.1fx", preset),
+                                            color = if (isSelected) Color(0xFF111518) else Color.White,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (showCustomVideoSpeedSlider) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "0.2x",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Slider(
+                                    value = videoSpeedMultiplier.coerceIn(0.2f, 2.0f),
+                                    onValueChange = { raw ->
+                                        exportMode = PosterExportMediaMode.VIDEO_MP4
+                                        videoSpeedMultiplier = ((raw * 10f).roundToInt() / 10f).coerceIn(0.2f, 2.0f)
+                                    },
+                                    valueRange = 0.2f..2.0f,
+                                    steps = 17,
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = Color(0xFFF59E0B),
+                                        activeTrackColor = Color(0xFFF59E0B)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = 8.dp)
+                                        .testTag("poster_video_custom_speed_slider")
+                                )
+                                Text(
+                                    text = "2.0x",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
 
                 // 3:4 Poster / Live Video Replay Preview Viewport
                 Box(
@@ -1407,7 +1622,12 @@ fun WorkoutPosterPreviewDialog(
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = if (isKhmer) "កំពុងចាក់វីដេអូ 3D MP4" else "3D VIDEO REPLAY (MP4)",
+                                    text = String.format(
+                                        Locale.US,
+                                        if (isKhmer) "វីដេអូ 3D · %.1fx (%.1fs)" else "3D VIDEO · %.1fx (%.1fs)",
+                                        videoSpeedMultiplier,
+                                        estimatedVideoDurationSec
+                                    ),
                                     color = Color(0xFF111518),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.ExtraBold
@@ -1438,9 +1658,19 @@ fun WorkoutPosterPreviewDialog(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = if (isKhmer) {
-                                    "កំពុងបង្កើតវីដេអូ 3D MP4... $encodingProgressPct%"
+                                    String.format(
+                                        Locale.US,
+                                        "កំពុងបង្កើតវីដេអូ 3D MP4 (%.1fx)... %d%%",
+                                        videoSpeedMultiplier,
+                                        encodingProgressPct
+                                    )
                                 } else {
-                                    "Rendering 3D Route Replay MP4 Video... $encodingProgressPct%"
+                                    String.format(
+                                        Locale.US,
+                                        "Rendering 3D Replay MP4 Video (%.1fx)... %d%%",
+                                        videoSpeedMultiplier,
+                                        encodingProgressPct
+                                    )
                                 },
                                 color = Color(0xFFF59E0B),
                                 fontSize = 11.sp,
@@ -1507,13 +1737,18 @@ fun WorkoutPosterPreviewDialog(
                                         accentColor = palette.accent,
                                         isKhmer = isKhmer,
                                         mapStyle = selectedMapStyle,
+                                        speedMultiplier = videoSpeedMultiplier,
                                         onProgress = { pct -> encodingProgressPct = pct }
                                     )
                                     isEncodingVideo = false
                                     if (mp4File != null) {
                                         val ok = WorkoutPosterExporter.saveVideoToGallery(context, mp4File, payload)
                                         statusBannerMessage = if (ok) {
-                                            if (isKhmer) "បានរក្សាទុកវីដេអូ 3D MP4 ចូលក្នុង Gallery!" else "Saved 3D Replay Video (MP4) to Gallery (Movies/AstraFit)"
+                                            if (isKhmer) {
+                                                String.format(Locale.US, "បានរក្សាទុកវីដេអូ 3D MP4 (%.1fx) ចូលក្នុង Gallery!", videoSpeedMultiplier)
+                                            } else {
+                                                String.format(Locale.US, "Saved 3D Replay Video (%.1fx MP4) to Gallery (Movies/AstraFit)", videoSpeedMultiplier)
+                                            }
                                         } else {
                                             if (isKhmer) "បានបង្កើតវីដេអូ MP4 រួចរាល់" else "MP4 Video ready to share"
                                         }
@@ -1580,6 +1815,7 @@ fun WorkoutPosterPreviewDialog(
                                         accentColor = palette.accent,
                                         isKhmer = isKhmer,
                                         mapStyle = selectedMapStyle,
+                                        speedMultiplier = videoSpeedMultiplier,
                                         onProgress = { pct -> encodingProgressPct = pct }
                                     )
                                     isEncodingVideo = false

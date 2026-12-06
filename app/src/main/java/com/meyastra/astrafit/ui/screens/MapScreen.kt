@@ -44,15 +44,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DirectionsBike
+import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.material.icons.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Navigation
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -63,6 +66,7 @@ import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.TwoWheeler
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -103,6 +107,7 @@ import androidx.core.content.ContextCompat
 import com.meyastra.astrafit.data.models.WorkoutSession
 import com.meyastra.astrafit.tracking.RouteCodec
 import com.meyastra.astrafit.ui.components.LivePulseDot
+import com.meyastra.astrafit.ui.components.MapAvatarPointer
 import com.meyastra.astrafit.ui.components.MapTileStyle
 import com.meyastra.astrafit.ui.components.NativeInteractiveStreetMap
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
@@ -336,6 +341,13 @@ fun MapScreen(
                 .testTag("native_street_map_container")
         ) {
             val activeMapActivity = displayedSavedWorkout?.activityType ?: liveSession.activityType
+            val defaultPointer = remember(activeMapActivity, displayAvgSpeedKmh, displaySteps) {
+                MapAvatarPointer.defaultForActivity(activeMapActivity, displayAvgSpeedKmh, displaySteps)
+            }
+            var customAvatarOverride by remember(selectedHistoryWorkoutId, displayedSavedWorkout?.id) {
+                mutableStateOf<MapAvatarPointer?>(null)
+            }
+            val activeAvatarPointer = customAvatarOverride ?: defaultPointer
             val routeMilestones = remember(activePoints, activeMapActivity) {
                 computeRouteMilestones(activePoints, activeMapActivity)
             }
@@ -368,9 +380,11 @@ fun MapScreen(
                         stepsCount = posterSteps,
                         cadenceSpm = liveSession.currentCadenceSpm,
                         points = activePoints,
-                        timestampMs = posterTimestamp
+                        timestampMs = posterTimestamp,
+                        avatarPointer = activeAvatarPointer
                     ),
                     isKhmer = isKhmer,
+                    initialVideoSpeedMultiplier = replaySpeedMultiplier,
                     onDismiss = { showPosterDialog = false }
                 )
             }
@@ -385,6 +399,7 @@ fun MapScreen(
                 replayRouteTrigger = replayRouteTrigger,
                 replaySpeedMultiplier = replaySpeedMultiplier,
                 activityType = activeMapActivity,
+                avatarPointer = activeAvatarPointer,
                 enableSpeedHeatmap = enableSpeedHeatmap,
                 is3DMode = is3DMapMode,
                 enableFlyoverCamera = enableFlyoverCamera,
@@ -804,24 +819,25 @@ fun MapScreen(
                             },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val routeIcon = when (
-                            (displayedSavedWorkout?.activityType ?: liveSession.activityType).lowercase()
-                        ) {
-                            "cycling" -> Icons.Outlined.DirectionsBike
-                            "walking" -> Icons.Outlined.DirectionsWalk
-                            else -> Icons.Outlined.DirectionsRun
+                        val routeIcon = when (activeAvatarPointer) {
+                            MapAvatarPointer.RUNNER -> Icons.Outlined.DirectionsRun
+                            MapAvatarPointer.WALKER -> Icons.Outlined.DirectionsWalk
+                            MapAvatarPointer.CYCLIST -> Icons.Outlined.DirectionsBike
+                            MapAvatarPointer.MOTORBIKE -> Icons.Outlined.TwoWheeler
+                            MapAvatarPointer.CAR -> Icons.Outlined.DirectionsCar
+                            MapAvatarPointer.CYBER_ARROW -> Icons.Outlined.Navigation
                         }
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(CircleShape)
-                                .background(palette.accent),
+                                .background(activeAvatarPointer.accentColor),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = routeIcon,
-                                contentDescription = null,
-                                tint = palette.onAccent,
+                                contentDescription = activeAvatarPointer.displayLabel(isKhmer),
+                                tint = Color.White,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -832,11 +848,11 @@ fun MapScreen(
                             Text(
                                 text = when {
                                     inspectingHistory && selectedHistoryWorkout != null ->
-                                        "SAVED ${selectedHistoryWorkout.activityType.uppercase()} ROUTE"
+                                        "SAVED ${activeAvatarPointer.englishLabel.uppercase()} ROUTE"
                                     liveSession.trackerState == ActiveTrackerState.RUNNING ->
-                                        if (liveSession.isAutoPaused) "AUTO-PAUSED" else "BACKGROUND GPS ACTIVE"
+                                        if (liveSession.isAutoPaused) "AUTO-PAUSED" else "LIVE GPS · ${activeAvatarPointer.englishLabel.uppercase()}"
                                     displayedSavedWorkout != null ->
-                                        "LAST ${displayedSavedWorkout.activityType.uppercase()} ROUTE"
+                                        "LAST ${activeAvatarPointer.englishLabel.uppercase()} ROUTE"
                                     else -> strings.mapRouteSummaryTitle
                                 },
                                 color = secondary,
@@ -897,14 +913,29 @@ fun MapScreen(
                                             modifier = Modifier.size(12.dp)
                                         )
                                         Spacer(modifier = Modifier.width(3.dp))
-                                        Text(
-                                            text = String.format(
+                                        val telemetrySummaryLine = if (
+                                            activeAvatarPointer.isMotorized ||
+                                            (displaySteps <= 40L && displayAvgSpeedKmh >= 20.0)
+                                        ) {
+                                            val peakKmh = maxOf(routeMilestones.peakSpeedKmh, displayAvgSpeedKmh)
+                                            String.format(
+                                                Locale.US,
+                                                "%.2f km · %.1f km/h · Max %.1f km/h",
+                                                displayDistanceKm,
+                                                displayAvgSpeedKmh,
+                                                peakKmh
+                                            )
+                                        } else {
+                                            String.format(
                                                 Locale.US,
                                                 "%.2f km · %.1f km/h · %d steps",
                                                 displayDistanceKm,
                                                 displayAvgSpeedKmh,
                                                 displaySteps
-                                            ),
+                                            )
+                                        }
+                                        Text(
+                                            text = telemetrySummaryLine,
                                             color = text,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
@@ -938,16 +969,32 @@ fun MapScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 152.dp)
+                                .heightIn(max = 176.dp)
                                 .nestedScroll(pullDownToCollapseConnection)
                                 .verticalScroll(sheetScrollState)
                                 .testTag("map_sheet_scrollable_body")
                         ) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            MapAvatarPointerSelectorBar(
+                                selectedPointer = activeAvatarPointer,
+                                isKhmer = isKhmer,
+                                textColor = text,
+                                secondaryColor = secondary,
+                                onSelectPointer = { chosen ->
+                                    customAvatarOverride = chosen
+                                    if (activePoints.size >= 2 && (inspectingHistory || liveSession.trackerState == ActiveTrackerState.IDLE)) {
+                                        replayRouteTrigger++
+                                    }
+                                }
+                            )
+
                             // 4-Zone Speed Heatmap Legend & Toggle (visible whenever a route polyline is on the map)
                             if (activePoints.size >= 2) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 SpeedHeatmapLegendBar(
                                     enabled = enableSpeedHeatmap,
+                                    avatarPointer = activeAvatarPointer,
+                                    isKhmer = isKhmer,
                                     textColor = text,
                                     secondaryColor = secondary,
                                     onToggle = { enableSpeedHeatmap = !enableSpeedHeatmap }
@@ -1037,7 +1084,10 @@ fun MapScreen(
                         },
                         label = "mapTrackerButtons"
                     ) { mode ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             when (mode) {
                                 "HISTORY" -> {
                                     Button(
@@ -1049,6 +1099,7 @@ fun MapScreen(
                                             containerColor = palette.accent,
                                             contentColor = palette.onAccent
                                         ),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                                         shape = RoundedCornerShape(18.dp),
                                         modifier = Modifier
                                             .weight(1f)
@@ -1060,43 +1111,39 @@ fun MapScreen(
                                         Text(
                                             text = "${strings.mapReplayTrackBtn} (${String.format(Locale.US, "%.1fx", replaySpeedMultiplier)})",
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp
+                                            fontSize = 13.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
 
                                     if (selectedHistoryWorkout != null) {
-                                        OutlinedButton(
-                                            onClick = { showPosterDialog = true },
-                                            shape = RoundedCornerShape(18.dp),
-                                            modifier = Modifier
-                                                .height(48.dp)
-                                                .testTag("map_share_poster_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.PhotoCamera,
-                                                contentDescription = "3D Photo or Video MP4",
-                                                tint = text,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                        OutlinedButton(
-                                            onClick = { onShareWorkoutGpx(selectedHistoryWorkout) },
-                                            shape = RoundedCornerShape(18.dp),
-                                            modifier = Modifier
-                                                .height(48.dp)
-                                                .testTag("map_share_gpx_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Share,
-                                                contentDescription = "Share GPX",
-                                                tint = text,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
+                                        MapCompactActionIconButton(
+                                            icon = Icons.Outlined.PhotoCamera,
+                                            contentDescription = "3D Photo or Video MP4",
+                                            tint = text,
+                                            borderColor = secondary.copy(alpha = 0.35f),
+                                            tag = "map_share_poster_button",
+                                            onClick = { showPosterDialog = true }
+                                        )
+                                        MapCompactActionIconButton(
+                                            icon = Icons.Outlined.Share,
+                                            contentDescription = "Share GPX",
+                                            tint = text,
+                                            borderColor = secondary.copy(alpha = 0.35f),
+                                            tag = "map_share_gpx_button",
+                                            onClick = { onShareWorkoutGpx(selectedHistoryWorkout) }
+                                        )
                                     }
                                 }
 
                                 ActiveTrackerState.IDLE.name -> {
+                                    val hasSavedActions = displayedSavedWorkout != null && activePoints.size >= 2
+                                    val primaryStartLabel = if (hasSavedActions && isKhmer) {
+                                        "ចាប់ផ្តើម GPS"
+                                    } else {
+                                        strings.mapStartGpsBtn
+                                    }
                                     Button(
                                         onClick = {
                                             if (hasLocationPermission) {
@@ -1109,6 +1156,7 @@ fun MapScreen(
                                             containerColor = palette.accent,
                                             contentColor = palette.onAccent
                                         ),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                                         shape = RoundedCornerShape(18.dp),
                                         modifier = Modifier
                                             .weight(1f)
@@ -1117,55 +1165,43 @@ fun MapScreen(
                                     ) {
                                         Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text(strings.mapStartGpsBtn, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(
+                                            text = primaryStartLabel,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
 
-                                    if (displayedSavedWorkout != null && activePoints.size >= 2) {
-                                        OutlinedButton(
+                                    if (hasSavedActions && displayedSavedWorkout != null) {
+                                        MapCompactActionIconButton(
+                                            icon = Icons.Outlined.Replay,
+                                            contentDescription = "Replay route",
+                                            tint = text,
+                                            borderColor = secondary.copy(alpha = 0.35f),
+                                            tag = "map_replay_last_route_button",
                                             onClick = {
                                                 is3DMapMode = true
                                                 replayRouteTrigger++
-                                            },
-                                            shape = RoundedCornerShape(18.dp),
-                                            modifier = Modifier
-                                                .height(48.dp)
-                                                .testTag("map_replay_last_route_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Replay,
-                                                contentDescription = "Replay route",
-                                                tint = text,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                        OutlinedButton(
-                                            onClick = { showPosterDialog = true },
-                                            shape = RoundedCornerShape(18.dp),
-                                            modifier = Modifier
-                                                .height(48.dp)
-                                                .testTag("map_share_poster_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.PhotoCamera,
-                                                contentDescription = "3D Photo or Video MP4",
-                                                tint = text,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                        OutlinedButton(
-                                            onClick = { onShareWorkoutGpx(displayedSavedWorkout) },
-                                            shape = RoundedCornerShape(18.dp),
-                                            modifier = Modifier
-                                                .height(48.dp)
-                                                .testTag("map_share_last_gpx_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Share,
-                                                contentDescription = "Share GPX route",
-                                                tint = text,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
+                                            }
+                                        )
+                                        MapCompactActionIconButton(
+                                            icon = Icons.Outlined.PhotoCamera,
+                                            contentDescription = "3D Photo or Video MP4",
+                                            tint = text,
+                                            borderColor = secondary.copy(alpha = 0.35f),
+                                            tag = "map_share_poster_button",
+                                            onClick = { showPosterDialog = true }
+                                        )
+                                        MapCompactActionIconButton(
+                                            icon = Icons.Outlined.Share,
+                                            contentDescription = "Share GPX route",
+                                            tint = text,
+                                            borderColor = secondary.copy(alpha = 0.35f),
+                                            tag = "map_share_last_gpx_button",
+                                            onClick = { onShareWorkoutGpx(displayedSavedWorkout) }
+                                        )
                                     }
                                 }
 
@@ -1573,12 +1609,33 @@ private fun RouteReplaySpeedSelector(
 @Composable
 fun SpeedHeatmapLegendBar(
     enabled: Boolean,
+    avatarPointer: MapAvatarPointer = MapAvatarPointer.RUNNER,
+    isKhmer: Boolean = false,
     textColor: Color,
     secondaryColor: Color,
     onToggle: () -> Unit
 ) {
     val palette = LocalAstraPalette.current
     val strings = LocalAstraStrings.current
+
+    val (zone1Label, zone2Label, zone3Label, zone4Label) = when {
+        avatarPointer.isMotorized -> if (isKhmer) {
+            listOf("យឺត", "ធម្មតា", "លឿន", "លឿនបំផុត")
+        } else {
+            listOf("Slow", "Cruise", "Fast", "Max")
+        }
+        avatarPointer == MapAvatarPointer.CYCLIST -> if (isKhmer) {
+            listOf("ធាក់ស្រាល", "ធម្មតា", "លឿន", "ស្ព្រីន")
+        } else {
+            listOf("Easy", "Cruise", "Tempo", "Sprint")
+        }
+        else -> listOf(
+            strings.mapZoneWalk,
+            strings.mapZoneJog,
+            strings.mapZoneRun,
+            strings.mapZoneSprint
+        )
+    }
 
     Surface(
         onClick = onToggle,
@@ -1599,10 +1656,10 @@ fun SpeedHeatmapLegendBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                HeatmapZoneLegendChip(color = HeatmapWalkBlue, label = strings.mapZoneWalk, textColor = textColor)
-                HeatmapZoneLegendChip(color = HeatmapJogGreen, label = strings.mapZoneJog, textColor = textColor)
-                HeatmapZoneLegendChip(color = HeatmapRunOrange, label = strings.mapZoneRun, textColor = textColor)
-                HeatmapZoneLegendChip(color = HeatmapSprintRed, label = strings.mapZoneSprint, textColor = textColor)
+                HeatmapZoneLegendChip(color = HeatmapWalkBlue, label = zone1Label, textColor = textColor)
+                HeatmapZoneLegendChip(color = HeatmapJogGreen, label = zone2Label, textColor = textColor)
+                HeatmapZoneLegendChip(color = HeatmapRunOrange, label = zone3Label, textColor = textColor)
+                HeatmapZoneLegendChip(color = HeatmapSprintRed, label = zone4Label, textColor = textColor)
             }
 
             Surface(
@@ -1641,6 +1698,138 @@ private fun HeatmapZoneLegendChip(
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold
         )
+    }
+}
+
+@Composable
+private fun MapCompactActionIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    tint: Color,
+    borderColor: Color,
+    tag: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = Color.Transparent,
+        modifier = Modifier
+            .size(width = 44.dp, height = 48.dp)
+            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .testTag(tag)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MapAvatarPointerSelectorBar(
+    selectedPointer: MapAvatarPointer,
+    isKhmer: Boolean,
+    textColor: Color,
+    secondaryColor: Color,
+    onSelectPointer: (MapAvatarPointer) -> Unit
+) {
+    val palette = LocalAstraPalette.current
+    val scrollState = rememberScrollState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("map_avatar_pointer_selector_bar")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(selectedPointer.accentColor)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (isKhmer) "រូបសញ្ញាទីតាំង GPS · SELF POINTER" else "CUSTOM GPS POINTER · AVATAR",
+                    color = secondaryColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+            }
+
+            Text(
+                text = if (selectedPointer.isMotorized) {
+                    if (isKhmer) "តំបន់ល្បឿនយានយន្តស្វ័យប្រវត្តិ" else "Vehicle Speed Zones"
+                } else {
+                    selectedPointer.displayLabel(isKhmer)
+                },
+                color = selectedPointer.accentColor,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(scrollState),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MapAvatarPointer.entries.forEach { pointer ->
+                val isSelected = pointer == selectedPointer
+                val icon = when (pointer) {
+                    MapAvatarPointer.RUNNER -> Icons.Outlined.DirectionsRun
+                    MapAvatarPointer.WALKER -> Icons.Outlined.DirectionsWalk
+                    MapAvatarPointer.CYCLIST -> Icons.Outlined.DirectionsBike
+                    MapAvatarPointer.MOTORBIKE -> Icons.Outlined.TwoWheeler
+                    MapAvatarPointer.CAR -> Icons.Outlined.DirectionsCar
+                    MapAvatarPointer.CYBER_ARROW -> Icons.Outlined.Navigation
+                }
+                Surface(
+                    onClick = { onSelectPointer(pointer) },
+                    shape = RoundedCornerShape(50),
+                    color = if (isSelected) pointer.accentColor else palette.surfaceVariant,
+                    modifier = Modifier.testTag("map_avatar_chip_${pointer.id}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = pointer.displayLabel(isKhmer),
+                            tint = if (isSelected) Color.White else pointer.accentColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = pointer.displayLabel(isKhmer),
+                            color = if (isSelected) Color.White else textColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

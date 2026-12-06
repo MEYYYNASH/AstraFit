@@ -77,13 +77,16 @@ fun WorkoutSummaryScreen(
     val isKhmer = strings.language == AstraLanguage.KHMER
     val dateLabel = SimpleDateFormat("EEE, MMM d · HH:mm", Locale.US).format(Date(summary.endTimeMs))
     var showPosterModal by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var summaryReplayTrigger by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var summaryReplaySpeed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0.6f) }
 
     if (showPosterModal) {
-        val avgSpm = if (summary.activeDurationSeconds >= 10L && summary.stepsCount > 0L) {
-            ((summary.stepsCount * 60.0) / summary.activeDurationSeconds.toDouble()).toInt().coerceIn(0, 220)
+        val rawSpm = if (summary.activeDurationSeconds >= 10L && summary.stepsCount > 0L) {
+            ((summary.stepsCount * 60.0) / summary.activeDurationSeconds.toDouble()).toInt()
         } else {
             0
         }
+        val avgSpm = if (rawSpm in 55..220) rawSpm else 0
         WorkoutPosterPreviewDialog(
             payload = WorkoutPosterPayload(
                 title = summary.title,
@@ -95,10 +98,12 @@ fun WorkoutSummaryScreen(
                 paceLabel = SpeedCalculator.formatPaceSeconds(summary.averagePaceSecondsPerKm, settings.paceUnit),
                 stepsCount = summary.stepsCount,
                 cadenceSpm = avgSpm,
+                caloriesKcal = summary.caloriesKcal,
                 points = summary.routePoints,
                 timestampMs = summary.endTimeMs
             ),
             isKhmer = isKhmer,
+            initialVideoSpeedMultiplier = summaryReplaySpeed,
             onDismiss = { showPosterModal = false }
         )
     }
@@ -306,9 +311,6 @@ fun WorkoutSummaryScreen(
 
         // Route Map (if GPS points recorded) with 0.2x - 1.0x Replay Speed Control
         if (summary.routePoints.isNotEmpty()) {
-            var summaryReplayTrigger by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-            var summaryReplaySpeed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0.6f) }
-
             Spacer(modifier = Modifier.height(14.dp))
             Card(
                 colors = CardDefaults.cardColors(containerColor = card),
