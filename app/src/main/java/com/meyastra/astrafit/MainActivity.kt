@@ -424,7 +424,19 @@ fun AstraFitAuthenticatedApp(
                                 textColor = textColor,
                                 secondaryColor = secondary,
                                 onSelectTab = { selectedTab = it },
-                                onQuickActionClick = { showQuickLogSheet = true }
+                                onQuickActionClick = { showQuickLogSheet = true },
+                                liveSession = liveSession,
+                                speedUnit = speedSettings.speedUnit,
+                                onTogglePauseResume = {
+                                    if (liveSession.trackerState == com.meyastra.astrafit.viewmodel.ActiveTrackerState.RUNNING) {
+                                        viewModel.pauseGpsWorkout(context)
+                                    } else if (liveSession.trackerState == com.meyastra.astrafit.viewmodel.ActiveTrackerState.PAUSED) {
+                                        viewModel.resumeGpsWorkout(context, true)
+                                    }
+                                },
+                                onOpenLiveWorkout = {
+                                    selectedTab = AppTab.ACTIVITY
+                                }
                             )
                         }
                     }

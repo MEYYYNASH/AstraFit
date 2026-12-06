@@ -1,28 +1,35 @@
 package com.meyastra.astrafit.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,11 +37,13 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationRail
@@ -42,21 +51,30 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.meyastra.astrafit.domain.calculator.SpeedCalculator
+import com.meyastra.astrafit.domain.model.SpeedUnit
 import com.meyastra.astrafit.ui.i18n.AstraStrings
 import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
+import com.meyastra.astrafit.viewmodel.ActiveTrackerState
+import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
+import java.util.Locale
 
 enum class AppTab(
     val label: String,
@@ -78,6 +96,15 @@ enum class AppTab(
     }
 }
 
+/**
+ * Dynamic Island Navigation Bar:
+ * 1. Morphing Active Tab Pill: Active tab expands horizontally with spring physics to display
+ *    both its icon and localized title inside a glowing accent capsule, while inactive tabs
+ *    remain compact icon targets.
+ * 2. Live Telemetry Dynamic Island Expansion: Whenever a GPS workout is RUNNING or PAUSED,
+ *    the island smoothly expands vertically to reveal a live workout telemetry bar (pulsing status dot,
+ *    speed, distance, elapsed time, and 1-tap Pause/Resume + Map jump) right inside the floating island.
+ */
 @Composable
 fun AstraFitBottomNavigation(
     selectedTab: AppTab,
@@ -86,120 +113,211 @@ fun AstraFitBottomNavigation(
     textColor: Color,
     secondaryColor: Color,
     onSelectTab: (AppTab) -> Unit,
-    onQuickActionClick: (() -> Unit)? = null
+    onQuickActionClick: (() -> Unit)? = null,
+    liveSession: LiveGpsSessionState? = null,
+    speedUnit: SpeedUnit = SpeedUnit.KMH,
+    onTogglePauseResume: (() -> Unit)? = null,
+    onOpenLiveWorkout: (() -> Unit)? = null
 ) {
     val palette = LocalAstraPalette.current
     val strings = LocalAstraStrings.current
     val reducedMotion = rememberReducedMotion()
     val capsuleColor = palette.capsuleBg
     val tabs = AppTab.entries
-    val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
+
+    val isWorkoutActive = liveSession != null && liveSession.trackerState != ActiveTrackerState.IDLE
+    val isWorkoutRunning = liveSession?.trackerState == ActiveTrackerState.RUNNING
+
+    val islandCornerRadius by animateDpAsState(
+        targetValue = if (isWorkoutActive) 30.dp else 36.dp,
+        animationSpec = if (reducedMotion) snap() else spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "dynamicIslandCornerRadius"
+    )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag("dynamic_island_nav_container"),
         contentAlignment = Alignment.Center
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.Center,
             modifier = Modifier.fillMaxWidth()
         ) {
-            // Floating dark bottom bar with spring-sliding lime pill under active icon
+            // Main Morphing Dynamic Island Capsule
             Surface(
-                shape = RoundedCornerShape(50),
+                shape = RoundedCornerShape(islandCornerRadius),
                 color = capsuleColor,
-                shadowElevation = 12.dp,
+                shadowElevation = 16.dp,
                 modifier = Modifier
                     .weight(1f)
-                    .height(64.dp)
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.16f),
+                                palette.accent.copy(alpha = if (isWorkoutActive) 0.35f else 0.10f)
+                            )
+                        ),
+                        shape = RoundedCornerShape(islandCornerRadius)
+                    )
+                    .animateContentSize(
+                        animationSpec = if (reducedMotion) snap() else spring(
+                            dampingRatio = 0.76f,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    )
+                    .testTag("dynamic_island_surface")
             ) {
-                BoxWithConstraints(
+                Column(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .padding(horizontal = 6.dp, vertical = 6.dp)
                 ) {
-                    val slotWidth = maxWidth / tabs.size
-                    val pillTargetOffset = slotWidth * selectedIndex
-                    val pillOffset by animateDpAsState(
-                        targetValue = pillTargetOffset,
-                        animationSpec = if (reducedMotion) snap() else spring(
-                            dampingRatio = 0.72f,
-                            stiffness = Spring.StiffnessMediumLow
-                        ),
-                        label = "slidingLimePillOffset"
-                    )
+                    // Top Tier of Dynamic Island: Live Workout Telemetry Strip (expands when workout is RUNNING or PAUSED)
+                    AnimatedVisibility(
+                        visible = isWorkoutActive && liveSession != null,
+                        enter = expandVertically(
+                            animationSpec = spring(
+                                dampingRatio = 0.78f,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        ) + fadeIn(tween(180)),
+                        exit = shrinkVertically(tween(160)) + fadeOut(tween(140))
+                    ) {
+                        if (liveSession != null) {
+                            DynamicIslandLiveTelemetryBar(
+                                liveSession = liveSession,
+                                isRunning = isWorkoutRunning,
+                                speedUnit = speedUnit,
+                                accentColor = palette.accent,
+                                onAccentColor = palette.onAccent,
+                                onTogglePauseResume = onTogglePauseResume,
+                                onOpenLiveWorkout = onOpenLiveWorkout
+                            )
+                        }
+                    }
 
-                    // Sliding theme accent pill indicator
-                    Box(
-                        modifier = Modifier
-                            .offset(x = pillOffset)
-                            .width(slotWidth)
-                            .fillMaxHeight()
-                            .padding(horizontal = 2.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(palette.accent)
-                    )
-
-                    // Thin line tab icons
+                    // Bottom Tier of Dynamic Island: Morphing 5-Tab Navigation Row
                     Row(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         tabs.forEach { tab ->
                             val isSelected = tab == selectedTab
-                            val iconTint by animateColorAsState(
-                                targetValue = if (isSelected) palette.onAccent else palette.capsuleUnselectedIcon,
-                                animationSpec = if (reducedMotion) snap() else tween(200),
-                                label = "navIconTint"
-                            )
-                            val iconScale by animateFloatAsState(
-                                targetValue = if (isSelected) 1.08f else 1f,
+                            val tabTitle = tab.localizedLabel(strings)
+                            val interactionSource = remember { MutableInteractionSource() }
+                            val isPressed by interactionSource.collectIsPressedAsState()
+
+                            val itemScale by animateFloatAsState(
+                                targetValue = when {
+                                    !reducedMotion && isPressed -> 0.92f
+                                    isSelected -> 1.0f
+                                    else -> 0.96f
+                                },
                                 animationSpec = if (reducedMotion) snap() else spring(
                                     dampingRatio = Spring.DampingRatioMediumBouncy,
                                     stiffness = Spring.StiffnessMedium
                                 ),
-                                label = "navIconScale"
+                                label = "islandTabScale"
+                            )
+
+                            val pillBgColor by animateColorAsState(
+                                targetValue = if (isSelected) palette.accent else Color.Transparent,
+                                animationSpec = if (reducedMotion) snap() else tween(220),
+                                label = "islandPillBg"
+                            )
+
+                            val contentTint by animateColorAsState(
+                                targetValue = if (isSelected) palette.onAccent else palette.capsuleUnselectedIcon,
+                                animationSpec = if (reducedMotion) snap() else tween(200),
+                                label = "islandIconTint"
                             )
 
                             Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
+                                    .graphicsLayer {
+                                        scaleX = itemScale
+                                        scaleY = itemScale
+                                    }
+                                    .minimumInteractiveComponentSize()
+                                    .height(46.dp)
                                     .clip(RoundedCornerShape(50))
+                                    .background(pillBgColor)
                                     .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
+                                        interactionSource = interactionSource,
                                         indication = null,
                                         onClick = { onSelectTab(tab) }
+                                    )
+                                    .padding(
+                                        horizontal = if (isSelected) 14.dp else 11.dp,
+                                        vertical = 8.dp
+                                    )
+                                    .animateContentSize(
+                                        animationSpec = if (reducedMotion) snap() else spring(
+                                            dampingRatio = 0.74f,
+                                            stiffness = Spring.StiffnessMediumLow
+                                        )
                                     )
                                     .testTag(tab.tag),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = tab.label,
-                                    tint = iconTint,
-                                    modifier = Modifier
-                                        .size(23.dp)
-                                        .graphicsLayer {
-                                            scaleX = iconScale
-                                            scaleY = iconScale
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = tabTitle,
+                                        tint = contentTint,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+
+                                    AnimatedVisibility(
+                                        visible = isSelected,
+                                        enter = expandHorizontally(
+                                            animationSpec = spring(
+                                                dampingRatio = 0.75f,
+                                                stiffness = Spring.StiffnessMediumLow
+                                            )
+                                        ) + fadeIn(tween(180)),
+                                        exit = shrinkHorizontally(tween(140)) + fadeOut(tween(100))
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = tabTitle,
+                                                color = contentTint,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
                                         }
-                                )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
 
+            // Dynamic Island Quick-Action Satellite (+ Button)
             if (onQuickActionClick != null) {
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 val fabInteraction = remember { MutableInteractionSource() }
                 val fabPressed by fabInteraction.collectIsPressedAsState()
                 val fabScale by animateFloatAsState(
-                    targetValue = if (!reducedMotion && fabPressed) 0.90f else 1f,
+                    targetValue = if (!reducedMotion && fabPressed) 0.88f else 1f,
                     animationSpec = if (reducedMotion) snap() else spring(
                         dampingRatio = Spring.DampingRatioMediumBouncy,
                         stiffness = Spring.StiffnessMedium
@@ -212,13 +330,18 @@ fun AstraFitBottomNavigation(
                     interactionSource = fabInteraction,
                     shape = CircleShape,
                     color = palette.accent,
-                    shadowElevation = 10.dp,
+                    shadowElevation = 14.dp,
                     modifier = Modifier
-                        .size(60.dp)
+                        .size(58.dp)
                         .graphicsLayer {
                             scaleX = fabScale
                             scaleY = fabScale
                         }
+                        .border(
+                            width = 1.dp,
+                            color = Color.White.copy(alpha = 0.25f),
+                            shape = CircleShape
+                        )
                         .testTag("homebar_quick_start_fab")
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -226,7 +349,96 @@ fun AstraFitBottomNavigation(
                             imageVector = Icons.Outlined.Add,
                             contentDescription = "Log Activity",
                             tint = palette.onAccent,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(25.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DynamicIslandLiveTelemetryBar(
+    liveSession: LiveGpsSessionState,
+    isRunning: Boolean,
+    speedUnit: SpeedUnit,
+    accentColor: Color,
+    onAccentColor: Color,
+    onTogglePauseResume: (() -> Unit)?,
+    onOpenLiveWorkout: (() -> Unit)?
+) {
+    val strings = LocalAstraStrings.current
+    val elapsedMinutes = liveSession.elapsedSeconds / 60L
+    val elapsedRemSec = liveSession.elapsedSeconds % 60L
+    val timeText = String.format(Locale.US, "%02d:%02d", elapsedMinutes, elapsedRemSec)
+    val speedText = SpeedCalculator.formatSpeedWithUnit(liveSession.currentSpeedKmh, speedUnit)
+    val distText = String.format(Locale.US, "%.2f km", liveSession.distanceKm)
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = Color.White.copy(alpha = 0.08f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 5.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(enabled = onOpenLiveWorkout != null) {
+                onOpenLiveWorkout?.invoke()
+            }
+            .testTag("dynamic_island_live_bar")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                LivePulseDot(
+                    color = if (isRunning) accentColor else Color(0xFFFACC15),
+                    isPulsing = isRunning,
+                    dotSize = 8.dp
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = strings.sportDisplayName(liveSession.activityType),
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "$speedText · $distText · $timeText",
+                    color = accentColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (onTogglePauseResume != null) {
+                Surface(
+                    shape = CircleShape,
+                    color = accentColor,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .clickable { onTogglePauseResume() }
+                        .testTag("dynamic_island_pause_resume")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isRunning) Icons.Outlined.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (isRunning) "Pause workout" else "Resume workout",
+                            tint = onAccentColor,
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
