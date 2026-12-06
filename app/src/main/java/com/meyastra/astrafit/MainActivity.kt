@@ -8,12 +8,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -66,18 +67,15 @@ import com.meyastra.astrafit.ui.components.AstraFitNavigationRail
 import com.meyastra.astrafit.ui.components.QuickLogActivitySheet
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.screens.ActivityScreen
+import com.meyastra.astrafit.ui.screens.FirstTimeSetupScreen
 import com.meyastra.astrafit.ui.screens.HomeScreen
 import com.meyastra.astrafit.ui.screens.MapScreen
 import com.meyastra.astrafit.ui.screens.ProfileScreen
 import com.meyastra.astrafit.ui.screens.ProgressScreen
-import com.meyastra.astrafit.ui.theme.AstraDarkBackground
-import com.meyastra.astrafit.ui.theme.AstraDarkCard
-import com.meyastra.astrafit.ui.theme.AstraDarkSecondaryText
+import com.meyastra.astrafit.ui.theme.AstraAppearancePrefs
 import com.meyastra.astrafit.ui.theme.AstraFitTheme
-import com.meyastra.astrafit.ui.theme.AstraLightBackground
-import com.meyastra.astrafit.ui.theme.AstraLightCard
-import com.meyastra.astrafit.ui.theme.AstraLightPrimaryText
-import com.meyastra.astrafit.ui.theme.AstraLightSecondaryText
+import com.meyastra.astrafit.ui.theme.AstraThemePreset
+import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.viewmodel.AstraFitViewModel
 import com.meyastra.astrafit.viewmodel.UiState
 
@@ -97,10 +95,21 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun AstraFitRootApp(forceLocalOfflineMode: Boolean = false) {
+fun AstraFitRootApp(
+    forceLocalOfflineMode: Boolean = false,
+    skipOnboardingForTest: Boolean = false
+) {
     val context = LocalContext.current
     val reducedMotion = rememberReducedMotion()
-    var isDark by remember { mutableStateOf(false) }
+    var selectedTheme by remember(context) {
+        mutableStateOf(AstraAppearancePrefs.loadTheme(context))
+    }
+    val onSelectTheme: (AstraThemePreset) -> Unit = { preset ->
+        selectedTheme = preset
+        AstraAppearancePrefs.saveTheme(context, preset)
+    }
+    val isDark = selectedTheme.isDark
+
     val firebaseReady = remember(context, forceLocalOfflineMode) {
         !forceLocalOfflineMode && isFirebaseAvailable(context)
     }
@@ -136,20 +145,24 @@ fun AstraFitRootApp(forceLocalOfflineMode: Boolean = false) {
         }
     }
 
-    AstraFitTheme(isDark = isDark) {
+    AstraFitTheme(preset = selectedTheme) {
         if (!firebaseReady) {
             AstraFitAuthenticatedApp(
                 currentUserId = LocalOfflineAstraFitRepository.LOCAL_USER_ID,
                 userEmail = "Local Device Mode (Offline)",
-                isDark = isDark,
+                selectedTheme = selectedTheme,
                 useCloudBackend = false,
-                onThemeChange = { isDark = it },
+                skipOnboardingForTest = skipOnboardingForTest,
+                onSelectTheme = onSelectTheme,
+                onThemeChange = { wantDark ->
+                    onSelectTheme(AstraThemePreset.toggledDarkVariant(selectedTheme, wantDark))
+                },
                 onSignedOut = {}
             )
         } else {
             Crossfade(
                 targetState = currentUser,
-                animationSpec = if (reducedMotion) snap() else tween(durationMillis = 300, easing = FastOutSlowInEasing),
+                animationSpec = if (reducedMotion) snap() else tween(durationMillis = 320, easing = FastOutSlowInEasing),
                 label = "authCrossfade"
             ) { user ->
                 if (user == null) {
@@ -164,9 +177,13 @@ fun AstraFitRootApp(forceLocalOfflineMode: Boolean = false) {
                         AstraFitAuthenticatedApp(
                             currentUserId = uid,
                             userEmail = user.email,
-                            isDark = isDark,
+                            selectedTheme = selectedTheme,
                             useCloudBackend = true,
-                            onThemeChange = { isDark = it },
+                            skipOnboardingForTest = skipOnboardingForTest,
+                            onSelectTheme = onSelectTheme,
+                            onThemeChange = { wantDark ->
+                                onSelectTheme(AstraThemePreset.toggledDarkVariant(selectedTheme, wantDark))
+                            },
                             onSignedOut = { currentUser = null }
                         )
                     }
@@ -180,8 +197,10 @@ fun AstraFitRootApp(forceLocalOfflineMode: Boolean = false) {
 fun AstraFitAuthenticatedApp(
     currentUserId: String,
     userEmail: String?,
-    isDark: Boolean,
+    selectedTheme: AstraThemePreset,
     useCloudBackend: Boolean = true,
+    skipOnboardingForTest: Boolean = false,
+    onSelectTheme: (AstraThemePreset) -> Unit,
     onThemeChange: (Boolean) -> Unit,
     onSignedOut: () -> Unit
 ) {
@@ -237,9 +256,12 @@ fun AstraFitAuthenticatedApp(
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
     var selectedActivityType by remember { mutableStateOf("Running") }
     var showQuickLogSheet by remember { mutableStateOf(false) }
+    var showFirstTimeSetup by remember(skipOnboardingForTest) {
+        mutableStateOf(!skipOnboardingForTest && !AstraAppearancePrefs.isOnboardingCompleted(context))
+    }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    BackHandler(enabled = selectedTab != AppTab.HOME) {
+    BackHandler(enabled = !showFirstTimeSetup && selectedTab != AppTab.HOME) {
         selectedTab = AppTab.HOME
     }
 
@@ -251,27 +273,12 @@ fun AstraFitAuthenticatedApp(
         }
     }
 
-    val themeColorSpec = if (reducedMotion) snap<Color>() else tween(durationMillis = 260)
-    val background by animateColorAsState(
-        targetValue = if (isDark) AstraDarkBackground else AstraLightBackground,
-        animationSpec = themeColorSpec,
-        label = "bgTheme"
-    )
-    val card by animateColorAsState(
-        targetValue = if (isDark) AstraDarkCard else AstraLightCard,
-        animationSpec = themeColorSpec,
-        label = "cardTheme"
-    )
-    val textColor by animateColorAsState(
-        targetValue = if (isDark) Color(0xFFF7F9F5) else AstraLightPrimaryText,
-        animationSpec = themeColorSpec,
-        label = "textTheme"
-    )
-    val secondary by animateColorAsState(
-        targetValue = if (isDark) AstraDarkSecondaryText else AstraLightSecondaryText,
-        animationSpec = themeColorSpec,
-        label = "secondaryTheme"
-    )
+    val palette = LocalAstraPalette.current
+    val isDark = palette.isDark
+    val background = palette.background
+    val card = palette.card
+    val textColor = palette.text
+    val secondary = palette.secondary
 
     if (showQuickLogSheet) {
         QuickLogActivitySheet(
@@ -296,69 +303,116 @@ fun AstraFitAuthenticatedApp(
         )
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isWideScreen = maxWidth >= 600.dp
-
-        Scaffold(
-            containerColor = background,
-            contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            bottomBar = {
-                if (!isWideScreen) {
-                    AstraFitBottomNavigation(
-                        selectedTab = selectedTab,
-                        isDark = isDark,
-                        cardColor = card,
-                        textColor = textColor,
-                        secondaryColor = secondary,
-                        onSelectTab = { selectedTab = it },
-                        onQuickActionClick = { showQuickLogSheet = true }
+    AnimatedContent(
+        targetState = showFirstTimeSetup,
+        transitionSpec = {
+            if (reducedMotion) {
+                fadeIn(snap()) togetherWith fadeOut(snap())
+            } else {
+                (fadeIn(tween(340, easing = FastOutSlowInEasing)) +
+                    scaleIn(tween(360, easing = FastOutSlowInEasing), initialScale = 0.95f))
+                    .togetherWith(
+                        fadeOut(tween(240, easing = FastOutSlowInEasing)) +
+                            scaleOut(tween(260, easing = FastOutSlowInEasing), targetScale = 1.03f)
                     )
-                }
             }
-        ) { paddingValues ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-            ) {
-                if (isWideScreen) {
-                    AstraFitNavigationRail(
-                        selectedTab = selectedTab,
-                        isDark = isDark,
-                        cardColor = card,
-                        textColor = textColor,
-                        secondaryColor = secondary,
-                        onSelectTab = { selectedTab = it }
-                    )
+        },
+        label = "firstTimeSetupToMainTransition"
+    ) { isShowingSetup ->
+        if (isShowingSetup) {
+            FirstTimeSetupScreen(
+                selectedTheme = selectedTheme,
+                categoryTiles = visibleCategoryTiles,
+                selectedCategoryIds = selectedCategoryIds,
+                isCategoryEditMode = isCategoryEditMode,
+                onSelectTheme = onSelectTheme,
+                onToggleCategory = { tileId ->
+                    viewModel.toggleCategorySelection(tileId)
+                    if (tileId in setOf("Running", "Gym", "Walking", "Cycling")) {
+                        selectedActivityType = tileId
+                    }
+                },
+                onToggleCategoryEditMode = {
+                    viewModel.toggleCategoryEditMode()
+                },
+                onAddCustomCategory = { name, iconKey ->
+                    viewModel.addCustomCategoryTile(name, iconKey)
+                },
+                onRemoveCategory = { tileId ->
+                    viewModel.removeCategoryTile(tileId)
+                },
+                onFinishSetup = {
+                    AstraAppearancePrefs.setOnboardingCompleted(context, true)
+                    showFirstTimeSetup = false
                 }
+            )
+        } else {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val isWideScreen = maxWidth >= 600.dp
 
-                Box(modifier = Modifier.fillMaxSize()) {
-                    val workoutsList = (workoutsState as? UiState.Success)?.data.orEmpty()
-                    val userProfile = (profileState as? UiState.Success)?.data
+                Scaffold(
+                    containerColor = background,
+                    contentWindowInsets = WindowInsets.safeDrawing,
+                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                    bottomBar = {
+                        if (!isWideScreen) {
+                            AstraFitBottomNavigation(
+                                selectedTab = selectedTab,
+                                isDark = isDark,
+                                cardColor = card,
+                                textColor = textColor,
+                                secondaryColor = secondary,
+                                onSelectTab = { selectedTab = it },
+                                onQuickActionClick = { showQuickLogSheet = true }
+                            )
+                        }
+                    }
+                ) { paddingValues ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(paddingValues)
+                    ) {
+                        if (isWideScreen) {
+                            AstraFitNavigationRail(
+                                selectedTab = selectedTab,
+                                isDark = isDark,
+                                cardColor = card,
+                                textColor = textColor,
+                                secondaryColor = secondary,
+                                onSelectTab = { selectedTab = it }
+                            )
+                        }
 
-                    AnimatedContent(
-                        targetState = selectedTab,
-                        transitionSpec = {
-                            if (reducedMotion) {
-                                fadeIn(snap()) togetherWith fadeOut(snap())
-                            } else {
-                                val forward = targetState.ordinal >= initialState.ordinal
-                                val slideOffset = { fullWidth: Int ->
-                                    if (forward) (fullWidth * 0.08f).toInt() else -(fullWidth * 0.08f).toInt()
-                                }
-                                (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
-                                    slideInHorizontally(tween(240, easing = FastOutSlowInEasing), slideOffset))
-                                    .togetherWith(
-                                        fadeOut(tween(150, easing = FastOutSlowInEasing)) +
-                                            slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { fullWidth ->
-                                                if (forward) -(fullWidth * 0.05f).toInt() else (fullWidth * 0.05f).toInt()
-                                            }
-                                    )
-                            }
-                        },
-                        label = "tabContentTransition"
-                    ) { tab ->
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            val workoutsList = (workoutsState as? UiState.Success)?.data.orEmpty()
+                            val userProfile = (profileState as? UiState.Success)?.data
+
+                            AnimatedContent(
+                                targetState = selectedTab,
+                                transitionSpec = {
+                                    if (reducedMotion) {
+                                        fadeIn(snap()) togetherWith fadeOut(snap())
+                                    } else {
+                                        val forward = targetState.ordinal >= initialState.ordinal
+                                        val enterSlideOffset = { fullWidth: Int ->
+                                            if (forward) (fullWidth * 0.10f).toInt() else -(fullWidth * 0.10f).toInt()
+                                        }
+                                        val exitSlideOffset = { fullWidth: Int ->
+                                            if (forward) -(fullWidth * 0.06f).toInt() else (fullWidth * 0.06f).toInt()
+                                        }
+                                        (fadeIn(tween(260, easing = FastOutSlowInEasing)) +
+                                            slideInHorizontally(tween(290, easing = FastOutSlowInEasing), enterSlideOffset) +
+                                            scaleIn(tween(290, easing = FastOutSlowInEasing), initialScale = 0.97f))
+                                            .togetherWith(
+                                                fadeOut(tween(180, easing = FastOutSlowInEasing)) +
+                                                    slideOutHorizontally(tween(220, easing = FastOutSlowInEasing), exitSlideOffset) +
+                                                    scaleOut(tween(220, easing = FastOutSlowInEasing), targetScale = 0.985f)
+                                            )
+                                    }
+                                },
+                                label = "tabContentTransition"
+                            ) { tab ->
                         when (tab) {
                             AppTab.HOME -> HomeScreen(
                                 background = background,
@@ -515,11 +569,14 @@ fun AstraFitAuthenticatedApp(
                                 text = textColor,
                                 secondary = secondary,
                                 isDark = isDark,
+                                selectedTheme = selectedTheme,
                                 userEmail = userEmail,
                                 profile = userProfile,
                                 updateCheckResult = updateCheckResult,
                                 updateDownloadState = updateDownloadState,
+                                onSelectTheme = onSelectTheme,
                                 onThemeChange = onThemeChange,
+                                onReplaySetup = { showFirstTimeSetup = true },
                                 onSaveProfile = { name, distGoal, kcalGoal, owner, repo, channel ->
                                     viewModel.saveUserProfileSettings(
                                         displayName = name,
@@ -563,6 +620,8 @@ fun AstraFitAuthenticatedApp(
                         }
                     }
                 }
+            }
+        }
             }
         }
     }

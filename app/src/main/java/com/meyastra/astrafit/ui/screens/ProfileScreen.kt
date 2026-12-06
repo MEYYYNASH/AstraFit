@@ -31,8 +31,10 @@ import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.InstallMobile
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -65,8 +67,10 @@ import com.example.BuildConfig
 import com.meyastra.astrafit.data.models.UserProfile
 import com.meyastra.astrafit.ui.components.AnimatedProgressRing
 import com.meyastra.astrafit.ui.components.StaggeredSection
+import com.meyastra.astrafit.ui.components.ThemePresetGalleryGrid
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
-import com.meyastra.astrafit.ui.theme.AstraLime
+import com.meyastra.astrafit.ui.theme.AstraThemePreset
+import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.updater.ReleaseInfo
 import com.meyastra.astrafit.updater.UpdateCheckResult
 import com.meyastra.astrafit.updater.UpdateDownloadState
@@ -78,11 +82,14 @@ fun ProfileScreen(
     text: Color,
     secondary: Color,
     isDark: Boolean,
+    selectedTheme: AstraThemePreset = AstraThemePreset.LIME_STUDIO,
     userEmail: String?,
     profile: UserProfile?,
     updateCheckResult: UpdateCheckResult,
     updateDownloadState: UpdateDownloadState = UpdateDownloadState.Idle,
+    onSelectTheme: (AstraThemePreset) -> Unit = {},
     onThemeChange: (Boolean) -> Unit,
+    onReplaySetup: () -> Unit = {},
     onSaveProfile: (String, Double, Long, String, String, String) -> Unit,
     onChannelChange: (String) -> Unit = {},
     onCheckForUpdate: (String, String, String) -> Unit,
@@ -90,6 +97,7 @@ fun ProfileScreen(
     onInstallUpdate: () -> Unit = {},
     onSignOut: (() -> Unit)? = null
 ) {
+    val palette = LocalAstraPalette.current
     val reducedMotion = rememberReducedMotion()
     var displayName by remember { mutableStateOf(profile?.displayName ?: "AstraFit Athlete") }
     var distanceGoal by remember { mutableStateOf((profile?.weeklyDistanceGoalKm ?: 25.0).toString()) }
@@ -152,13 +160,13 @@ fun ProfileScreen(
                             modifier = Modifier
                                 .size(52.dp)
                                 .clip(CircleShape)
-                                .background(AstraLime),
+                                .background(palette.accent),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Person,
                                 contentDescription = "User Profile",
-                                tint = Color(0xFF121411),
+                                tint = palette.onAccent,
                                 modifier = Modifier.size(26.dp)
                             )
                         }
@@ -185,60 +193,93 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Theme Switch Card (28dp)
+        // Appearance & 8-Theme Studio Card (28dp)
         StaggeredSection(delayMillis = 60) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = card),
                 shape = RoundedCornerShape(28.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_theme_studio_card")
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(palette.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isDark) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
+                                contentDescription = "Appearance theme",
+                                tint = text,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Theme Studio · 8 Themes",
+                                color = text,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                            Text(
+                                text = "${selectedTheme.displayName} · ${selectedTheme.subtitle}",
+                                color = secondary,
+                                fontSize = 12.sp
+                            )
+                        }
+
+                        Switch(
+                            checked = isDark,
+                            onCheckedChange = onThemeChange,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = palette.onAccent,
+                                checkedTrackColor = palette.accent
+                            ),
+                            modifier = Modifier.testTag("dark_theme_switch")
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    ThemePresetGalleryGrid(
+                        selectedPreset = selectedTheme,
+                        onSelectPreset = onSelectTheme
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    OutlinedButton(
+                        onClick = onReplaySetup,
+                        shape = RoundedCornerShape(18.dp),
                         modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("replay_onboarding_button")
                     ) {
                         Icon(
-                            imageVector = if (isDark) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
-                            contentDescription = "Appearance theme",
+                            imageVector = Icons.Outlined.Tune,
+                            contentDescription = "Re-open First-Time Setup",
                             tint = text,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
-                    }
-
-                    Spacer(modifier = Modifier.width(14.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Dark Theme",
+                            text = "Re-open First-Time Setup",
                             color = text,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp
-                        )
-                        Text(
-                            text = if (isDark) "Dark mode enabled" else "Soft off-white light theme",
-                            color = secondary,
-                            fontSize = 12.sp
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
-
-                    Switch(
-                        checked = isDark,
-                        onCheckedChange = onThemeChange,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color(0xFF121411),
-                            checkedTrackColor = AstraLime
-                        ),
-                        modifier = Modifier.testTag("dark_theme_switch")
-                    )
                 }
             }
         }
@@ -338,8 +379,8 @@ fun ProfileScreen(
                             )
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = AstraLime,
-                            contentColor = Color(0xFF121411)
+                            containerColor = palette.accent,
+                            contentColor = palette.onAccent
                         ),
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier
@@ -395,8 +436,11 @@ private fun DarkUpdatesCard(
     onDownloadUpdate: (ReleaseInfo) -> Unit,
     onInstallUpdate: () -> Unit
 ) {
-    val cardBg = Color(0xFF141613)
-    val cardInnerSurface = Color(0xFF1E221C)
+    val palette = LocalAstraPalette.current
+    val darkAccent = if (palette.accent == Color(0xFF151515)) Color(0xFFE6E6E6) else palette.accent
+    val darkOnAccent = if (palette.accent == Color(0xFF151515)) Color(0xFF121212) else palette.onAccent
+    val cardBg = palette.capsuleBg
+    val cardInnerSurface = Color.White.copy(alpha = 0.08f)
     val primaryWhite = Color(0xFFF6F8F3)
     val mutedText = Color(0xFF969D90)
 
@@ -438,7 +482,7 @@ private fun DarkUpdatesCard(
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(
-                                color = AstraLime,
+                                color = darkAccent,
                                 trackColor = Color.White.copy(alpha = 0.14f),
                                 strokeWidth = 5.dp,
                                 modifier = Modifier.size(72.dp)
@@ -455,7 +499,7 @@ private fun DarkUpdatesCard(
                             progress = ringProgress,
                             size = 78.dp,
                             strokeWidth = 5.5.dp,
-                            activeColor = AstraLime,
+                            activeColor = darkAccent,
                             trackColor = Color.White.copy(alpha = 0.14f),
                             durationMillis = if (updateDownloadState is UpdateDownloadState.Downloading) 180 else 720
                         ) {
@@ -464,7 +508,7 @@ private fun DarkUpdatesCard(
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(
                                             text = "${updateDownloadState.percent}%",
-                                            color = AstraLime,
+                                            color = darkAccent,
                                             fontSize = 17.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -480,7 +524,7 @@ private fun DarkUpdatesCard(
                                     Icon(
                                         imageVector = Icons.Outlined.Check,
                                         contentDescription = "Ready to install",
-                                        tint = AstraLime,
+                                        tint = darkAccent,
                                         modifier = Modifier.size(28.dp)
                                     )
                                 }
@@ -510,7 +554,7 @@ private fun DarkUpdatesCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "UPDATES",
-                        color = AstraLime,
+                        color = darkAccent,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.6.sp
@@ -559,12 +603,12 @@ private fun DarkUpdatesCard(
                         val selected = releaseChannel.equals(channel, ignoreCase = true)
                         val spec = if (reducedMotion) snap<Color>() else tween(200)
                         val bg by animateColorAsState(
-                            targetValue = if (selected) AstraLime else Color.Transparent,
+                            targetValue = if (selected) darkAccent else Color.Transparent,
                             animationSpec = spec,
                             label = "channelBg"
                         )
                         val labelColor by animateColorAsState(
-                            targetValue = if (selected) Color(0xFF121411) else primaryWhite.copy(alpha = 0.8f),
+                            targetValue = if (selected) darkOnAccent else primaryWhite.copy(alpha = 0.8f),
                             animationSpec = spec,
                             label = "channelText"
                         )
@@ -615,18 +659,18 @@ private fun DarkUpdatesCard(
                                 ) {
                                     Text(
                                         text = "v${info.versionName}",
-                                        color = AstraLime,
+                                        color = darkAccent,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                     if (info.isPrerelease) {
                                         Surface(
                                             shape = RoundedCornerShape(50),
-                                            color = AstraLime.copy(alpha = 0.16f)
+                                            color = darkAccent.copy(alpha = 0.16f)
                                         ) {
                                             Text(
                                                 text = "BETA",
-                                                color = AstraLime,
+                                                color = darkAccent,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -662,7 +706,7 @@ private fun DarkUpdatesCard(
                                 }
                                 Text(
                                     text = "Downloading APK · $sizeProgress",
-                                    color = AstraLime,
+                                    color = darkAccent,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -694,8 +738,8 @@ private fun DarkUpdatesCard(
                             Button(
                                 onClick = onInstallUpdate,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = AstraLime,
-                                    contentColor = Color(0xFF121411)
+                                    containerColor = darkAccent,
+                                    contentColor = darkOnAccent
                                 ),
                                 shape = RoundedCornerShape(18.dp),
                                 modifier = Modifier
@@ -719,7 +763,7 @@ private fun DarkUpdatesCard(
                                 enabled = false,
                                 colors = ButtonDefaults.buttonColors(
                                     disabledContainerColor = cardInnerSurface,
-                                    disabledContentColor = AstraLime
+                                    disabledContentColor = darkAccent
                                 ),
                                 shape = RoundedCornerShape(18.dp),
                                 modifier = Modifier
@@ -737,8 +781,8 @@ private fun DarkUpdatesCard(
                             Button(
                                 onClick = { onDownloadUpdate(info) },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = AstraLime,
-                                    contentColor = Color(0xFF121411)
+                                    containerColor = darkAccent,
+                                    contentColor = darkOnAccent
                                 ),
                                 shape = RoundedCornerShape(18.dp),
                                 modifier = Modifier
@@ -814,13 +858,17 @@ private fun CheckUpdatesActionButton(
     isChecking: Boolean,
     onClick: () -> Unit
 ) {
+    val palette = LocalAstraPalette.current
+    val darkAccent = if (palette.accent == Color(0xFF151515)) Color(0xFFE6E6E6) else palette.accent
+    val darkOnAccent = if (palette.accent == Color(0xFF151515)) Color(0xFF121212) else palette.onAccent
+
     Button(
         onClick = onClick,
         enabled = !isChecking,
         colors = ButtonDefaults.buttonColors(
-            containerColor = AstraLime,
-            contentColor = Color(0xFF121411),
-            disabledContainerColor = Color(0xFF232820),
+            containerColor = darkAccent,
+            contentColor = darkOnAccent,
+            disabledContainerColor = Color.White.copy(alpha = 0.08f),
             disabledContentColor = Color(0xFF969D90)
         ),
         shape = RoundedCornerShape(18.dp),
@@ -832,7 +880,7 @@ private fun CheckUpdatesActionButton(
         if (isChecking) {
             CircularProgressIndicator(
                 modifier = Modifier.size(18.dp),
-                color = AstraLime,
+                color = darkAccent,
                 strokeWidth = 2.dp
             )
             Spacer(modifier = Modifier.width(8.dp))

@@ -46,7 +46,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.meyastra.astrafit.ui.theme.AstraLime
+import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 
 @Composable
 fun ActivityTile(
@@ -60,6 +60,7 @@ fun ActivityTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val palette = LocalAstraPalette.current
     val reducedMotion = rememberReducedMotion()
     val isActive = !badgeText.isNullOrBlank()
     val interactionSource = remember { MutableInteractionSource() }
@@ -74,7 +75,7 @@ fun ActivityTile(
         label = "activityTileScale"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (isActive) AstraLime else Color.Transparent,
+        targetValue = if (isActive) palette.accent else Color.Transparent,
         animationSpec = if (reducedMotion) snap() else tween(220),
         label = "activityTileBorder"
     )
@@ -105,13 +106,13 @@ fun ActivityTile(
                 modifier = Modifier
                     .size(46.dp)
                     .clip(CircleShape)
-                    .background(if (isActive) AstraLime else MaterialTheme.colorScheme.surfaceVariant),
+                    .background(if (isActive) palette.accent else MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
-                    tint = if (isActive) Color(0xFF121411) else textColor,
+                    tint = if (isActive) palette.onAccent else textColor,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -139,12 +140,12 @@ fun ActivityTile(
             ) {
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = AstraLime,
+                    color = palette.accent,
                     modifier = Modifier.padding(end = 8.dp)
                 ) {
                     Text(
                         text = badgeText.orEmpty(),
-                        color = Color(0xFF121411),
+                        color = palette.onAccent,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)

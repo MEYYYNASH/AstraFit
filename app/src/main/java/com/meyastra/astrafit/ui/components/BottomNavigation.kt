@@ -54,8 +54,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.meyastra.astrafit.ui.theme.AstraLime
-import com.meyastra.astrafit.ui.theme.AstraLimeLightMode
+import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 
 enum class AppTab(
     val label: String,
@@ -79,8 +78,9 @@ fun AstraFitBottomNavigation(
     onSelectTab: (AppTab) -> Unit,
     onQuickActionClick: (() -> Unit)? = null
 ) {
+    val palette = LocalAstraPalette.current
     val reducedMotion = rememberReducedMotion()
-    val capsuleColor = if (isDark) Color(0xFF171A15) else Color(0xFF141613)
+    val capsuleColor = palette.capsuleBg
     val tabs = AppTab.entries
     val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
 
@@ -121,7 +121,7 @@ fun AstraFitBottomNavigation(
                         label = "slidingLimePillOffset"
                     )
 
-                    // Sliding lime pill indicator
+                    // Sliding theme accent pill indicator
                     Box(
                         modifier = Modifier
                             .offset(x = pillOffset)
@@ -129,7 +129,7 @@ fun AstraFitBottomNavigation(
                             .fillMaxHeight()
                             .padding(horizontal = 2.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(AstraLime)
+                            .background(palette.accent)
                     )
 
                     // Thin line tab icons
@@ -140,7 +140,7 @@ fun AstraFitBottomNavigation(
                         tabs.forEach { tab ->
                             val isSelected = tab == selectedTab
                             val iconTint by animateColorAsState(
-                                targetValue = if (isSelected) Color(0xFF121411) else Color(0xFFD5DBD0),
+                                targetValue = if (isSelected) palette.onAccent else palette.capsuleUnselectedIcon,
                                 animationSpec = if (reducedMotion) snap() else tween(200),
                                 label = "navIconTint"
                             )
@@ -200,7 +200,7 @@ fun AstraFitBottomNavigation(
                     onClick = onQuickActionClick,
                     interactionSource = fabInteraction,
                     shape = CircleShape,
-                    color = AstraLime,
+                    color = palette.accent,
                     shadowElevation = 10.dp,
                     modifier = Modifier
                         .size(60.dp)
@@ -214,7 +214,7 @@ fun AstraFitBottomNavigation(
                         Icon(
                             imageVector = Icons.Outlined.Add,
                             contentDescription = "Log Activity",
-                            tint = Color(0xFF121411),
+                            tint = palette.onAccent,
                             modifier = Modifier.size(26.dp)
                         )
                     }
@@ -233,6 +233,7 @@ fun AstraFitNavigationRail(
     secondaryColor: Color,
     onSelectTab: (AppTab) -> Unit
 ) {
+    val palette = LocalAstraPalette.current
     NavigationRail(
         containerColor = cardColor,
         contentColor = textColor,
@@ -257,9 +258,9 @@ fun AstraFitNavigationRail(
                     )
                 },
                 colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = if (isDark) Color(0xFF121411) else Color(0xFF121411),
-                    selectedTextColor = if (isDark) AstraLime else AstraLimeLightMode,
-                    indicatorColor = AstraLime,
+                    selectedIconColor = palette.onAccent,
+                    selectedTextColor = palette.accentText,
+                    indicatorColor = palette.accent,
                     unselectedIconColor = secondaryColor,
                     unselectedTextColor = secondaryColor
                 ),

@@ -62,7 +62,7 @@ import com.meyastra.astrafit.ui.components.AnimatedProgressBar
 import com.meyastra.astrafit.ui.components.ShimmerBox
 import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
-import com.meyastra.astrafit.ui.theme.AstraLime
+import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.ui.theme.PastelLilacInkDark
 import com.meyastra.astrafit.ui.theme.PastelLilacLight
 import com.meyastra.astrafit.ui.theme.PastelMintInkDark
@@ -100,6 +100,7 @@ fun ProgressScreen(
     onOpenSavedRoute: (String) -> Unit = {},
     onShareWorkoutGpx: (WorkoutSession) -> Unit = {}
 ) {
+    val palette = LocalAstraPalette.current
     val reducedMotion = rememberReducedMotion()
     var coachQuestionInput by remember { mutableStateOf("") }
     val dateFormatter = remember { SimpleDateFormat("MMM d, HH:mm", Locale.US) }
@@ -209,7 +210,7 @@ fun ProgressScreen(
 
                     AnimatedProgressBar(
                         progress = (goalPct / 100f).coerceIn(0f, 1f),
-                        activeColor = AstraLime,
+                        activeColor = palette.accent,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                         height = 14.dp
                     )
@@ -291,13 +292,13 @@ fun ProgressScreen(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(CircleShape)
-                                .background(AstraLime),
+                                .background(palette.accent),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.AutoAwesome,
                                 contentDescription = "AI Coach",
-                                tint = Color(0xFF121411),
+                                tint = palette.onAccent,
                                 modifier = Modifier.size(21.dp)
                             )
                         }
@@ -366,8 +367,8 @@ fun ProgressScreen(
                         onClick = { onRequestAiCoach(coachQuestionInput) },
                         enabled = aiCoachState !is AiCoachUiState.Loading,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = AstraLime,
-                            contentColor = Color(0xFF121411)
+                            containerColor = palette.accent,
+                            contentColor = palette.onAccent
                         ),
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier
@@ -499,7 +500,7 @@ fun ProgressScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "No workouts recorded yet. Tap the lime + button below to log your first session.",
+                            text = "No workouts recorded yet. Tap the + button below to log your first session.",
                             color = secondary,
                             fontSize = 13.sp,
                             modifier = Modifier.padding(20.dp)
@@ -578,6 +579,7 @@ private fun WorkoutHistoryItemCard(
     onViewRoute: () -> Unit,
     onShareGpx: () -> Unit
 ) {
+    val palette = LocalAstraPalette.current
     val icon = when (workout.activityType) {
         "Gym" -> Icons.Outlined.FitnessCenter
         "Walking" -> Icons.Outlined.DirectionsWalk
@@ -598,13 +600,13 @@ private fun WorkoutHistoryItemCard(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(if (isDark) Color(0xFF232820) else Color(0xFFF1F4EC)),
+                        .background(palette.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = workout.activityType,
-                        tint = if (isDark) AstraLime else Color(0xFF121411),
+                        tint = if (isDark) palette.accent else palette.text,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -672,7 +674,7 @@ private fun WorkoutHistoryItemCard(
                     Surface(
                         onClick = onViewRoute,
                         shape = RoundedCornerShape(50),
-                        color = AstraLime,
+                        color = palette.accent,
                         modifier = Modifier.testTag("history_view_map_${workout.id}")
                     ) {
                         Row(
@@ -682,13 +684,13 @@ private fun WorkoutHistoryItemCard(
                             Icon(
                                 imageVector = Icons.Outlined.Map,
                                 contentDescription = "View Route on Map",
-                                tint = Color(0xFF121411),
+                                tint = palette.onAccent,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = "View Map Route",
-                                color = Color(0xFF121411),
+                                color = palette.onAccent,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )

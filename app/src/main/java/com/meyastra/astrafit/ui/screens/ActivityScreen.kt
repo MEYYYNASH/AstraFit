@@ -76,7 +76,7 @@ import com.meyastra.astrafit.ui.components.ActivityTile
 import com.meyastra.astrafit.ui.components.LivePulseDot
 import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
-import com.meyastra.astrafit.ui.theme.AstraLime
+import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
 import java.util.Locale
@@ -299,6 +299,7 @@ private fun GpsOutdoorTrackerCard(
     onOpenMapScreen: () -> Unit,
     onLogQuickSession: (String, String, Double, Long, Long, Long, String) -> Unit
 ) {
+    val palette = LocalAstraPalette.current
     var workoutTitleInput by remember(activityType) {
         mutableStateOf("$activityType Session")
     }
@@ -373,11 +374,11 @@ private fun GpsOutdoorTrackerCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = if (liveSession.isBackgroundServiceActive) AstraLime else MaterialTheme.colorScheme.surfaceVariant
+                    color = if (liveSession.isBackgroundServiceActive) palette.accent else MaterialTheme.colorScheme.surfaceVariant
                 ) {
                     Text(
                         text = if (liveSession.isBackgroundServiceActive) "Background Active" else "Screen-Off Ready",
-                        color = if (liveSession.isBackgroundServiceActive) Color(0xFF121411) else secondary,
+                        color = if (liveSession.isBackgroundServiceActive) palette.onAccent else secondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -473,8 +474,8 @@ private fun GpsOutdoorTrackerCard(
                     Button(
                         onClick = onStartClick,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = AstraLime,
-                            contentColor = Color(0xFF121411)
+                            containerColor = palette.accent,
+                            contentColor = palette.onAccent
                         ),
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier
@@ -513,8 +514,8 @@ private fun GpsOutdoorTrackerCard(
                         Button(
                             onClick = { onFinishClick(workoutTitleInput) },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = AstraLime,
-                                contentColor = Color(0xFF121411)
+                                containerColor = palette.accent,
+                                contentColor = palette.onAccent
                             ),
                             shape = RoundedCornerShape(18.dp),
                             modifier = Modifier
@@ -547,8 +548,8 @@ private fun GpsOutdoorTrackerCard(
                         Button(
                             onClick = { onFinishClick(workoutTitleInput) },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = AstraLime,
-                                contentColor = Color(0xFF121411)
+                                containerColor = palette.accent,
+                                contentColor = palette.onAccent
                             ),
                             shape = RoundedCornerShape(18.dp),
                             modifier = Modifier
@@ -645,6 +646,7 @@ private fun GymWorkoutLoggerCard(
     onRemoveGymSet: (Int) -> Unit,
     onSaveGymWorkout: (String, Long, String) -> Unit
 ) {
+    val palette = LocalAstraPalette.current
     val presetExercises = listOf("Bench Press", "Barbell Squat", "Deadlift", "Overhead Press", "Pull-Ups", "Dumbbell Row")
     var sessionTitle by remember { mutableStateOf("Strength Session") }
     var exerciseName by remember { mutableStateOf("Bench Press") }
@@ -706,8 +708,8 @@ private fun GymWorkoutLoggerCard(
                         onClick = { exerciseName = preset },
                         label = { Text(preset, fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = AstraLime,
-                            selectedLabelColor = Color(0xFF121411)
+                            selectedContainerColor = palette.accent,
+                            selectedLabelColor = palette.onAccent
                         )
                     )
                 }
@@ -863,8 +865,8 @@ private fun GymWorkoutLoggerCard(
                     onSaveGymWorkout(sessionTitle, dur, notesInput)
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = AstraLime,
-                    contentColor = Color(0xFF121411)
+                    containerColor = palette.accent,
+                    contentColor = palette.onAccent
                 ),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier

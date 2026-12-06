@@ -44,7 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.meyastra.astrafit.ui.theme.AstraLime
+import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import kotlin.math.roundToLong
 
 private data class QuickActivityOption(
@@ -84,9 +84,10 @@ fun QuickLogActivitySheet(
     var durationText by remember { mutableStateOf("30") }
     var notes by remember { mutableStateOf("") }
 
-    val surfaceColor = if (isDark) Color(0xFF171A15) else Color(0xFFFFFFFF)
-    val primaryText = MaterialTheme.colorScheme.onSurface
-    val secondaryText = MaterialTheme.colorScheme.onSurfaceVariant
+    val palette = LocalAstraPalette.current
+    val surfaceColor = palette.card
+    val primaryText = palette.text
+    val secondaryText = palette.secondary
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -129,7 +130,7 @@ fun QuickLogActivitySheet(
                             durationText = option.defaultDurationMin
                         },
                         shape = RoundedCornerShape(18.dp),
-                        color = if (selected) AstraLime else MaterialTheme.colorScheme.surfaceVariant,
+                        color = if (selected) palette.accent else palette.surfaceVariant,
                         modifier = Modifier
                             .weight(1f)
                             .height(64.dp)
@@ -143,13 +144,13 @@ fun QuickLogActivitySheet(
                             Icon(
                                 imageVector = option.icon,
                                 contentDescription = option.type,
-                                tint = if (selected) Color(0xFF121411) else primaryText,
+                                tint = if (selected) palette.onAccent else primaryText,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = option.type,
-                                color = if (selected) Color(0xFF121411) else primaryText,
+                                color = if (selected) palette.onAccent else primaryText,
                                 fontSize = 11.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             )
@@ -264,8 +265,8 @@ fun QuickLogActivitySheet(
                         onDismiss()
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = AstraLime,
-                        contentColor = Color(0xFF121411)
+                        containerColor = palette.accent,
+                        contentColor = palette.onAccent
                     ),
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier

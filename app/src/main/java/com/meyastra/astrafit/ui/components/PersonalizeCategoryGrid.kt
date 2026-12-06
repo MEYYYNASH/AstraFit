@@ -92,7 +92,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meyastra.astrafit.data.models.CustomCategoryTile
-import com.meyastra.astrafit.ui.theme.AstraLime
+import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 
 fun iconForCategoryKey(key: String): ImageVector {
     return when (key.lowercase()) {
@@ -128,8 +128,10 @@ fun PersonalizeCategoryGrid(
     onAddCustomTile: (String, String) -> Unit,
     onRemoveTile: (String) -> Unit,
     onContinueAction: (() -> Unit)? = null,
+    showBottomControls: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val palette = LocalAstraPalette.current
     val reducedMotion = rememberReducedMotion()
     var showAddDialog by remember { mutableStateOf(false) }
 
@@ -194,69 +196,59 @@ fun PersonalizeCategoryGrid(
             }
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        if (showBottomControls) {
+            Spacer(modifier = Modifier.height(4.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                onClick = onToggleEditMode,
-                shape = RoundedCornerShape(50),
-                color = if (isEditMode) {
-                    AstraLime
-                } else {
-                    if (isDark) Color(0xFF171A15) else Color.White
-                },
-                shadowElevation = 1.dp,
-                modifier = Modifier.testTag("personalize_toggle_button")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = "Personalize",
-                        tint = if (isEditMode) {
-                            Color(0xFF121411)
-                        } else {
-                            if (isDark) Color.White else Color(0xFF121411)
-                        },
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isEditMode) "Done" else "Personalize",
-                        color = if (isEditMode) {
-                            Color(0xFF121411)
-                        } else {
-                            if (isDark) Color.White else Color(0xFF121411)
-                        },
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp
-                    )
-                }
-            }
-
-            if (onContinueAction != null) {
                 Surface(
-                    onClick = onContinueAction,
-                    shape = CircleShape,
-                    color = AstraLime,
+                    onClick = onToggleEditMode,
+                    shape = RoundedCornerShape(50),
+                    color = if (isEditMode) palette.accent else palette.card,
                     shadowElevation = 2.dp,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("category_continue_fab")
+                    modifier = Modifier.testTag("personalize_toggle_button")
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                            contentDescription = "Start with selected categories",
-                            tint = Color(0xFF121411),
-                            modifier = Modifier.size(24.dp)
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = "Personalize",
+                            tint = if (isEditMode) palette.onAccent else palette.text,
+                            modifier = Modifier.size(16.dp)
                         )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isEditMode) "Done" else "Personalize",
+                            color = if (isEditMode) palette.onAccent else palette.text,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+
+                if (onContinueAction != null) {
+                    Surface(
+                        onClick = onContinueAction,
+                        shape = CircleShape,
+                        color = palette.accent,
+                        shadowElevation = 2.dp,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("category_continue_fab")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                contentDescription = "Start with selected categories",
+                                tint = palette.onAccent,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -274,26 +266,10 @@ private fun SelectableSquircleTile(
     onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val targetBg = when {
-        isSelected && !isDark -> Color(0xFF141613)
-        isSelected && isDark -> AstraLime
-        !isSelected && !isDark -> Color(0xFFFFFFFF)
-        else -> Color(0xFF171A15)
-    }
-
-    val targetContent = when {
-        isSelected && !isDark -> AstraLime
-        isSelected && isDark -> Color(0xFF121411)
-        !isSelected && !isDark -> Color(0xFF121411)
-        else -> Color(0xFFD5DBD0)
-    }
-
-    val targetLabelColor = when {
-        isSelected && !isDark -> Color.White
-        isSelected && isDark -> Color(0xFF121411)
-        !isSelected && !isDark -> Color(0xFF6B7066)
-        else -> Color(0xFF969D90)
-    }
+    val palette = LocalAstraPalette.current
+    val targetBg = if (isSelected) palette.selectedTileBg else palette.card
+    val targetContent = if (isSelected) palette.selectedTileIcon else palette.text
+    val targetLabelColor = if (isSelected) palette.selectedTileLabel else palette.secondary
 
     val colorSpec = if (reducedMotion) snap<Color>() else tween(200)
     val bgColor by animateColorAsState(targetValue = targetBg, animationSpec = colorSpec, label = "tileBg")
@@ -508,9 +484,9 @@ private fun AddCustomCategoryDialog(
                             },
                             label = { Text(label, fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = AstraLime,
-                                selectedLabelColor = Color(0xFF121411),
-                                selectedLeadingIconColor = Color(0xFF121411)
+                                selectedContainerColor = LocalAstraPalette.current.accent,
+                                selectedLabelColor = LocalAstraPalette.current.onAccent,
+                                selectedLeadingIconColor = LocalAstraPalette.current.onAccent
                             )
                         )
                     }
@@ -518,6 +494,7 @@ private fun AddCustomCategoryDialog(
             }
         },
         confirmButton = {
+            val palette = LocalAstraPalette.current
             Button(
                 onClick = {
                     val clean = titleInput.trim()
@@ -527,8 +504,8 @@ private fun AddCustomCategoryDialog(
                 },
                 enabled = titleInput.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = AstraLime,
-                    contentColor = Color(0xFF121411)
+                    containerColor = palette.accent,
+                    contentColor = palette.onAccent
                 ),
                 modifier = Modifier.testTag("confirm_add_custom_category_button")
             ) {

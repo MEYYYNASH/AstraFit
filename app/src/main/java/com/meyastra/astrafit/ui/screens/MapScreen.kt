@@ -87,7 +87,7 @@ import com.meyastra.astrafit.ui.components.LivePulseDot
 import com.meyastra.astrafit.ui.components.MapTileStyle
 import com.meyastra.astrafit.ui.components.NativeInteractiveStreetMap
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
-import com.meyastra.astrafit.ui.theme.AstraLime
+import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
 import java.text.SimpleDateFormat
@@ -112,6 +112,9 @@ fun MapScreen(
     onRefreshCurrentLocation: () -> Unit
 ) {
     val context = LocalContext.current
+    val palette = LocalAstraPalette.current
+    val darkOverlayAccent = if (palette.accent == Color(0xFF151515)) Color(0xFFE6E6E6) else palette.accent
+    val darkOverlayOnAccent = if (palette.accent == Color(0xFF151515)) Color(0xFF121212) else palette.onAccent
     val reducedMotion = rememberReducedMotion()
     val dateFormatter = remember { SimpleDateFormat("MMM d · HH:mm", Locale.US) }
 
@@ -311,9 +314,9 @@ fun MapScreen(
                         ) {
                             LivePulseDot(
                                 color = if (!inspectingHistory && liveSession.trackerState == ActiveTrackerState.RUNNING) {
-                                    AstraLime
+                                    darkOverlayAccent
                                 } else if (activePoints.isNotEmpty()) {
-                                    AstraLime.copy(alpha = 0.85f)
+                                    darkOverlayAccent.copy(alpha = 0.85f)
                                 } else {
                                     Color(0xFF969D90)
                                 },
@@ -392,7 +395,7 @@ fun MapScreen(
                         Surface(
                             onClick = { showHistorySheet = true },
                             shape = RoundedCornerShape(50),
-                            color = if (inspectingHistory) AstraLime else Color(0xFF141613).copy(alpha = 0.88f),
+                            color = if (inspectingHistory) darkOverlayAccent else Color(0xFF141613).copy(alpha = 0.88f),
                             shadowElevation = 4.dp,
                             modifier = Modifier.testTag("map_saved_routes_button")
                         ) {
@@ -403,13 +406,13 @@ fun MapScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.History,
                                     contentDescription = "Saved Map History",
-                                    tint = if (inspectingHistory) Color(0xFF121411) else AstraLime,
+                                    tint = if (inspectingHistory) darkOverlayOnAccent else darkOverlayAccent,
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "Routes (${savedRouteWorkouts.size})",
-                                    color = if (inspectingHistory) Color(0xFF121411) else Color.White,
+                                    color = if (inspectingHistory) darkOverlayOnAccent else Color.White,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -429,7 +432,7 @@ fun MapScreen(
                             ) {
                                 Text(
                                     text = "Back to Live",
-                                    color = AstraLime,
+                                    color = darkOverlayAccent,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
@@ -467,7 +470,7 @@ fun MapScreen(
                             Icon(
                                 imageVector = Icons.Outlined.MyLocation,
                                 contentDescription = "Center on GPS location",
-                                tint = AstraLime,
+                                tint = darkOverlayAccent,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -580,13 +583,13 @@ fun MapScreen(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .background(AstraLime),
+                                .background(palette.accent),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = routeIcon,
                                 contentDescription = null,
-                                tint = Color(0xFF121411),
+                                tint = palette.onAccent,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -698,8 +701,8 @@ fun MapScreen(
                                     Button(
                                         onClick = { replayRouteTrigger++ },
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = AstraLime,
-                                            contentColor = Color(0xFF121411)
+                                            containerColor = palette.accent,
+                                            contentColor = palette.onAccent
                                         ),
                                         shape = RoundedCornerShape(18.dp),
                                         modifier = Modifier
@@ -741,8 +744,8 @@ fun MapScreen(
                                             }
                                         },
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = AstraLime,
-                                            contentColor = Color(0xFF121411)
+                                            containerColor = palette.accent,
+                                            contentColor = palette.onAccent
                                         ),
                                         shape = RoundedCornerShape(18.dp),
                                         modifier = Modifier
@@ -789,8 +792,8 @@ fun MapScreen(
                                     Button(
                                         onClick = onFinishGps,
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = AstraLime,
-                                            contentColor = Color(0xFF121411)
+                                            containerColor = palette.accent,
+                                            contentColor = palette.onAccent
                                         ),
                                         shape = RoundedCornerShape(18.dp),
                                         modifier = Modifier
@@ -819,8 +822,8 @@ fun MapScreen(
                                     Button(
                                         onClick = onFinishGps,
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = AstraLime,
-                                            contentColor = Color(0xFF121411)
+                                            containerColor = palette.accent,
+                                            contentColor = palette.onAccent
                                         ),
                                         shape = RoundedCornerShape(18.dp),
                                         modifier = Modifier
@@ -948,11 +951,12 @@ private fun SavedRoutesHistorySheet(
                             RouteCodec.decodeRoute(route.routeSummary).size
                         }
 
+                        val sheetPalette = LocalAstraPalette.current
                         Surface(
                             onClick = { onSelectRoute(route) },
                             shape = RoundedCornerShape(22.dp),
                             color = if (isSelected) {
-                                AstraLime.copy(alpha = if (isDark) 0.20f else 0.35f)
+                                sheetPalette.accent.copy(alpha = if (isDark) 0.22f else 0.25f)
                             } else {
                                 MaterialTheme.colorScheme.surfaceVariant
                             },
@@ -970,13 +974,13 @@ private fun SavedRoutesHistorySheet(
                                     modifier = Modifier
                                         .size(42.dp)
                                         .clip(CircleShape)
-                                        .background(if (isSelected) AstraLime else surfaceColor),
+                                        .background(if (isSelected) sheetPalette.accent else surfaceColor),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = icon,
                                         contentDescription = route.activityType,
-                                        tint = if (isSelected) Color(0xFF121411) else primaryText,
+                                        tint = if (isSelected) sheetPalette.onAccent else primaryText,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -1034,14 +1038,17 @@ private fun MapStyleChip(
     tag: String,
     onClick: () -> Unit
 ) {
+    val palette = LocalAstraPalette.current
+    val chipAccent = if (palette.accent == Color(0xFF151515)) Color(0xFFE6E6E6) else palette.accent
+    val chipOnAccent = if (palette.accent == Color(0xFF151515)) Color(0xFF121212) else palette.onAccent
     val spec = if (reducedMotion) snap<Color>() else tween(200)
     val bgColor by animateColorAsState(
-        targetValue = if (selected) AstraLime else Color.Transparent,
+        targetValue = if (selected) chipAccent else Color.Transparent,
         animationSpec = spec,
         label = "mapStyleBg"
     )
     val contentColor by animateColorAsState(
-        targetValue = if (selected) Color(0xFF121411) else Color.White.copy(alpha = 0.85f),
+        targetValue = if (selected) chipOnAccent else Color.White.copy(alpha = 0.85f),
         animationSpec = spec,
         label = "mapStyleText"
     )

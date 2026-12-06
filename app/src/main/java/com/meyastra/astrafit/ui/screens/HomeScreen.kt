@@ -67,7 +67,7 @@ import com.meyastra.astrafit.ui.components.PersonalizeCategoryGrid
 import com.meyastra.astrafit.ui.components.ShimmerBox
 import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
-import com.meyastra.astrafit.ui.theme.AstraLime
+import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.ui.theme.PastelLilacDark
 import com.meyastra.astrafit.ui.theme.PastelLilacInkDark
 import com.meyastra.astrafit.ui.theme.PastelLilacInkLight
@@ -111,6 +111,7 @@ fun HomeScreen(
     onOpenLiveMapClick: () -> Unit,
     onOpenSavedRoute: (String) -> Unit = {}
 ) {
+    val palette = LocalAstraPalette.current
     val totalDistanceKm = workouts.sumOf { it.distanceKm } + liveSession.distanceKm
     val totalCalories = workouts.sumOf { it.caloriesKcal } + liveSession.caloriesKcal
     val totalDurationMin = workouts.sumOf { it.durationMinutes } + (liveSession.elapsedSeconds / 60L)
@@ -205,7 +206,7 @@ fun HomeScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             LivePulseDot(
-                                color = if (isDark) AstraLime else Color(0xFF4F7313),
+                                color = palette.accentText,
                                 isPulsing = isLiveRunning,
                                 dotSize = 7.dp
                             )
@@ -272,8 +273,8 @@ fun HomeScreen(
                     Button(
                         onClick = onStartWorkoutClick,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = AstraLime,
-                            contentColor = Color(0xFF121411)
+                            containerColor = palette.accent,
+                            contentColor = palette.onAccent
                         ),
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier
@@ -407,13 +408,13 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .size(44.dp)
                                         .clip(CircleShape)
-                                        .background(AstraLime),
+                                        .background(palette.accent),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.DirectionsRun,
                                         contentDescription = null,
-                                        tint = Color(0xFF121411),
+                                        tint = palette.onAccent,
                                         modifier = Modifier.size(22.dp)
                                     )
                                 }
@@ -556,7 +557,7 @@ private fun RecentSessionRowCard(
                 Icon(
                     imageVector = icon,
                     contentDescription = session.activityType,
-                    tint = if (isDark) AstraLime else Color(0xFF121411),
+                    tint = LocalAstraPalette.current.accentText,
                     modifier = Modifier.size(21.dp)
                 )
             }
@@ -591,9 +592,10 @@ private fun RecentSessionRowCard(
             }
 
             if (session.routeSummary.isNotBlank()) {
+                val badgePalette = LocalAstraPalette.current
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = AstraLime,
+                    color = badgePalette.accent,
                     modifier = Modifier.padding(end = 6.dp)
                 ) {
                     Row(
@@ -603,13 +605,13 @@ private fun RecentSessionRowCard(
                         Icon(
                             imageVector = Icons.Outlined.Map,
                             contentDescription = "View saved map route",
-                            tint = Color(0xFF121411),
+                            tint = badgePalette.onAccent,
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = "Map",
-                            color = Color(0xFF121411),
+                            color = badgePalette.onAccent,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -664,23 +666,16 @@ private fun WeekDayCalendarStrip(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         weekDays.forEachIndexed { idx, (label, dateNum, _) ->
+            val weekPalette = LocalAstraPalette.current
             val isSelected = idx == selectedIndex
             val colorSpec = if (reducedMotion) snap<Color>() else tween(200)
             val pillBorderColor by animateColorAsState(
-                targetValue = if (isSelected) {
-                    if (isDark) AstraLime else Color(0xFF121411)
-                } else {
-                    Color.Transparent
-                },
+                targetValue = if (isSelected) weekPalette.selectedTileBg else Color.Transparent,
                 animationSpec = colorSpec,
                 label = "dayBorder"
             )
             val circleBg by animateColorAsState(
-                targetValue = if (isSelected) {
-                    if (isDark) AstraLime else Color(0xFF121411)
-                } else {
-                    Color.Transparent
-                },
+                targetValue = if (isSelected) weekPalette.selectedTileBg else Color.Transparent,
                 animationSpec = colorSpec,
                 label = "dayBg"
             )
@@ -721,11 +716,7 @@ private fun WeekDayCalendarStrip(
                 ) {
                     Text(
                         text = dateNum.toString(),
-                        color = if (isSelected) {
-                            if (isDark) Color(0xFF121411) else Color.White
-                        } else {
-                            text
-                        },
+                        color = if (isSelected) weekPalette.selectedTileLabel else text,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
