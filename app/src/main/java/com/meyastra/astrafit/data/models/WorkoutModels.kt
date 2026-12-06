@@ -36,7 +36,7 @@ data class UserProfile(
     val githubOwner: String = "MEYYYNASH",
     val githubRepo: String = "AstraFit",
     val releaseChannel: String = "Stable",
-    val selectedCategoriesCsv: String = "Running,Gym,Self-care,Chores,Learning,Fitness",
+    val selectedCategoriesCsv: String = "Running,Gym,Cycling,Recovery",
     val customCategoriesCsv: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
@@ -65,27 +65,36 @@ data class GpsCoordinatePoint(
 )
 
 object DefaultCategoriesCatalog {
+    val defaultSelectedIds: Set<String> = setOf("Running", "Gym", "Cycling", "Recovery")
+
+    private val legacyNonFitnessIds: Set<String> = setOf(
+        "Work", "Self-care", "People", "Hobbies", "Chores", "Learning",
+        "Fun", "Rest", "Nature", "Health", "Family", "Productivity",
+        "Finances", "Fitness", "Spirituality"
+    )
+
     val builtInTiles = listOf(
         CustomCategoryTile("Running", "Running", "running", isBuiltIn = true),
-        CustomCategoryTile("Gym", "Gym", "fitness", isBuiltIn = true),
-        CustomCategoryTile("Walking", "Walking", "walking", isBuiltIn = true),
         CustomCategoryTile("Cycling", "Cycling", "cycling", isBuiltIn = true),
-        CustomCategoryTile("Work", "Work", "work", isBuiltIn = true),
-        CustomCategoryTile("Self-care", "Self-care", "self_care", isBuiltIn = true),
-        CustomCategoryTile("People", "People", "people", isBuiltIn = true),
-        CustomCategoryTile("Hobbies", "Hobbies", "hobbies", isBuiltIn = true),
-        CustomCategoryTile("Chores", "Chores", "chores", isBuiltIn = true),
-        CustomCategoryTile("Learning", "Learning", "learning", isBuiltIn = true),
-        CustomCategoryTile("Fun", "Fun", "fun", isBuiltIn = true),
-        CustomCategoryTile("Rest", "Rest", "rest", isBuiltIn = true),
-        CustomCategoryTile("Nature", "Nature", "nature", isBuiltIn = true),
-        CustomCategoryTile("Health", "Health", "health", isBuiltIn = true),
-        CustomCategoryTile("Family", "Family", "family", isBuiltIn = true),
-        CustomCategoryTile("Productivity", "Productivity", "productivity", isBuiltIn = true),
-        CustomCategoryTile("Finances", "Finances", "finances", isBuiltIn = true),
-        CustomCategoryTile("Fitness", "Fitness", "fitness", isBuiltIn = true),
-        CustomCategoryTile("Spirituality", "Spirituality", "spirituality", isBuiltIn = true)
+        CustomCategoryTile("Walking", "Walking", "walking", isBuiltIn = true),
+        CustomCategoryTile("Gym", "Gym", "fitness", isBuiltIn = true),
+        CustomCategoryTile("Sprinting", "Sprinting", "sprint", isBuiltIn = true),
+        CustomCategoryTile("Trail", "Trail", "trail", isBuiltIn = true),
+        CustomCategoryTile("HIIT", "HIIT", "hiit", isBuiltIn = true),
+        CustomCategoryTile("Mobility", "Mobility", "mobility", isBuiltIn = true),
+        CustomCategoryTile("Recovery", "Recovery", "recovery", isBuiltIn = true)
     )
+
+    fun sanitizeSelectedCategories(
+        rawIds: Set<String>,
+        customIds: Set<String> = emptySet()
+    ): Set<String> {
+        val validBuiltIn = builtInTiles.map { it.id }.toSet()
+        val cleaned = rawIds.filterTo(linkedSetOf()) { id ->
+            id !in legacyNonFitnessIds && (id in validBuiltIn || id in customIds)
+        }
+        return cleaned.ifEmpty { defaultSelectedIds }
+    }
 
     fun parseCustomTiles(csv: String): List<CustomCategoryTile> {
         if (csv.isBlank()) return emptyList()

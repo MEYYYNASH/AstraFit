@@ -16,8 +16,8 @@ android {
     applicationId = "com.meyastra.astrafit"
     minSdk = 26
     targetSdk = 36
-    versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 10500
-    versionName = System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.5.0"
+    versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 10600
+    versionName = System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.6.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

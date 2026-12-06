@@ -119,7 +119,7 @@ class AstraFitViewModel(
             )
 
     private val _selectedCategoryIds = MutableStateFlow(
-        setOf("Running", "Gym", "Self-care", "Chores", "Learning", "Fitness")
+        DefaultCategoriesCatalog.defaultSelectedIds
     )
     val selectedCategoryIds: StateFlow<Set<String>> = _selectedCategoryIds.asStateFlow()
 
@@ -209,17 +209,24 @@ class AstraFitViewModel(
     }
 
     private fun syncCategoriesFromProfile(profile: UserProfile) {
+        val customTiles = if (profile.customCategoriesCsv.isNotBlank()) {
+            DefaultCategoriesCatalog.parseCustomTiles(profile.customCategoriesCsv)
+        } else {
+            emptyList()
+        }
+        if (customTiles.isNotEmpty()) {
+            _customCategoryTiles.value = customTiles
+        }
+        val customIds = _customCategoryTiles.value.map { it.id }.toSet()
         if (profile.selectedCategoriesCsv.isNotBlank()) {
             val parsedSelected = profile.selectedCategoriesCsv.split(",")
                 .map { it.trim() }
                 .filter { it.isNotBlank() }
                 .toSet()
-            if (parsedSelected.isNotEmpty()) {
-                _selectedCategoryIds.value = parsedSelected
-            }
-        }
-        if (profile.customCategoriesCsv.isNotBlank()) {
-            _customCategoryTiles.value = DefaultCategoriesCatalog.parseCustomTiles(profile.customCategoriesCsv)
+            _selectedCategoryIds.value = DefaultCategoriesCatalog.sanitizeSelectedCategories(
+                rawIds = parsedSelected,
+                customIds = customIds
+            )
         }
     }
 

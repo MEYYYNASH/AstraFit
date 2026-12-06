@@ -40,37 +40,34 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.Celebration
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DirectionsBike
 import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.material.icons.outlined.DirectionsWalk
-import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.LocalHospital
-import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Pool
 import androidx.compose.material.icons.outlined.SelfImprovement
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,6 +88,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.meyastra.astrafit.data.models.CustomCategoryTile
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 
@@ -100,20 +99,73 @@ fun iconForCategoryKey(key: String): ImageVector {
         "walking" -> Icons.Outlined.DirectionsWalk
         "cycling" -> Icons.Outlined.DirectionsBike
         "fitness", "gym" -> Icons.Outlined.FitnessCenter
-        "work" -> Icons.Outlined.WorkOutline
-        "self_care" -> Icons.Outlined.FavoriteBorder
-        "people", "family" -> Icons.Outlined.Groups
-        "hobbies" -> Icons.Outlined.Palette
-        "chores" -> Icons.Outlined.Home
-        "learning" -> Icons.Outlined.MenuBook
-        "fun" -> Icons.Outlined.Celebration
-        "rest" -> Icons.Outlined.Bedtime
-        "nature" -> Icons.Outlined.Eco
-        "health" -> Icons.Outlined.LocalHospital
-        "productivity" -> Icons.Outlined.Assignment
-        "finances" -> Icons.Outlined.Payments
-        "spirituality" -> Icons.Outlined.SelfImprovement
+        "sprint", "speed" -> Icons.Outlined.Speed
+        "trail", "nature" -> Icons.Outlined.Terrain
+        "hiit", "cardio" -> Icons.Outlined.Bolt
+        "mobility", "spirituality" -> Icons.Outlined.SelfImprovement
+        "recovery", "rest" -> Icons.Outlined.Bedtime
+        "swim", "swimming" -> Icons.Outlined.Pool
+        "heart", "self_care", "health" -> Icons.Outlined.FavoriteBorder
         else -> Icons.Outlined.StarOutline
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TrainingFocusEditSheet(
+    tiles: List<CustomCategoryTile>,
+    selectedIds: Set<String>,
+    isEditMode: Boolean,
+    isDark: Boolean,
+    onToggleTile: (String) -> Unit,
+    onToggleEditMode: () -> Unit,
+    onAddCustomTile: (String, String) -> Unit,
+    onRemoveTile: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val palette = LocalAstraPalette.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = palette.background,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp)
+        ) {
+            Text(
+                text = "Training Focus",
+                color = palette.text,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Select the sports and training habits that guide your dashboard and AI Coach.",
+                color = palette.secondary,
+                fontSize = 13.sp
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+
+            PersonalizeCategoryGrid(
+                tiles = tiles,
+                selectedIds = selectedIds,
+                isEditMode = isEditMode,
+                isDark = isDark,
+                onToggleTile = onToggleTile,
+                onToggleEditMode = onToggleEditMode,
+                onAddCustomTile = onAddCustomTile,
+                onRemoveTile = onRemoveTile,
+                onContinueAction = onDismiss,
+                showBottomControls = true
+            )
+        }
     }
 }
 
@@ -421,16 +473,16 @@ private fun AddCustomCategoryDialog(
     var selectedIconKey by remember { mutableStateOf("fitness") }
 
     val iconOptions = listOf(
-        "fitness" to "Fitness",
         "running" to "Running",
-        "nature" to "Nature",
-        "self_care" to "Self-care",
-        "health" to "Health",
-        "learning" to "Learning",
-        "work" to "Work",
-        "rest" to "Rest",
-        "fun" to "Fun",
-        "spirituality" to "Mind"
+        "cycling" to "Cycling",
+        "fitness" to "Strength",
+        "sprint" to "Speed",
+        "trail" to "Trail",
+        "hiit" to "HIIT",
+        "mobility" to "Mobility",
+        "recovery" to "Recovery",
+        "swim" to "Swim",
+        "heart" to "Cardio"
     )
 
     AlertDialog(
@@ -438,14 +490,14 @@ private fun AddCustomCategoryDialog(
         shape = RoundedCornerShape(28.dp),
         title = {
             Text(
-                text = "Create Custom Card",
+                text = "Create Training Pillar",
                 fontWeight = FontWeight.Bold
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Add a personalized activity or daily focus tile to your grid.",
+                    text = "Add a custom sport or athletic focus tile.",
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

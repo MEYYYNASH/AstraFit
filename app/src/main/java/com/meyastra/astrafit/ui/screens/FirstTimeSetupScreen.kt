@@ -227,14 +227,14 @@ fun FirstTimeSetupScreen(
                             StaggeredSection(delayMillis = 0) {
                                 Column {
                                     Text(
-                                        text = "Personalize your focus",
+                                        text = "Set your training focus",
                                         color = palette.text,
                                         fontSize = 26.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Tap the cards that match your training & daily rhythm. (${selectedCategoryIds.size} selected)",
+                                        text = "Pick the sports and habits you train to tailor your AI Coach. (${selectedCategoryIds.size} selected)",
                                         color = palette.secondary,
                                         fontSize = 13.sp
                                     )

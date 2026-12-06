@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,11 +31,13 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.DirectionsBike
 import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.material.icons.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -44,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,15 +62,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.meyastra.astrafit.data.database.WorkoutEntity
 import com.meyastra.astrafit.data.models.CustomCategoryTile
 import com.meyastra.astrafit.data.models.UserProfile
 import com.meyastra.astrafit.data.models.WorkoutSession
+import com.meyastra.astrafit.domain.calculator.SpeedCalculator
+import com.meyastra.astrafit.domain.model.SpeedSettings
 import com.meyastra.astrafit.ui.components.AnimatedIntText
 import com.meyastra.astrafit.ui.components.AnimatedProgressRing
 import com.meyastra.astrafit.ui.components.LivePulseDot
-import com.meyastra.astrafit.ui.components.PersonalizeCategoryGrid
 import com.meyastra.astrafit.ui.components.ShimmerBox
 import com.meyastra.astrafit.ui.components.StaggeredSection
+import com.meyastra.astrafit.ui.components.TrainingFocusEditSheet
+import com.meyastra.astrafit.ui.components.iconForCategoryKey
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.ui.theme.PastelLilacDark
@@ -89,6 +98,21 @@ import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
 import java.util.Calendar
 import java.util.Locale
 
+private data class QuickLaunchSport(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector
+)
+
+private val QuickLaunchSports = listOf(
+    QuickLaunchSport("Running", "Running", "GPS · Pace", Icons.Outlined.DirectionsRun),
+    QuickLaunchSport("Cycling", "Cycling", "Speed · Route", Icons.Outlined.DirectionsBike),
+    QuickLaunchSport("Walking", "Walking", "Steps · Distance", Icons.Outlined.DirectionsWalk),
+    QuickLaunchSport("Gym", "Gym", "Sets · Rest Timer", Icons.Outlined.FitnessCenter)
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     background: Color,
@@ -97,6 +121,8 @@ fun HomeScreen(
     secondary: Color,
     isDark: Boolean,
     workouts: List<WorkoutSession>,
+    savedSpeedWorkouts: List<WorkoutEntity> = emptyList(),
+    speedSettings: SpeedSettings = SpeedSettings(),
     isWorkoutsLoading: Boolean = false,
     profile: UserProfile?,
     liveSession: LiveGpsSessionState,
@@ -107,15 +133,25 @@ fun HomeScreen(
     onToggleCategoryEditMode: () -> Unit,
     onAddCustomCategory: (String, String) -> Unit,
     onRemoveCategory: (String) -> Unit,
+    onQuickLaunchActivity: (String) -> Unit = {},
     onStartWorkoutClick: () -> Unit,
     onOpenLiveMapClick: () -> Unit,
     onOpenSavedRoute: (String) -> Unit = {}
 ) {
     val palette = LocalAstraPalette.current
+    var showFocusSheet by remember { mutableStateOf(false) }
+
     val totalDistanceKm = workouts.sumOf { it.distanceKm } + liveSession.distanceKm
     val totalCalories = workouts.sumOf { it.caloriesKcal } + liveSession.caloriesKcal
     val totalDurationMin = workouts.sumOf { it.durationMinutes } + (liveSession.elapsedSeconds / 60L)
     val totalSteps = workouts.sumOf { it.stepsCount } + liveSession.stepsCount
+
+    val topSpeedKmh = remember(savedSpeedWorkouts, liveSession.maxSpeedKmh) {
+        maxOf(
+            savedSpeedWorkouts.maxOfOrNull { it.maximumSpeed } ?: 0.0,
+            liveSession.maxSpeedKmh
+        )
+    }
 
     val distanceGoal = (profile?.weeklyDistanceGoalKm ?: 25.0).coerceAtLeast(1.0)
     val calorieGoal = (profile?.weeklyCalorieGoalKcal ?: 2000L).coerceAtLeast(100L)
@@ -127,8 +163,27 @@ fun HomeScreen(
     val durationPct = ((totalDurationMin.toDouble() / durationGoalMin.toDouble()) * 100).toInt().coerceIn(0, 100)
     val sessionsPct = ((workouts.size.toDouble() / sessionsGoal.toDouble()) * 100).toInt().coerceIn(0, 100)
 
+    val isLiveActive = liveSession.trackerState != ActiveTrackerState.IDLE
     val isLiveRunning = liveSession.trackerState == ActiveTrackerState.RUNNING
     val athleteFirstName = (profile?.displayName ?: "Athlete").substringBefore(" ")
+
+    val activeDayIndices = remember(workouts, savedSpeedWorkouts) {
+        computeActiveWeekDayIndices(workouts, savedSpeedWorkouts)
+    }
+
+    if (showFocusSheet) {
+        TrainingFocusEditSheet(
+            tiles = categoryTiles,
+            selectedIds = selectedCategoryIds,
+            isEditMode = isCategoryEditMode,
+            isDark = isDark,
+            onToggleTile = onToggleCategory,
+            onToggleEditMode = onToggleCategoryEditMode,
+            onAddCustomTile = onAddCustomCategory,
+            onRemoveTile = onRemoveCategory,
+            onDismiss = { showFocusSheet = false }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -137,7 +192,7 @@ fun HomeScreen(
             .padding(horizontal = 20.dp, vertical = 14.dp)
             .testTag("home_screen_column")
     ) {
-        // Header + Week Strip
+        // 1. Header + Activity-Aware Week Strip
         StaggeredSection(delayMillis = 0) {
             Column {
                 Row(
@@ -163,22 +218,42 @@ fun HomeScreen(
 
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = if (isDark) Color(0xFF171A15) else Color.White
+                        color = if (isLiveRunning) palette.accent else card
                     ) {
-                        Text(
-                            text = String.format(Locale.US, "%.1f km", totalDistanceKm),
-                            color = text,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (isLiveRunning) {
+                                LivePulseDot(
+                                    color = palette.onAccent,
+                                    isPulsing = true,
+                                    dotSize = 7.dp
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "LIVE",
+                                    color = palette.onAccent,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.8.sp
+                                )
+                            } else {
+                                Text(
+                                    text = "${activeDayIndices.size}/7 active",
+                                    color = text,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
                 WeekDayCalendarStrip(
-                    isDark = isDark,
+                    activeDayIndices = activeDayIndices,
                     text = text,
                     secondary = secondary
                 )
@@ -187,12 +262,11 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // Today Summary Card (28dp)
-        StaggeredSection(delayMillis = 60) {
+        // 2. Hero Performance / Live Session Card
+        StaggeredSection(delayMillis = 50) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onOpenLiveMapClick)
                     .testTag("todays_activity_card"),
                 shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.cardColors(containerColor = card),
@@ -212,7 +286,11 @@ fun HomeScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (isLiveRunning) "LIVE GPS TRACK" else "TODAY SUMMARY",
+                                text = when {
+                                    isLiveRunning -> "LIVE ${liveSession.activityType.uppercase()}"
+                                    isLiveActive -> "PAUSED ${liveSession.activityType.uppercase()}"
+                                    else -> "TRAINING OVERVIEW"
+                                },
                                 color = secondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -220,21 +298,47 @@ fun HomeScreen(
                             )
                         }
 
-                        Text(
-                            text = "${workouts.size} sessions",
-                            color = secondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                        if (topSpeedKmh > 0.5) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = palette.surfaceVariant
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Speed,
+                                        contentDescription = "Top Speed",
+                                        tint = palette.accentText,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = SpeedCalculator.formatSpeedWithUnit(topSpeedKmh, speedSettings.speedUnit),
+                                        color = text,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = "${workouts.size} sessions",
+                                color = secondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     Text(
-                        text = if (isLiveRunning) {
-                            "${liveSession.activityType} in progress"
+                        text = if (isLiveActive) {
+                            "${SpeedCalculator.formatSpeedWithUnit(liveSession.currentSpeedKmh, speedSettings.speedUnit)} · ${String.format(Locale.US, "%.2f km", liveSession.distanceKm)}"
                         } else {
-                            String.format(Locale.US, "%.2f km covered", totalDistanceKm)
+                            String.format(Locale.US, "%.2f km total", totalDistanceKm)
                         },
                         color = text,
                         fontSize = 26.sp,
@@ -270,47 +374,127 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Button(
-                        onClick = onStartWorkoutClick,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.accent,
-                            contentColor = palette.onAccent
-                        ),
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("start_workout_button")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = if (liveSession.trackerState == ActiveTrackerState.IDLE) {
-                                "Start Activity"
-                            } else {
-                                "Open Active ${liveSession.activityType}"
-                            },
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                            contentDescription = "Start Activity",
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Button(
+                            onClick = onStartWorkoutClick,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.accent,
+                                contentColor = palette.onAccent
+                            ),
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp)
+                                .testTag("start_workout_button")
+                        ) {
+                            Text(
+                                text = if (!isLiveActive) {
+                                    "Start Live Workout"
+                                } else {
+                                    "Open ${liveSession.activityType} Tracker"
+                                },
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                                contentDescription = "Start Activity",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        Surface(
+                            onClick = onOpenLiveMapClick,
+                            shape = RoundedCornerShape(18.dp),
+                            color = palette.surfaceVariant,
+                            modifier = Modifier
+                                .size(50.dp)
+                                .testTag("home_open_map_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Map,
+                                    contentDescription = "Open GPS Map",
+                                    tint = text,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(22.dp))
 
-        // 4 Pastel Goal Tiles (Mint, Peach, Lilac, Rose) with Animated Progress Rings
-        StaggeredSection(delayMillis = 110) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // 3. Quick-Start Sport Launcher (Replaces the cluttered 19-tile lifestyle grid)
+        StaggeredSection(delayMillis = 90) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Quick Start",
+                        color = text,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "1-tap tracker launch",
+                        color = secondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    QuickLaunchSports.chunked(2).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            rowItems.forEach { sport ->
+                                val isActiveSport = isLiveActive &&
+                                    liveSession.activityType.equals(sport.id, ignoreCase = true)
+                                QuickStartSportCard(
+                                    sport = sport,
+                                    isActiveSession = isActiveSport,
+                                    card = card,
+                                    text = text,
+                                    secondary = secondary,
+                                    onClick = { onQuickLaunchActivity(sport.id) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(22.dp))
+
+        // 4. Compact 2x2 Weekly Goals
+        StaggeredSection(delayMillis = 130) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Weekly Goals",
+                    color = text,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PastelGoalRingTile(
                         percentage = distancePct,
-                        title = "Distance Goal",
+                        title = "Distance",
                         subtitle = String.format(Locale.US, "%.1f / %.0f km", totalDistanceKm, distanceGoal),
                         cardBg = if (isDark) PastelMintDark else PastelMintLight,
                         inkColor = if (isDark) PastelMintInkDark else PastelMintInkLight,
@@ -320,7 +504,7 @@ fun HomeScreen(
                     )
                     PastelGoalRingTile(
                         percentage = caloriePct,
-                        title = "Energy Burn",
+                        title = "Energy",
                         subtitle = "$totalCalories / $calorieGoal kcal",
                         cardBg = if (isDark) PastelPeachDark else PastelPeachLight,
                         inkColor = if (isDark) PastelPeachInkDark else PastelPeachInkLight,
@@ -330,7 +514,7 @@ fun HomeScreen(
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PastelGoalRingTile(
                         percentage = durationPct,
                         title = "Active Time",
@@ -343,7 +527,7 @@ fun HomeScreen(
                     )
                     PastelGoalRingTile(
                         percentage = sessionsPct,
-                        title = "Weekly Rhythm",
+                        title = "Consistency",
                         subtitle = "${workouts.size} / $sessionsGoal sessions",
                         cardBg = if (isDark) PastelRoseDark else PastelRoseLight,
                         inkColor = if (isDark) PastelRoseInkDark else PastelRoseInkLight,
@@ -355,10 +539,10 @@ fun HomeScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(22.dp))
 
-        // Recent Sessions
-        StaggeredSection(delayMillis = 160) {
+        // 5. Recent Sessions
+        StaggeredSection(delayMillis = 170) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -368,7 +552,7 @@ fun HomeScreen(
                     Text(
                         text = "Recent Sessions",
                         color = text,
-                        fontSize = 19.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
@@ -394,7 +578,7 @@ fun HomeScreen(
 
                     workouts.isEmpty() -> {
                         Card(
-                            shape = RoundedCornerShape(28.dp),
+                            shape = RoundedCornerShape(24.dp),
                             colors = CardDefaults.cardColors(containerColor = card),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -406,7 +590,7 @@ fun HomeScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(44.dp)
+                                        .size(42.dp)
                                         .clip(CircleShape)
                                         .background(palette.accent),
                                     contentAlignment = Alignment.Center
@@ -415,19 +599,19 @@ fun HomeScreen(
                                         imageVector = Icons.Outlined.DirectionsRun,
                                         contentDescription = null,
                                         tint = palette.onAccent,
-                                        modifier = Modifier.size(22.dp)
+                                        modifier = Modifier.size(21.dp)
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(14.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "No sessions recorded yet",
+                                        text = "Ready for your first session",
                                         color = text,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp
                                     )
                                     Text(
-                                        text = "Tap the + button below or start a live GPS track.",
+                                        text = "Pick a sport above or tap + to log a workout.",
                                         color = secondary,
                                         fontSize = 12.sp
                                     )
@@ -458,39 +642,200 @@ fun HomeScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(22.dp))
 
-        // Focus Pillars Grid
-        StaggeredSection(delayMillis = 200) {
-            Column {
-                Text(
-                    text = "Focus & Activities",
-                    color = text,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Select tiles to tailor your training and coaching.",
-                    color = secondary,
-                    fontSize = 12.sp
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                PersonalizeCategoryGrid(
-                    tiles = categoryTiles,
-                    selectedIds = selectedCategoryIds,
-                    isEditMode = isCategoryEditMode,
-                    isDark = isDark,
-                    onToggleTile = onToggleCategory,
-                    onToggleEditMode = onToggleCategoryEditMode,
-                    onAddCustomTile = onAddCustomCategory,
-                    onRemoveTile = onRemoveCategory,
-                    onContinueAction = onStartWorkoutClick
-                )
+        // 6. Compact Training Focus Bar (opens clean Bottom Sheet on Edit — zero Home clutter!)
+        StaggeredSection(delayMillis = 210) {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = card),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("home_training_focus_card")
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Training Focus",
+                                color = text,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Guides your AI Coach recommendations",
+                                color = secondary,
+                                fontSize = 11.sp
+                            )
+                        }
+
+                        Surface(
+                            onClick = { showFocusSheet = true },
+                            shape = RoundedCornerShape(50),
+                            color = palette.surfaceVariant,
+                            modifier = Modifier.testTag("home_edit_training_focus_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = "Edit training focus",
+                                    tint = text,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "Edit",
+                                    color = text,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    val selectedTiles = remember(categoryTiles, selectedCategoryIds) {
+                        categoryTiles.filter { it.id in selectedCategoryIds }
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        selectedTiles.forEach { tile ->
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = palette.surfaceVariant
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = iconForCategoryKey(tile.iconKey),
+                                        contentDescription = tile.title,
+                                        tint = palette.accentText,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = tile.title,
+                                        color = text,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
     }
+}
+
+@Composable
+private fun QuickStartSportCard(
+    sport: QuickLaunchSport,
+    isActiveSession: Boolean,
+    card: Color,
+    text: Color,
+    secondary: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalAstraPalette.current
+    val containerColor = if (isActiveSession) palette.selectedTileBg else card
+    val titleColor = if (isActiveSession) palette.selectedTileLabel else text
+    val subtitleColor = if (isActiveSession) palette.selectedTileLabel.copy(alpha = 0.72f) else secondary
+    val iconTint = if (isActiveSession) palette.selectedTileIcon else palette.accentText
+    val badgeBg = if (isActiveSession) Color.White.copy(alpha = 0.12f) else palette.surfaceVariant
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(22.dp),
+        color = containerColor,
+        shadowElevation = if (isActiveSession) 3.dp else 0.dp,
+        modifier = modifier.testTag("home_quick_start_${sport.id.lowercase()}")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(badgeBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = sport.icon,
+                    contentDescription = sport.title,
+                    tint = iconTint,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = sport.title,
+                    color = titleColor,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (isActiveSession) "Active now" else sport.subtitle,
+                    color = subtitleColor,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+private fun computeActiveWeekDayIndices(
+    workouts: List<WorkoutSession>,
+    speedWorkouts: List<WorkoutEntity>
+): Set<Int> {
+    val now = Calendar.getInstance()
+    val currentWeek = now.get(Calendar.WEEK_OF_YEAR)
+    val currentYear = now.get(Calendar.YEAR)
+    val result = mutableSetOf<Int>()
+    val cal = Calendar.getInstance()
+
+    workouts.forEach { session ->
+        val millis = session.createdAt?.toDate()?.time ?: return@forEach
+        cal.timeInMillis = millis
+        if (cal.get(Calendar.WEEK_OF_YEAR) == currentWeek && cal.get(Calendar.YEAR) == currentYear) {
+            result.add(cal.get(Calendar.DAY_OF_WEEK) - 1)
+        }
+    }
+    speedWorkouts.forEach { entity ->
+        if (entity.startTime <= 0L) return@forEach
+        cal.timeInMillis = entity.startTime
+        if (cal.get(Calendar.WEEK_OF_YEAR) == currentWeek && cal.get(Calendar.YEAR) == currentYear) {
+            result.add(cal.get(Calendar.DAY_OF_WEEK) - 1)
+        }
+    }
+    return result
 }
 
 @Composable
@@ -526,6 +871,7 @@ private fun RecentSessionRowCard(
     isDark: Boolean,
     onClick: () -> Unit
 ) {
+    val palette = LocalAstraPalette.current
     val icon = when (session.activityType.lowercase()) {
         "running" -> Icons.Outlined.DirectionsRun
         "gym" -> Icons.Outlined.FitnessCenter
@@ -534,31 +880,31 @@ private fun RecentSessionRowCard(
     }
 
     Card(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = card),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 15.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(42.dp)
                     .clip(CircleShape)
-                    .background(if (isDark) Color(0xFF232820) else Color(0xFFF1F4EC)),
+                    .background(palette.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = session.activityType,
-                    tint = LocalAstraPalette.current.accentText,
-                    modifier = Modifier.size(21.dp)
+                    tint = palette.accentText,
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
@@ -568,7 +914,7 @@ private fun RecentSessionRowCard(
                 Text(
                     text = session.title.ifBlank { "${session.activityType} Session" },
                     color = text,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -580,9 +926,6 @@ private fun RecentSessionRowCard(
                             append(String.format(Locale.US, " · %.2f km", session.distanceKm))
                         }
                         append(" · ${session.durationMinutes} min")
-                        if (session.stepsCount > 0L) {
-                            append(" · ${session.stepsCount} steps")
-                        }
                     },
                     color = secondary,
                     fontSize = 11.sp,
@@ -592,10 +935,9 @@ private fun RecentSessionRowCard(
             }
 
             if (session.routeSummary.isNotBlank()) {
-                val badgePalette = LocalAstraPalette.current
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = badgePalette.accent,
+                    color = palette.accent,
                     modifier = Modifier.padding(end = 6.dp)
                 ) {
                     Row(
@@ -605,13 +947,13 @@ private fun RecentSessionRowCard(
                         Icon(
                             imageVector = Icons.Outlined.Map,
                             contentDescription = "View saved map route",
-                            tint = badgePalette.onAccent,
+                            tint = palette.onAccent,
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = "Map",
-                            color = badgePalette.onAccent,
+                            color = palette.onAccent,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -621,7 +963,7 @@ private fun RecentSessionRowCard(
 
             Surface(
                 shape = RoundedCornerShape(50),
-                color = if (isDark) Color(0xFF232820) else Color(0xFFF2F5ED)
+                color = palette.surfaceVariant
             ) {
                 Text(
                     text = "${session.caloriesKcal} kcal",
@@ -637,7 +979,7 @@ private fun RecentSessionRowCard(
 
 @Composable
 private fun WeekDayCalendarStrip(
-    isDark: Boolean,
+    activeDayIndices: Set<Int>,
     text: Color,
     secondary: Color
 ) {
@@ -668,6 +1010,7 @@ private fun WeekDayCalendarStrip(
         weekDays.forEachIndexed { idx, (label, dateNum, _) ->
             val weekPalette = LocalAstraPalette.current
             val isSelected = idx == selectedIndex
+            val hasActivity = idx in activeDayIndices
             val colorSpec = if (reducedMotion) snap<Color>() else tween(200)
             val pillBorderColor by animateColorAsState(
                 targetValue = if (isSelected) weekPalette.selectedTileBg else Color.Transparent,
@@ -694,8 +1037,8 @@ private fun WeekDayCalendarStrip(
                         scaleX = pillScale
                         scaleY = pillScale
                     }
-                    .clip(RoundedCornerShape(24.dp))
-                    .border(1.2.dp, pillBorderColor, RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(22.dp))
+                    .border(1.2.dp, pillBorderColor, RoundedCornerShape(22.dp))
                     .clickable { selectedIndex = idx }
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -721,6 +1064,16 @@ private fun WeekDayCalendarStrip(
                         fontWeight = FontWeight.Bold
                     )
                 }
+                Spacer(modifier = Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (hasActivity) weekPalette.accentText
+                            else Color.Transparent
+                        )
+                )
             }
         }
     }
@@ -737,11 +1090,11 @@ private fun PastelGoalRingTile(
 ) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = cardBg),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -751,20 +1104,20 @@ private fun PastelGoalRingTile(
                     targetValue = percentage,
                     suffix = "%",
                     color = inkColor,
-                    fontSize = 26.sp,
+                    fontSize = 24.sp,
                     fontWeight = FontWeight.Bold
                 )
 
                 AnimatedProgressRing(
                     progress = percentage / 100f,
-                    size = 38.dp,
-                    strokeWidth = 4.5.dp,
+                    size = 36.dp,
+                    strokeWidth = 4.dp,
                     activeColor = inkColor,
                     trackColor = inkColor.copy(alpha = 0.18f)
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Text(
                 text = title,

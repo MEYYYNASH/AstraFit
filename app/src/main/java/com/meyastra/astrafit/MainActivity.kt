@@ -433,6 +433,8 @@ fun AstraFitAuthenticatedApp(
                                 secondary = secondary,
                                 isDark = isDark,
                                 workouts = workoutsList,
+                                savedSpeedWorkouts = savedSpeedWorkouts,
+                                speedSettings = speedSettings,
                                 isWorkoutsLoading = workoutsState is UiState.Loading,
                                 profile = userProfile,
                                 liveSession = liveSession,
@@ -453,6 +455,11 @@ fun AstraFitAuthenticatedApp(
                                 },
                                 onRemoveCategory = { tileId ->
                                     viewModel.removeCategoryTile(tileId)
+                                },
+                                onQuickLaunchActivity = { sportId ->
+                                    selectedActivityType = sportId
+                                    viewModel.selectLiveActivityType(sportId)
+                                    selectedTab = AppTab.ACTIVITY
                                 },
                                 onStartWorkoutClick = {
                                     selectedTab = AppTab.ACTIVITY

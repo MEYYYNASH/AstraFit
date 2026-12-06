@@ -2,6 +2,14 @@
 
 All notable changes to **AstraFit** are documented in this file.
 
+## [1.6.0] - 2026-12-05
+### Clean Athlete Home Redesign & Focused Training Pillars
+- Removed the cluttered 19-tile lifestyle grid (`Work`, `Chores`, `Finances`, `Hobbies`, `Spirituality`, etc.) from the Home screen to eliminate visual overload and restore a crisp, sports-first hierarchy.
+- Added a **1-Tap Quick-Start Sport Launcher** (`Running`, `Cycling`, `Walking`, `Gym`) directly on Home that launches straight into the chosen tracker or Gym logger.
+- Upgraded the Home hero card to display live GPS speed and Top Speed PRs from your local Room workout history alongside a direct Map shortcut, plus real workout-activity indicator dots on the weekly calendar strip.
+- Replaced generic lifestyle categories with 9 authentic **Athletic Training Pillars** (`Running`, `Cycling`, `Walking`, `Gym`, `Sprinting`, `Trail`, `HIIT`, `Mobility`, `Recovery`) — shown as a sleek compact chip bar on Home with an on-demand **Edit** bottom sheet and streamlined Step 1 onboarding.
+- Added automatic legacy category sanitization so existing users upgrading from v1.5.0 immediately get a clean athletic focus set.
+
 ## [1.5.0] - 2026-12-05
 ### Advanced Speed Tracking System
 - Built a complete real GPS Speed Tracking Engine using `FusedLocationProviderClient` with accuracy gating, teleportation jump rejection, stationary jitter filtering, spike-protected Max Speed confirmation, and live GPS signal quality monitoring.

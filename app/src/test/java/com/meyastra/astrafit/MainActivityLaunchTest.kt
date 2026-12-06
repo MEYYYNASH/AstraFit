@@ -69,8 +69,10 @@ class MainActivityLaunchTest {
         }
         composeRule.waitForIdle()
 
-        // Home screen renders
+        // Home screen renders with clean Quick-Start launcher and compact Training Focus bar
         composeRule.onNodeWithTag("home_screen_column").assertExists()
+        composeRule.onNodeWithTag("home_quick_start_running").assertExists()
+        composeRule.onNodeWithTag("home_training_focus_card").assertExists()
 
         // Navigate across all 5 bottom bar tabs
         composeRule.onNodeWithTag("nav_tab_activity").performClick()
