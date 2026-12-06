@@ -28,10 +28,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.InstallMobile
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.OpenInNew
@@ -76,9 +79,11 @@ import com.meyastra.astrafit.ui.components.ThemePresetGalleryGrid
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.theme.AstraThemePreset
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
+import com.meyastra.astrafit.updater.ApkVerificationReport
 import com.meyastra.astrafit.updater.ReleaseInfo
 import com.meyastra.astrafit.updater.UpdateCheckResult
 import com.meyastra.astrafit.updater.UpdateDownloadState
+import com.meyastra.astrafit.updater.VerificationStatus
 import java.util.Locale
 
 @Composable
@@ -451,6 +456,7 @@ private fun DarkUpdatesCard(
 
     val ringProgress = when (updateDownloadState) {
         is UpdateDownloadState.Downloading -> updateDownloadState.progress.coerceIn(0.02f, 1f)
+        is UpdateDownloadState.Verifying -> 0.96f
         is UpdateDownloadState.ReadyToInstall -> 1f
         else -> when (updateCheckResult) {
             is UpdateCheckResult.UpdateAvailable -> 0.72f
@@ -525,11 +531,21 @@ private fun DarkUpdatesCard(
                                         )
                                     }
                                 }
+                                is UpdateDownloadState.Verifying -> {
+                                    CircularProgressIndicator(
+                                        color = darkAccent,
+                                        trackColor = Color.White.copy(alpha = 0.14f),
+                                        strokeWidth = 3.dp,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
                                 is UpdateDownloadState.ReadyToInstall -> {
+                                    val verifiedOk = !updateDownloadState.hasSignatureMismatch &&
+                                        !updateDownloadState.verification.hasIntegrityFailure
                                     Icon(
-                                        imageVector = Icons.Outlined.Check,
-                                        contentDescription = "Ready to install",
-                                        tint = darkAccent,
+                                        imageVector = if (verifiedOk) Icons.Outlined.Check else Icons.Outlined.ErrorOutline,
+                                        contentDescription = if (verifiedOk) "Verified and ready to install" else "Verification warning",
+                                        tint = if (verifiedOk) Color(0xFF00C48C) else Color(0xFFFFCA6B),
                                         modifier = Modifier.size(28.dp)
                                     )
                                 }
@@ -567,6 +583,8 @@ private fun DarkUpdatesCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = when {
+                            updateDownloadState is UpdateDownloadState.Verifying ->
+                                "Verifying Package..."
                             updateDownloadState is UpdateDownloadState.ReadyToInstall ->
                                 "Ready to Install"
                             updateDownloadState is UpdateDownloadState.Downloading ->
@@ -717,12 +735,31 @@ private fun DarkUpdatesCard(
                                 )
                             }
 
-                            if (updateDownloadState is UpdateDownloadState.ReadyToInstall && updateDownloadState.hasSignatureMismatch) {
-                                Text(
-                                    text = "Signing key differs from your installed version. Uninstall the old AstraFit app first before installing, or add a permanent KEYSTORE_BASE64 secret in GitHub Actions for one-tap updates.",
-                                    color = Color(0xFFFFCA6B),
-                                    fontSize = 11.sp,
-                                    lineHeight = 16.sp
+                            if (updateDownloadState is UpdateDownloadState.Verifying) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.padding(top = 4.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = darkAccent,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Verifying file size, SHA-256, package & signature...",
+                                        color = primaryWhite.copy(alpha = 0.85f),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+
+                            if (updateDownloadState is UpdateDownloadState.ReadyToInstall) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                ApkVerificationChecklist(
+                                    report = updateDownloadState.verification,
+                                    textColor = primaryWhite
                                 )
                             }
 
@@ -740,89 +777,149 @@ private fun DarkUpdatesCard(
 
                     val cardContext = LocalContext.current
                     when (updateDownloadState) {
+                        is UpdateDownloadState.Verifying -> {
+                            Button(
+                                onClick = {},
+                                enabled = false,
+                                colors = ButtonDefaults.buttonColors(
+                                    disabledContainerColor = cardInnerSurface,
+                                    disabledContentColor = darkAccent
+                                ),
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                            ) {
+                                Text(
+                                    text = "Verifying update...",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
                         is UpdateDownloadState.ReadyToInstall -> {
-                            if (updateDownloadState.hasSignatureMismatch) {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            when {
+                                updateDownloadState.verification.hasIntegrityFailure -> {
                                     Button(
-                                        onClick = {
-                                            val url = info.apkUrl.ifBlank { info.htmlReleaseUrl }
-                                            runCatching {
-                                                cardContext.startActivity(
-                                                    Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                )
-                                            }
-                                        },
+                                        onClick = { onDownloadUpdate(info) },
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = darkAccent,
                                             contentColor = darkOnAccent
                                         ),
-                                        shape = RoundedCornerShape(18.dp),
+                                        shape = RoundedCornerShape(50),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(50.dp)
-                                            .testTag("download_in_browser_button")
+                                            .height(54.dp)
+                                            .testTag("redownload_update_button")
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Outlined.OpenInNew,
+                                            imageVector = Icons.Outlined.Refresh,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(20.dp)
                                         )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Save v${info.versionName} in Browser", fontWeight = FontWeight.Bold)
-                                    }
-
-                                    OutlinedButton(
-                                        onClick = {
-                                            runCatching {
-                                                cardContext.startActivity(
-                                                    Intent(
-                                                        Intent.ACTION_DELETE,
-                                                        Uri.parse("package:${cardContext.packageName}")
-                                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                )
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(18.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(48.dp)
-                                            .testTag("uninstall_old_app_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.DeleteOutline,
-                                            contentDescription = null,
-                                            tint = Color(0xFFFFCA6B),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Spacer(modifier = Modifier.width(10.dp))
                                         Text(
-                                            text = "Uninstall Old Version First",
-                                            color = Color(0xFFFFCA6B),
-                                            fontWeight = FontWeight.SemiBold
+                                            text = "Redownload update",
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold
                                         )
                                     }
                                 }
-                            } else {
-                                Button(
-                                    onClick = onInstallUpdate,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = darkAccent,
-                                        contentColor = darkOnAccent
-                                    ),
-                                    shape = RoundedCornerShape(18.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(50.dp)
-                                        .testTag("install_apk_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.InstallMobile,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Install v${info.versionName}", fontWeight = FontWeight.Bold)
+
+                                updateDownloadState.hasSignatureMismatch -> {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            onClick = {
+                                                val url = info.apkUrl.ifBlank { info.htmlReleaseUrl }
+                                                runCatching {
+                                                    cardContext.startActivity(
+                                                        Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    )
+                                                }
+                                            },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = darkAccent,
+                                                contentColor = darkOnAccent
+                                            ),
+                                            shape = RoundedCornerShape(50),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(54.dp)
+                                                .testTag("download_in_browser_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.OpenInNew,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(19.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(10.dp))
+                                            Text(
+                                                text = "Save v${info.versionName} in Browser",
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+
+                                        OutlinedButton(
+                                            onClick = {
+                                                runCatching {
+                                                    cardContext.startActivity(
+                                                        Intent(
+                                                            Intent.ACTION_DELETE,
+                                                            Uri.parse("package:${cardContext.packageName}")
+                                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    )
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(50),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(48.dp)
+                                                .testTag("uninstall_old_app_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.DeleteOutline,
+                                                contentDescription = null,
+                                                tint = Color(0xFFFFCA6B),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = "Uninstall Old Version First",
+                                                color = Color(0xFFFFCA6B),
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                }
+
+                                else -> {
+                                    Button(
+                                        onClick = onInstallUpdate,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = darkAccent,
+                                            contentColor = darkOnAccent
+                                        ),
+                                        shape = RoundedCornerShape(50),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(54.dp)
+                                            .testTag("install_apk_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.InstallMobile,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(21.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            text = "Install update",
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -835,13 +932,14 @@ private fun DarkUpdatesCard(
                                     disabledContainerColor = cardInnerSurface,
                                     disabledContentColor = darkAccent
                                 ),
-                                shape = RoundedCornerShape(18.dp),
+                                shape = RoundedCornerShape(50),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(50.dp)
+                                    .height(54.dp)
                             ) {
                                 Text(
                                     text = "Downloading ${updateDownloadState.percent}%...",
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -854,20 +952,21 @@ private fun DarkUpdatesCard(
                                     containerColor = darkAccent,
                                     contentColor = darkOnAccent
                                 ),
-                                shape = RoundedCornerShape(18.dp),
+                                shape = RoundedCornerShape(50),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(50.dp)
+                                    .height(54.dp)
                                     .testTag("download_update_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.CloudDownload,
                                     contentDescription = null,
-                                    modifier = Modifier.size(19.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = "Download (${info.formattedApkSize})",
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -924,6 +1023,93 @@ private fun DarkUpdatesCard(
 }
 
 @Composable
+private fun ApkVerificationChecklist(
+    report: ApkVerificationReport,
+    textColor: Color
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 2.dp)
+            .testTag("apk_verification_checklist"),
+        verticalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
+        VerificationCheckRow(
+            status = report.fileSizeStatus,
+            label = report.fileSizeLabel,
+            textColor = textColor,
+            tag = "verify_row_file_size"
+        )
+        VerificationCheckRow(
+            status = report.sha256Status,
+            label = report.sha256Label,
+            textColor = textColor,
+            tag = "verify_row_sha256"
+        )
+        VerificationCheckRow(
+            status = report.packageStatus,
+            label = report.packageLabel,
+            textColor = textColor,
+            tag = "verify_row_package"
+        )
+        VerificationCheckRow(
+            status = report.signatureStatus,
+            label = report.signatureLabel,
+            textColor = textColor,
+            tag = "verify_row_signature"
+        )
+    }
+}
+
+@Composable
+private fun VerificationCheckRow(
+    status: VerificationStatus,
+    label: String,
+    textColor: Color,
+    tag: String
+) {
+    val (icon, iconTint, labelTint) = when (status) {
+        VerificationStatus.PASSED -> Triple(
+            Icons.Outlined.CheckCircle,
+            Color(0xFF00C48C),
+            textColor
+        )
+        VerificationStatus.WARNING -> Triple(
+            Icons.Outlined.ErrorOutline,
+            Color(0xFFFFCA6B),
+            Color(0xFFFFDF9E)
+        )
+        VerificationStatus.FAILED -> Triple(
+            Icons.Outlined.Cancel,
+            Color(0xFFFF6B6B),
+            Color(0xFFFFA5A5)
+        )
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = status.name,
+            tint = iconTint,
+            modifier = Modifier.size(21.dp)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = label,
+            color = labelTint,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Medium,
+            lineHeight = 19.sp
+        )
+    }
+}
+
+@Composable
 private fun CheckUpdatesActionButton(
     isChecking: Boolean,
     onClick: () -> Unit
@@ -941,10 +1127,10 @@ private fun CheckUpdatesActionButton(
             disabledContainerColor = Color.White.copy(alpha = 0.08f),
             disabledContentColor = Color(0xFF969D90)
         ),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(50),
         modifier = Modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(54.dp)
             .testTag("check_github_updates_button")
     ) {
         if (isChecking) {
@@ -954,15 +1140,15 @@ private fun CheckUpdatesActionButton(
                 strokeWidth = 2.dp
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Checking GitHub Releases...", fontWeight = FontWeight.Bold)
+            Text("Checking GitHub Releases...", fontSize = 15.sp, fontWeight = FontWeight.Bold)
         } else {
             Icon(
                 imageVector = Icons.Outlined.Refresh,
                 contentDescription = null,
-                modifier = Modifier.size(19.dp)
+                modifier = Modifier.size(20.dp)
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Check for Updates", fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(10.dp))
+            Text("Check for Updates", fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

@@ -188,15 +188,20 @@ jobs:
         shell: bash
         run: |
           mkdir -p release
-          cp app/build/outputs/apk/release/app-release.apk \
-            "release/AstraFit-${{ steps.version.outputs.name }}.apk"
-          ls -lh "release/AstraFit-${{ steps.version.outputs.name }}.apk"
+          APK_FILE="release/AstraFit-${{ steps.version.outputs.name }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK_FILE"
+          ls -lh "$APK_FILE"
+          APK_SHA256="$(sha256sum "$APK_FILE" | awk '{print $1}')"
+          APK_SIZE="$(stat -c%s "$APK_FILE")"
+          echo "APK SHA-256: $APK_SHA256 ($APK_SIZE bytes)"
           cat > release/version.json <<EOF
           {
             "appName": "AstraFit",
             "versionName": "${{ steps.version.outputs.name }}",
             "versionCode": ${{ steps.version.outputs.code }},
-            "packageName": "com.meyastra.astrafit"
+            "packageName": "com.meyastra.astrafit",
+            "apkSizeBytes": ${APK_SIZE},
+            "sha256": "${APK_SHA256}"
           }
           EOF
 

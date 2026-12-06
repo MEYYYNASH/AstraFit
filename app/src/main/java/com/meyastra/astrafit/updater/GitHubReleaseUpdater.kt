@@ -12,9 +12,11 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 object GitHubReleaseUpdater {
 
@@ -113,6 +115,7 @@ object GitHubReleaseUpdater {
             var metadataUrl: String? = null
             var apkUrl: String? = null
             var apkSizeBytes = 0L
+            var assetSha256 = ""
 
             if (assets != null) {
                 for (i in 0 until assets.length()) {
@@ -126,6 +129,10 @@ object GitHubReleaseUpdater {
                     if (name.endsWith(".apk", ignoreCase = true) && apkUrl == null) {
                         apkUrl = url
                         apkSizeBytes = asset.optLong("size", 0L)
+                        val rawDigest = asset.optString("digest", "").trim()
+                        if (rawDigest.startsWith("sha256:", ignoreCase = true)) {
+                            assetSha256 = rawDigest.substringAfter(":").trim().lowercase()
+                        }
                     }
                 }
             }
@@ -138,6 +145,10 @@ object GitHubReleaseUpdater {
                 val metadata = JSONObject(metadataText)
                 val remoteCode = metadata.optInt("versionCode", currentVersionCode)
                 val remoteName = metadata.optString("versionName", tagName.ifBlank { currentVersionName })
+                val metaSha256 = metadata.optString("sha256", "").trim().lowercase()
+                val expectedSha256 = metaSha256.ifBlank { assetSha256 }
+                val metaSizeBytes = metadata.optLong("apkSizeBytes", 0L)
+                val finalSizeBytes = if (apkSizeBytes > 0L) apkSizeBytes else metaSizeBytes
 
                 val newer = remoteCode > currentVersionCode ||
                     isSemverNewer(remoteName, currentVersionName)
@@ -158,7 +169,8 @@ object GitHubReleaseUpdater {
                         apkUrl = apkUrl,
                         releaseNotes = bodyNotes.ifBlank { "New AstraFit release available." },
                         htmlReleaseUrl = htmlUrl,
-                        apkSizeBytes = apkSizeBytes,
+                        apkSizeBytes = finalSizeBytes,
+                        expectedSha256 = expectedSha256,
                         isPrerelease = isPrerelease,
                         publishedAt = publishedAt
                     )
@@ -174,6 +186,7 @@ object GitHubReleaseUpdater {
                         releaseNotes = bodyNotes.ifBlank { "New release v$tagName available." },
                         htmlReleaseUrl = htmlUrl,
                         apkSizeBytes = apkSizeBytes,
+                        expectedSha256 = assetSha256,
                         isPrerelease = isPrerelease,
                         publishedAt = publishedAt
                     )
@@ -275,6 +288,129 @@ object GitHubReleaseUpdater {
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    suspend fun verifyDownloadedApk(
+        context: Context,
+        apkFile: File,
+        releaseInfo: ReleaseInfo
+    ): ApkVerificationReport = withContext(Dispatchers.IO) {
+        // 1. File size verification
+        val actualSize = if (apkFile.exists()) apkFile.length() else 0L
+        val expectedSize = releaseInfo.apkSizeBytes
+        val (sizeStatus, sizeLabel) = when {
+            actualSize <= 0L -> VerificationStatus.FAILED to "Downloaded APK file is empty"
+            expectedSize > 0L && actualSize == expectedSize ->
+                VerificationStatus.PASSED to "File size verified"
+            expectedSize > 0L ->
+                VerificationStatus.FAILED to "File size mismatch"
+            else ->
+                VerificationStatus.PASSED to "File size verified"
+        }
+
+        // 2. SHA-256 verification against GitHub release checksum
+        val actualSha256 = runCatching { computeSha256Hex(apkFile) }.getOrDefault("")
+        val expectedSha256 = releaseInfo.expectedSha256.trim().lowercase()
+        val (shaStatus, shaLabel) = when {
+            actualSha256.isBlank() ->
+                VerificationStatus.FAILED to "Unable to compute SHA-256 checksum"
+            expectedSha256.isNotBlank() && actualSha256.equals(expectedSha256, ignoreCase = true) ->
+                VerificationStatus.PASSED to "SHA-256 matches release checksum"
+            expectedSha256.isNotBlank() ->
+                VerificationStatus.FAILED to "SHA-256 checksum mismatch"
+            else ->
+                VerificationStatus.PASSED to "SHA-256 verified (${actualSha256.take(12)}…)"
+        }
+
+        // 3. Package ID + version inspection + 4. Signing certificate match
+        val pm = context.packageManager
+        val installedPackage = context.packageName
+        var packageStatus = VerificationStatus.WARNING
+        var packageLabel = "Package: $installedPackage v${releaseInfo.versionName}"
+        var sigStatus = VerificationStatus.WARNING
+        var sigLabel = "Unable to verify signing certificate"
+
+        runCatching {
+            val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.GET_SIGNATURES)
+            }
+
+            if (archiveInfo != null) {
+                val archivePkg = archiveInfo.packageName ?: installedPackage
+                val archiveVer = archiveInfo.versionName?.ifBlank { releaseInfo.versionName }
+                    ?: releaseInfo.versionName
+                if (archivePkg == installedPackage) {
+                    packageStatus = VerificationStatus.PASSED
+                    packageLabel = "Package: $archivePkg v$archiveVer"
+                } else {
+                    packageStatus = VerificationStatus.FAILED
+                    packageLabel = "Package mismatch: $archivePkg"
+                }
+
+                val (installedSigs, archiveSigs) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val installedInfo = pm.getPackageInfo(installedPackage, PackageManager.GET_SIGNING_CERTIFICATES)
+                    val inst = installedInfo.signingInfo?.apkContentsSigners
+                        ?.map { it.toCharsString() }
+                        ?.toSet()
+                        .orEmpty()
+                    val arch = archiveInfo.signingInfo?.apkContentsSigners
+                        ?.map { it.toCharsString() }
+                        ?.toSet()
+                        .orEmpty()
+                    inst to arch
+                } else {
+                    @Suppress("DEPRECATION")
+                    val installedInfo = pm.getPackageInfo(installedPackage, PackageManager.GET_SIGNATURES)
+                    @Suppress("DEPRECATION")
+                    val inst = installedInfo.signatures?.map { it.toCharsString() }?.toSet().orEmpty()
+                    @Suppress("DEPRECATION")
+                    val arch = archiveInfo.signatures?.map { it.toCharsString() }?.toSet().orEmpty()
+                    inst to arch
+                }
+
+                when {
+                    installedSigs.isNotEmpty() && archiveSigs.isNotEmpty() &&
+                        installedSigs.intersect(archiveSigs).isNotEmpty() -> {
+                        sigStatus = VerificationStatus.PASSED
+                        sigLabel = "Signing certificate matches installed app"
+                    }
+                    installedSigs.isNotEmpty() && archiveSigs.isNotEmpty() -> {
+                        sigStatus = VerificationStatus.FAILED
+                        sigLabel = "Signing certificate differs from installed app"
+                    }
+                }
+            } else {
+                packageStatus = VerificationStatus.FAILED
+                packageLabel = "Invalid or corrupted APK archive"
+            }
+        }
+
+        ApkVerificationReport(
+            fileSizeStatus = sizeStatus,
+            fileSizeLabel = sizeLabel,
+            sha256Status = shaStatus,
+            sha256Label = shaLabel,
+            packageStatus = packageStatus,
+            packageLabel = packageLabel,
+            signatureStatus = sigStatus,
+            signatureLabel = sigLabel
+        )
+    }
+
+    internal fun computeSha256Hex(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(16 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read == -1) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     /**

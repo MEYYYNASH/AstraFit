@@ -10,6 +10,7 @@ data class ReleaseInfo(
     val releaseNotes: String,
     val htmlReleaseUrl: String = "",
     val apkSizeBytes: Long = 0L,
+    val expectedSha256: String = "",
     val isPrerelease: Boolean = false,
     val publishedAt: String = ""
 ) {
@@ -27,6 +28,31 @@ data class ReleaseInfo(
             .replace("**", "")
             .replace(Regex("^#{1,6}\\s*", RegexOption.MULTILINE), "")
             .trim()
+}
+
+enum class VerificationStatus {
+    PASSED,
+    WARNING,
+    FAILED
+}
+
+data class ApkVerificationReport(
+    val fileSizeStatus: VerificationStatus,
+    val fileSizeLabel: String,
+    val sha256Status: VerificationStatus,
+    val sha256Label: String,
+    val packageStatus: VerificationStatus,
+    val packageLabel: String,
+    val signatureStatus: VerificationStatus,
+    val signatureLabel: String
+) {
+    val hasSignatureMismatch: Boolean
+        get() = signatureStatus == VerificationStatus.FAILED
+
+    val hasIntegrityFailure: Boolean
+        get() = fileSizeStatus == VerificationStatus.FAILED ||
+            sha256Status == VerificationStatus.FAILED ||
+            packageStatus == VerificationStatus.FAILED
 }
 
 sealed interface UpdateCheckResult {
@@ -56,10 +82,13 @@ sealed interface UpdateDownloadState {
         val totalBytes: Long
     ) : UpdateDownloadState
 
+    data object Verifying : UpdateDownloadState
+
     data class ReadyToInstall(
         val apkFile: File,
         val versionName: String,
-        val hasSignatureMismatch: Boolean = false
+        val verification: ApkVerificationReport,
+        val hasSignatureMismatch: Boolean = verification.hasSignatureMismatch
     ) : UpdateDownloadState
 
     data class Error(val message: String) : UpdateDownloadState
