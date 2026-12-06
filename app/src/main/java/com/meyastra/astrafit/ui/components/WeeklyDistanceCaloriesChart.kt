@@ -210,7 +210,7 @@ fun WeeklyDistanceAndCaloriesBarChartCard(
         )
     }
 
-    var chartMode by remember { mutableStateOf(WeeklyBarChartMode.BOTH) }
+    var chartMode by remember { mutableStateOf(WeeklyBarChartMode.DISTANCE) }
     val todayDefaultIndex = remember(points) {
         points.indexOfFirst { it.isToday }.coerceAtLeast(0)
     }

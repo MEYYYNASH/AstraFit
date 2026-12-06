@@ -94,12 +94,33 @@ private val DarkMapColorFilter = ColorFilter.colorMatrix(
     )
 )
 
-private object MapTileLoader {
+internal object MapTileLoader {
     private val memoryCache = object : LruCache<String, Bitmap>(160) {}
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
     private val cleanedLegacyCache = AtomicBoolean(false)
 
     fun getCached(key: String): Bitmap? = memoryCache.get(key)
+
+    fun getCachedOrDisk(
+        context: Context,
+        style: MapTileStyle,
+        z: Int,
+        x: Int,
+        y: Int
+    ): Bitmap? {
+        val bucket = style.cacheBucket
+        val key = "${bucket}_${z}_${x}_${y}"
+        memoryCache.get(key)?.let { return it }
+        val diskFile = File(context.cacheDir, "astrafit_tiles_v2/$bucket/$z/$x/$y.png")
+        if (diskFile.exists() && diskFile.length() > 100) {
+            val bmp = runCatching { BitmapFactory.decodeFile(diskFile.absolutePath) }.getOrNull()
+            if (bmp != null) {
+                memoryCache.put(key, bmp)
+                return bmp
+            }
+        }
+        return null
+    }
 
     suspend fun loadTile(
         context: Context,
@@ -1160,10 +1181,10 @@ private fun latToNormalizedY(lat: Double): Double {
     return (1.0 - mercN / PI) / 2.0
 }
 
-private fun lngToWorldX(lng: Double, worldPx: Double): Double =
+internal fun lngToWorldX(lng: Double, worldPx: Double): Double =
     ((lng + 180.0) / 360.0) * worldPx
 
-private fun latToWorldY(lat: Double, worldPx: Double): Double =
+internal fun latToWorldY(lat: Double, worldPx: Double): Double =
     latToNormalizedY(lat) * worldPx
 
 private fun worldXToLng(worldX: Double, worldPx: Double): Double {

@@ -247,10 +247,10 @@ val EnglishAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "Weekly Goals",
     profileSaveGoalsBtn = "Save Goals",
     profileSignOutBtn = "Sign Out",
-    releaseNotesV230Title = "What's New in AstraFit v2.4.0",
-    releaseNotesV230Bullet1 = "3D Flyover Camera Replay & 3D Milestone Pins: Smoothly pan, zoom & rotate the 3D map camera along your route during replay with floating km · km/h HUD, 1km split pillars, and a gold ⚡ MAX speed trophy pin.",
-    releaseNotesV230Bullet2 = "Shareable 3D Workout Story Poster Card: Generate high-res 1080×1440 PNG 3D Speed Heatmap Story Posters for Instagram, Telegram, or TikTok in 1 tap from Map & Workout Summary.",
-    releaseNotesV230Bullet3 = "Live Step Cadence (SPM), Metronome Pacer (160–180 BPM) & Bilingual Voice Coach: Track live SPM, run to a 160/170/180 SPM metronome beat, and hear Khmer/English 0.5km splits & Ghost Pacer lead/behind alerts."
+    releaseNotesV230Title = "What's New in AstraFit v2.5.0",
+    releaseNotesV230Bullet1 = "Real Map Tiles in 3D Poster & Video (Street / Sat / Dark): The 3D Story Poster now renders real Web Mercator map tiles underneath your 3D 4-Zone Speed Heatmap route with a live Street / Sat / Dark layer switcher.",
+    releaseNotesV230Bullet2 = "Save & Share Workout History as Video (MP4) or Photo (PNG): Export any session or history track as an animated 4-second H.264 MP4 3D Route Replay Video or 1080×1440 PNG Photo directly to Gallery or social apps.",
+    releaseNotesV230Bullet3 = "True Sensor Cadence, 2D-First Live Map & Weekly Chart Upgrade: Reports SPM only from verified step sensor cadence (55–220 SPM, showing kcal when not stepping), keeps live tracking crisp in 2D (auto-3D on Replay), and defaults the Weekly Bar Chart to clean Distance bars."
 )
 
 val KhmerAstraStrings = AstraStrings(
@@ -352,10 +352,10 @@ val KhmerAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "គោលដៅប្រចាំសប្តាហ៍",
     profileSaveGoalsBtn = "រក្សាទុកគោលដៅ",
     profileSignOutBtn = "ចាកចេញពីគណនី",
-    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v2.4.0",
-    releaseNotesV230Bullet1 = "កាមេរ៉ាហោះតាមផ្លូវ 3D (3D Flyover Replay) និងបង្គោលគីឡូម៉ែត្រ 1km + ⚡ MAX Speed: កាមេរ៉ាបង្វិល និងហោះតាមចំណុចរត់ 3D ដោយស្វ័យប្រវត្តិ ព្រមទាំងបង្ហាញបង្គោល 1km, 2km និងកន្លែងរត់លឿនបំផុត ⚡ MAX។",
-    releaseNotesV230Bullet2 = "កាតរូបភាពហាត់ប្រាណ 3D (3D Workout Story Poster): បង្កើត និងចែករំលែករូបភាពកាតហាត់ប្រាណ 3D Speed Heatmap កម្រិតច្បាស់ 1080×1440 ទៅកាន់ Telegram, Facebook ឬ Instagram Story ដោយចុចតែ ១ ដង។",
-    releaseNotesV230Bullet3 = "ចង្វាក់ជំហានរត់ផ្ទាល់ (Cadence SPM), Metronome Pacer (160–180 SPM) និងគ្រូបង្វឹកសំឡេង ខ្មែរ-អង់គ្លេស: កំណត់ចង្វាក់ជំហានរត់ និងស្តាប់សំឡេងប្រាប់រាល់ 0.5km ព្រមទាំងគម្លាតនាំមុខ/តាមក្រោយ Ghost Pacer។"
+    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v2.5.0",
+    releaseNotesV230Bullet1 = "បង្ហាញផែនទីពិតក្នុងកាត 3D និងវីដេអូ (Street / Sat / Dark): កាតសង្ខេបការហាត់ប្រាណ 3D ឥឡូវបង្ហាញផែនទីផ្លូវពិត (Street, Satellite ឬ Dark) នៅក្រោមខ្សែផ្លូវ GPS ប្តូរពណ៌តាមល្បឿន 3D។",
+    releaseNotesV230Bullet2 = "រក្សាទុក និងចែករំលែកប្រវត្តិហាត់ប្រាណជាវីដេអូ (MP4) និងរូបភាព (PNG): អាចរក្សាទុកចូល Gallery ទូរស័ព្ទ ឬចែករំលែកជាវីដេអូចលនាផ្លូវរត់ 3D (MP4) និងរូបភាព 3D (PNG) ពីគ្រប់ប្រវត្តិហាត់ប្រាណទាំងអស់។",
+    releaseNotesV230Bullet3 = "ចង្វាក់ជំហាន SPM ពិតប្រាកដ, ផែនទី 2D ពេលរត់ផ្ទាល់ និងក្រាហ្វប្រចាំសប្តាហ៍ថ្មី: បង្ហាញ SPM តែពេលរត់ពិត (បង្ហាញ kcal ជំនួសពេលជិះយានយន្ត), បង្ហាញផែនទី 2D ច្បាស់ពេលកំពុងរត់ (ប្តូរទៅ 3D ស្វ័យប្រវត្តិពេលចុច Replay) និងក្រាហ្វសសរប្រចាំសប្តាហ៍កាន់តែស្អាត។"
 )
 
 fun stringsForLanguage(language: AstraLanguage): AstraStrings {

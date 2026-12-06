@@ -552,23 +552,6 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(22.dp))
 
-        // 4b. Weekly Distance & Calories Burned Bar Chart
-        StaggeredSection(delayMillis = 150) {
-            WeeklyDistanceAndCaloriesBarChartCard(
-                workouts = workouts,
-                savedSpeedWorkouts = savedSpeedWorkouts,
-                liveSession = liveSession,
-                weeklyDistanceGoalKm = distanceGoal,
-                weeklyCalorieGoalKcal = calorieGoal,
-                card = card,
-                text = text,
-                secondary = secondary,
-                isDark = isDark
-            )
-        }
-
-        Spacer(modifier = Modifier.height(22.dp))
-
         // 5. Recent Sessions
         StaggeredSection(delayMillis = 170) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

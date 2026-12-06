@@ -135,32 +135,23 @@ data class LiveGpsSessionState(
     val currentCadenceSpm: Int
         get() {
             if (activityType.equals("Cycling", ignoreCase = true) ||
-                activityType.equals("Gym", ignoreCase = true)
+                activityType.equals("Gym", ignoreCase = true) ||
+                stepSource != StepSource.HARDWARE_SENSOR
             ) return 0
-            val speedBasedSpm = if (currentSpeedKmh >= 1.2) {
-                // Biomechanical cadence curve: ~95 SPM at 4 km/h walk up to ~182 SPM at 16 km/h run
-                (82.0 + currentSpeedKmh * 6.3).roundToInt().coerceIn(76, 205)
-            } else {
-                0
-            }
-            val sensorAvgSpm = if (elapsedSeconds >= 8L && stepsCount > 0L) {
-                ((stepsCount * 60.0) / elapsedSeconds.toDouble()).roundToInt().coerceIn(60, 215)
-            } else {
-                0
-            }
-            return when {
-                speedBasedSpm > 0 && sensorAvgSpm > 0 -> ((speedBasedSpm + sensorAvgSpm) / 2)
-                speedBasedSpm > 0 -> speedBasedSpm
-                else -> sensorAvgSpm
-            }
+            if (elapsedSeconds < 8L || stepsCount <= 0L) return 0
+            val measuredSpm = ((stepsCount * 60.0) / elapsedSeconds.toDouble()).roundToInt()
+            return if (measuredSpm in 55..220) measuredSpm else 0
         }
 
     val averageCadenceSpm: Int
         get() {
-            if (elapsedSeconds >= 5L && stepsCount > 0L) {
-                return ((stepsCount * 60.0) / elapsedSeconds.toDouble()).roundToInt().coerceIn(0, 220)
-            }
-            return currentCadenceSpm
+            if (activityType.equals("Cycling", ignoreCase = true) ||
+                activityType.equals("Gym", ignoreCase = true) ||
+                stepSource != StepSource.HARDWARE_SENSOR
+            ) return 0
+            if (elapsedSeconds < 5L || stepsCount <= 0L) return 0
+            val measuredSpm = ((stepsCount * 60.0) / elapsedSeconds.toDouble()).roundToInt()
+            return if (measuredSpm in 55..220) measuredSpm else 0
         }
 }
 

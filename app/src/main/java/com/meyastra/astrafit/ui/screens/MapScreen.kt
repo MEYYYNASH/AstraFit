@@ -208,7 +208,7 @@ fun MapScreen(
         mutableStateOf(if (isDark) MapTileStyle.DARK else MapTileStyle.STREET)
     }
     var enableSpeedHeatmap by remember { mutableStateOf(true) }
-    var is3DMapMode by remember { mutableStateOf(true) }
+    var is3DMapMode by remember { mutableStateOf(false) }
     var enableFlyoverCamera by remember { mutableStateOf(true) }
     var showMilestonePins by remember { mutableStateOf(true) }
     var showPosterDialog by remember { mutableStateOf(false) }
@@ -251,9 +251,10 @@ fun MapScreen(
         else -> displayedSavedPoints
     }
 
-    // Recenter & replay route draw when user selects a different historical workout
+    // Recenter & replay route draw in 3D when user selects a different historical workout
     LaunchedEffect(selectedHistoryWorkoutId) {
         if (selectedHistoryWorkoutId != null) {
+            is3DMapMode = true
             recenterTrigger++
             replayRouteTrigger++
         }
@@ -303,6 +304,11 @@ fun MapScreen(
             onSelectRoute = { workout ->
                 onSelectHistoryWorkout(workout.id)
                 showHistorySheet = false
+            },
+            onExportPhotoOrVideo = { workout ->
+                onSelectHistoryWorkout(workout.id)
+                showHistorySheet = false
+                showPosterDialog = true
             },
             onShareRoute = { workout ->
                 onShareWorkoutGpx(workout)
@@ -616,7 +622,10 @@ fun MapScreen(
                             shadowElevation = 6.dp
                         ) {
                             IconButton(
-                                onClick = { replayRouteTrigger++ },
+                                onClick = {
+                                    is3DMapMode = true
+                                    replayRouteTrigger++
+                                },
                                 modifier = Modifier
                                     .size(48.dp)
                                     .testTag("replay_route_animation_button")
@@ -1004,6 +1013,7 @@ fun MapScreen(
                                     secondaryColor = secondary,
                                     onSelectSpeed = { newSpeed ->
                                         replaySpeedMultiplier = newSpeed.coerceIn(0.2f, 1.0f)
+                                        is3DMapMode = true
                                         replayRouteTrigger++
                                     },
                                     onToggleCustomSlider = {
@@ -1031,7 +1041,10 @@ fun MapScreen(
                             when (mode) {
                                 "HISTORY" -> {
                                     Button(
-                                        onClick = { replayRouteTrigger++ },
+                                        onClick = {
+                                            is3DMapMode = true
+                                            replayRouteTrigger++
+                                        },
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = palette.accent,
                                             contentColor = palette.onAccent
@@ -1061,7 +1074,7 @@ fun MapScreen(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.PhotoCamera,
-                                                contentDescription = "3D Story Poster",
+                                                contentDescription = "3D Photo or Video MP4",
                                                 tint = text,
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -1109,7 +1122,10 @@ fun MapScreen(
 
                                     if (displayedSavedWorkout != null && activePoints.size >= 2) {
                                         OutlinedButton(
-                                            onClick = { replayRouteTrigger++ },
+                                            onClick = {
+                                                is3DMapMode = true
+                                                replayRouteTrigger++
+                                            },
                                             shape = RoundedCornerShape(18.dp),
                                             modifier = Modifier
                                                 .height(48.dp)
@@ -1131,7 +1147,7 @@ fun MapScreen(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.PhotoCamera,
-                                                contentDescription = "3D Story Poster",
+                                                contentDescription = "3D Photo or Video MP4",
                                                 tint = text,
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -1230,6 +1246,7 @@ private fun SavedRoutesHistorySheet(
     dateFormatter: SimpleDateFormat,
     onDismiss: () -> Unit,
     onSelectRoute: (WorkoutSession) -> Unit,
+    onExportPhotoOrVideo: (WorkoutSession) -> Unit,
     onShareRoute: (WorkoutSession) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -1258,7 +1275,7 @@ private fun SavedRoutesHistorySheet(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Select any past GPS track to view and replay the route on the map.",
+                text = "Select any past GPS track to replay in 3D or save as Photo / Video MP4.",
                 color = secondaryText,
                 fontSize = 12.sp
             )
@@ -1354,6 +1371,18 @@ private fun SavedRoutesHistorySheet(
                                         fontSize = 11.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = { onExportPhotoOrVideo(route) },
+                                    modifier = Modifier.testTag("saved_route_export_media_${route.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.PhotoCamera,
+                                        contentDescription = "Save Photo or Video MP4",
+                                        tint = Color(0xFF08B4D4),
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
 

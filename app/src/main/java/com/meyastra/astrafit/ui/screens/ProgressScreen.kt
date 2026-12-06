@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.material.icons.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,12 +59,17 @@ import androidx.compose.ui.unit.sp
 import com.meyastra.astrafit.data.database.WorkoutEntity
 import com.meyastra.astrafit.data.models.UserProfile
 import com.meyastra.astrafit.data.models.WorkoutSession
+import com.meyastra.astrafit.tracking.RouteCodec
 import com.meyastra.astrafit.ui.components.AnimatedIntText
 import com.meyastra.astrafit.ui.components.AnimatedProgressBar
 import com.meyastra.astrafit.ui.components.ShimmerBox
 import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.components.WeeklyDistanceAndCaloriesBarChartCard
+import com.meyastra.astrafit.ui.components.WorkoutPosterPayload
+import com.meyastra.astrafit.ui.components.WorkoutPosterPreviewDialog
+import com.meyastra.astrafit.ui.components.computeRouteMilestones
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
+import com.meyastra.astrafit.ui.i18n.AstraLanguage
 import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.ui.theme.PastelLilacInkDark
@@ -79,6 +85,7 @@ import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
 import com.meyastra.astrafit.viewmodel.UiState
 import java.text.SimpleDateFormat
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val SuggestedCoachQuestions = listOf(
     "5K pacing plan",
@@ -108,9 +115,51 @@ fun ProgressScreen(
 ) {
     val palette = LocalAstraPalette.current
     val strings = LocalAstraStrings.current
+    val isKhmer = strings.language == AstraLanguage.KHMER
     val reducedMotion = rememberReducedMotion()
     var coachQuestionInput by remember { mutableStateOf("") }
+    var posterTargetWorkout by remember { mutableStateOf<WorkoutSession?>(null) }
     val dateFormatter = remember { SimpleDateFormat("MMM d, HH:mm", Locale.US) }
+
+    posterTargetWorkout?.let { target ->
+        val decodedPoints = remember(target.id, target.routeSummary) {
+            RouteCodec.decodeRoute(target.routeSummary)
+        }
+        val milestones = remember(decodedPoints, target.activityType) {
+            computeRouteMilestones(decodedPoints, target.activityType)
+        }
+        val durationSec = (target.durationMinutes * 60L).coerceAtLeast(60L)
+        val avgSpeedKmh = if (target.durationMinutes > 0L) {
+            (target.distanceKm / (target.durationMinutes / 60.0)).coerceIn(0.0, 90.0)
+        } else {
+            0.0
+        }
+        val maxSpeedKmh = maxOf(milestones.peakSpeedKmh, avgSpeedKmh * 1.18)
+        val rawSpm = if (target.stepsCount > 0L && durationSec > 0L) {
+            ((target.stepsCount * 60.0) / durationSec.toDouble()).roundToInt()
+        } else {
+            0
+        }
+        val validCadenceSpm = if (rawSpm in 55..220) rawSpm else 0
+        WorkoutPosterPreviewDialog(
+            payload = WorkoutPosterPayload(
+                title = target.title.ifBlank { "${target.activityType} Session" },
+                activityType = target.activityType,
+                distanceKm = target.distanceKm,
+                durationLabel = "${target.durationMinutes} min",
+                avgSpeedKmh = avgSpeedKmh,
+                maxSpeedKmh = maxSpeedKmh,
+                paceLabel = target.paceMinPerKm.ifBlank { "--:-- /km" },
+                stepsCount = target.stepsCount,
+                cadenceSpm = validCadenceSpm,
+                caloriesKcal = target.caloriesKcal,
+                points = decodedPoints,
+                timestampMs = target.createdAt?.toDate()?.time ?: System.currentTimeMillis()
+            ),
+            isKhmer = isKhmer,
+            onDismiss = { posterTargetWorkout = null }
+        )
+    }
 
     val workouts = (workoutsState as? UiState.Success)?.data.orEmpty()
     val totalDistance = workouts.sumOf { it.distanceKm }
@@ -538,9 +587,11 @@ fun ProgressScreen(
                             text = text,
                             secondary = secondary,
                             isDark = isDark,
+                            isKhmer = isKhmer,
                             formattedDate = workout.createdAt?.toDate()?.let { dateFormatter.format(it) } ?: "Just now",
                             onDelete = { onDeleteWorkout(workout.id) },
                             onViewRoute = { onOpenSavedRoute(workout.id) },
+                            onExportPhotoOrVideo = { posterTargetWorkout = workout },
                             onShareGpx = { onShareWorkoutGpx(workout) }
                         )
                         Spacer(modifier = Modifier.height(10.dp))
@@ -591,6 +642,7 @@ private fun CategoryProgressRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WorkoutHistoryItemCard(
     workout: WorkoutSession,
@@ -598,9 +650,11 @@ private fun WorkoutHistoryItemCard(
     text: Color,
     secondary: Color,
     isDark: Boolean,
+    isKhmer: Boolean,
     formattedDate: String,
     onDelete: () -> Unit,
     onViewRoute: () -> Unit,
+    onExportPhotoOrVideo: () -> Unit,
     onShareGpx: () -> Unit
 ) {
     val palette = LocalAstraPalette.current
@@ -689,12 +743,13 @@ private fun WorkoutHistoryItemCard(
                 )
             }
 
-            if (hasSavedRoute) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+            Spacer(modifier = Modifier.height(12.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (hasSavedRoute) {
                     Surface(
                         onClick = onViewRoute,
                         shape = RoundedCornerShape(50),
@@ -713,14 +768,42 @@ private fun WorkoutHistoryItemCard(
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = "View Map Route",
+                                text = if (isKhmer) "មើលផែនទី" else "View Map Route",
                                 color = palette.onAccent,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
+                }
 
+                Surface(
+                    onClick = onExportPhotoOrVideo,
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFF08B4D4).copy(alpha = 0.16f),
+                    modifier = Modifier.testTag("history_export_media_${workout.id}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PhotoCamera,
+                            contentDescription = "Save Photo or Video MP4",
+                            tint = Color(0xFF08B4D4),
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = if (isKhmer) "រូបភាព / វីដេអូ MP4" else "Photo / Video MP4",
+                            color = Color(0xFF08B4D4),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                if (hasSavedRoute) {
                     Surface(
                         onClick = onShareGpx,
                         shape = RoundedCornerShape(50),
