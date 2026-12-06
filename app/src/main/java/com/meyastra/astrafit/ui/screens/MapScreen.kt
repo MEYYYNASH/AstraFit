@@ -366,7 +366,7 @@ fun MapScreen(
                         }
                     }
 
-                    // Street / Sat / Dark layer switcher + Saved Routes History pill
+                    // Street / Sat / Dark layer switcher + inline Saved Routes pill (only when routes exist)
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -404,56 +404,55 @@ fun MapScreen(
                                 )
                             }
                         }
-                    }
 
-                    // Saved Routes History Button (and Back to Live pill when inspecting history)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(
-                            onClick = { showHistorySheet = true },
-                            shape = RoundedCornerShape(50),
-                            color = if (inspectingHistory) darkOverlayAccent else Color(0xFF141613).copy(alpha = 0.88f),
-                            shadowElevation = 4.dp,
-                            modifier = Modifier.testTag("map_saved_routes_button")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                        if (savedRouteWorkouts.isNotEmpty() || inspectingHistory) {
+                            Surface(
+                                onClick = { showHistorySheet = true },
+                                shape = RoundedCornerShape(50),
+                                color = if (inspectingHistory) darkOverlayAccent else Color(0xFF141613).copy(alpha = 0.88f),
+                                shadowElevation = 4.dp,
+                                modifier = Modifier.testTag("map_saved_routes_button")
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.History,
-                                    contentDescription = "Saved Map History",
-                                    tint = if (inspectingHistory) darkOverlayOnAccent else darkOverlayAccent,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "${strings.mapRoutesBtnPrefix} (${savedRouteWorkouts.size})",
-                                    color = if (inspectingHistory) darkOverlayOnAccent else Color.White,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.History,
+                                        contentDescription = "Saved Map History",
+                                        tint = if (inspectingHistory) darkOverlayOnAccent else darkOverlayAccent,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = "${strings.mapRoutesBtnPrefix} (${savedRouteWorkouts.size})",
+                                        color = if (inspectingHistory) darkOverlayOnAccent else Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
+                    }
 
-                        if (inspectingHistory) {
-                            Surface(
-                                onClick = {
-                                    onSelectHistoryWorkout(null)
-                                    recenterTrigger++
-                                },
-                                shape = RoundedCornerShape(50),
-                                color = Color(0xFF141613).copy(alpha = 0.88f),
-                                shadowElevation = 4.dp,
-                                modifier = Modifier.testTag("map_back_to_live_button")
-                            ) {
-                                Text(
-                                    text = strings.mapBackToLiveBtn,
-                                    color = darkOverlayAccent,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                                )
-                            }
+                    if (inspectingHistory) {
+                        Surface(
+                            onClick = {
+                                onSelectHistoryWorkout(null)
+                                recenterTrigger++
+                            },
+                            shape = RoundedCornerShape(50),
+                            color = Color(0xFF141613).copy(alpha = 0.88f),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.testTag("map_back_to_live_button")
+                        ) {
+                            Text(
+                                text = strings.mapBackToLiveBtn,
+                                color = darkOverlayAccent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
                         }
                     }
                 }
@@ -560,6 +559,9 @@ fun MapScreen(
             }
 
             // Bottom Route Summary / Live Control Card (28dp)
+            val canReplaySavedRoute = activePoints.size >= 2 &&
+                (inspectingHistory || liveSession.trackerState == ActiveTrackerState.IDLE)
+
             Card(
                 shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.cardColors(
@@ -597,7 +599,7 @@ fun MapScreen(
                         }
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(46.dp)
                                 .clip(CircleShape)
                                 .background(palette.accent),
                             contentAlignment = Alignment.Center
@@ -606,7 +608,7 @@ fun MapScreen(
                                 imageVector = routeIcon,
                                 contentDescription = null,
                                 tint = palette.onAccent,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(23.dp)
                             )
                         }
 
@@ -621,7 +623,7 @@ fun MapScreen(
                                         if (liveSession.isAutoPaused) "AUTO-PAUSED" else "BACKGROUND GPS ACTIVE"
                                     displayedSavedWorkout != null ->
                                         "LAST ${displayedSavedWorkout.activityType.uppercase()} ROUTE"
-                                    else -> "ROUTE SUMMARY"
+                                    else -> strings.mapRouteSummaryTitle
                                 },
                                 color = secondary,
                                 fontSize = 10.sp,
@@ -648,75 +650,120 @@ fun MapScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
 
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Schedule,
-                                        contentDescription = null,
-                                        tint = secondary,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    Text(
-                                        text = displayDuration,
-                                        color = secondary,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
+                            if (isLiveActive || displayedSavedWorkout != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Schedule,
+                                            contentDescription = null,
+                                            tint = secondary,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text(
+                                            text = displayDuration,
+                                            color = secondary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
 
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Place,
-                                        contentDescription = null,
-                                        tint = secondary,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    Text(
-                                        text = String.format(
-                                            Locale.US,
-                                            "%.2f km · %.1f km/h · %d steps",
-                                            displayDistanceKm,
-                                            displayAvgSpeedKmh,
-                                            displaySteps
-                                        ),
-                                        color = text,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Place,
+                                            contentDescription = null,
+                                            tint = secondary,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text(
+                                            text = String.format(
+                                                Locale.US,
+                                                "%.2f km · %.1f km/h · %d steps",
+                                                displayDistanceKm,
+                                                displayAvgSpeedKmh,
+                                                displaySteps
+                                            ),
+                                            color = text,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
+                            } else {
+                                Text(
+                                    text = "Start tracking to record live speed, pace, and route polyline",
+                                    color = secondary,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
+                        }
+
+                        // Subtle external map launcher icon in the card header
+                        IconButton(
+                            onClick = {
+                                val targetLat = activePoints.lastOrNull()?.latitude ?: liveSession.lastKnownLat
+                                val targetLng = activePoints.lastOrNull()?.longitude ?: liveSession.lastKnownLng
+                                val uri = if (targetLat != null && targetLng != null) {
+                                    Uri.parse("geo:$targetLat,$targetLng?q=$targetLat,$targetLng(AstraFit+GPS+Track)")
+                                } else {
+                                    Uri.parse("geo:0,0?q=running+track")
+                                }
+                                val mapIntent = Intent(Intent.ACTION_VIEW, uri)
+                                try {
+                                    context.startActivity(mapIntent)
+                                } catch (_: Exception) {
+                                    val browserIntent = Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://www.google.com/maps")
+                                    )
+                                    context.startActivity(browserIntent)
+                                }
+                            },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(palette.surfaceVariant)
+                                .testTag("launch_google_maps_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.OpenInNew,
+                                contentDescription = "Open external maps",
+                                tint = secondary,
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
                     }
 
-                    // Route Replay Speed Selector (0.2x .. 1.0x with 0.5x / 0.6x presets + custom slider)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    RouteReplaySpeedSelector(
-                        speedMultiplier = replaySpeedMultiplier,
-                        showCustomSlider = showCustomSpeedSlider,
-                        textColor = text,
-                        secondaryColor = secondary,
-                        onSelectSpeed = { newSpeed ->
-                            replaySpeedMultiplier = newSpeed.coerceIn(0.2f, 1.0f)
-                            if (activePoints.size >= 2) {
+                    // Route Replay Speed Selector ONLY appears when a recorded route actually exists on the map!
+                    if (canReplaySavedRoute) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        RouteReplaySpeedSelector(
+                            speedMultiplier = replaySpeedMultiplier,
+                            showCustomSlider = showCustomSpeedSlider,
+                            textColor = text,
+                            secondaryColor = secondary,
+                            onSelectSpeed = { newSpeed ->
+                                replaySpeedMultiplier = newSpeed.coerceIn(0.2f, 1.0f)
                                 replayRouteTrigger++
+                            },
+                            onToggleCustomSlider = {
+                                showCustomSpeedSlider = !showCustomSpeedSlider
                             }
-                        },
-                        onToggleCustomSlider = {
-                            showCustomSpeedSlider = !showCustomSpeedSlider
-                        }
-                    )
+                        )
+                    }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     AnimatedContent(
                         targetState = if (inspectingHistory) "HISTORY" else liveSession.trackerState.name,
@@ -794,10 +841,24 @@ fun MapScreen(
                                     ) {
                                         Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Start GPS Track", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(strings.mapStartGpsBtn, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     }
 
-                                    if (displayedSavedWorkout != null && activePoints.isNotEmpty()) {
+                                    if (displayedSavedWorkout != null && activePoints.size >= 2) {
+                                        OutlinedButton(
+                                            onClick = { replayRouteTrigger++ },
+                                            shape = RoundedCornerShape(18.dp),
+                                            modifier = Modifier
+                                                .height(48.dp)
+                                                .testTag("map_replay_last_route_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Replay,
+                                                contentDescription = "Replay route",
+                                                tint = text,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                         OutlinedButton(
                                             onClick = { onShareWorkoutGpx(displayedSavedWorkout) },
                                             shape = RoundedCornerShape(18.dp),
@@ -826,7 +887,7 @@ fun MapScreen(
                                     ) {
                                         Icon(Icons.Outlined.Pause, contentDescription = null, tint = text, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Pause", color = text, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                                        Text(strings.speedPause, color = text, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
                                     }
                                     Button(
                                         onClick = onFinishGps,
@@ -842,7 +903,7 @@ fun MapScreen(
                                     ) {
                                         Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Finish", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                                        Text(strings.speedFinish, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
                                     }
                                 }
 
@@ -856,7 +917,7 @@ fun MapScreen(
                                     ) {
                                         Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = text, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Resume", color = text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(strings.speedResume, color = text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     }
                                     Button(
                                         onClick = onFinishGps,
@@ -871,42 +932,9 @@ fun MapScreen(
                                     ) {
                                         Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Save", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(strings.speedFinish, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     }
                                 }
-                            }
-
-                            OutlinedButton(
-                                onClick = {
-                                    val targetLat = activePoints.lastOrNull()?.latitude ?: liveSession.lastKnownLat
-                                    val targetLng = activePoints.lastOrNull()?.longitude ?: liveSession.lastKnownLng
-                                    val uri = if (targetLat != null && targetLng != null) {
-                                        Uri.parse("geo:$targetLat,$targetLng?q=$targetLat,$targetLng(AstraFit+GPS+Track)")
-                                    } else {
-                                        Uri.parse("geo:0,0?q=running+track")
-                                    }
-                                    val mapIntent = Intent(Intent.ACTION_VIEW, uri)
-                                    try {
-                                        context.startActivity(mapIntent)
-                                    } catch (_: Exception) {
-                                        val browserIntent = Intent(
-                                            Intent.ACTION_VIEW,
-                                            Uri.parse("https://www.google.com/maps")
-                                        )
-                                        context.startActivity(browserIntent)
-                                    }
-                                },
-                                shape = RoundedCornerShape(18.dp),
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .testTag("launch_google_maps_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.OpenInNew,
-                                    contentDescription = "Open external maps",
-                                    tint = text,
-                                    modifier = Modifier.size(18.dp)
-                                )
                             }
                         }
                     }

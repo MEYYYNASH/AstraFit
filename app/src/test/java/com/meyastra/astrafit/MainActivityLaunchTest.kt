@@ -84,11 +84,11 @@ class MainActivityLaunchTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("workout_music_hub_card").assertExists()
 
-        // Map screen renders Route Replay Speed selector (0.2x, 0.5x, 0.6x, 0.8x, 1.0x + Custom)
+        // Map screen renders clean Start GPS Track card (without replay speed clutter when no route is recorded)
         composeRule.onNodeWithTag("nav_tab_map").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("map_replay_speed_0_5").assertExists().performClick()
-        composeRule.onNodeWithTag("map_replay_speed_0_6").assertExists().performClick()
+        composeRule.onNodeWithTag("map_start_gps_button").assertExists()
+        composeRule.onNodeWithTag("map_replay_speed_0_5").assertDoesNotExist()
 
         composeRule.onNodeWithTag("nav_tab_progress").performClick()
         composeRule.waitForIdle()
