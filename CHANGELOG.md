@@ -2,6 +2,11 @@
 
 All notable changes to **AstraFit** are documented in this file.
 
+## [2.0.1] - 2026-12-05
+### Dynamic Island Navigation Dock & Clean Map Route Card
+- **Dynamic Island Navigation Dock**: Redesigned the floating bottom navigation bar into an adaptive morphing Dynamic Island dock with spring-animated active tab pills (icon + localized English/Khmer label) and a live expanding telemetry header strip whenever an active workout is running or paused (displaying a pulsing status dot, live timer, current speed, and 1-tap jump to the active session).
+- **Decluttered Map Screen & Context-Aware Route Replay**: Hid the **Replay Speed (`0.2x – 1.0x`)** selector and **`Routes (0)`** pill when no GPS route has been recorded yet or during active live tracking, so new sessions present a clean, focused full-width **Start GPS Track** card. Replay speed controls and **Replay Route** automatically appear when inspecting a recorded or saved route.
+
 ## [2.0.0] - 2026-12-05
 ### Khmer System Language (`ភាសាខ្មែរ`), 18 Themes + Custom Studio, Route Replay Speed (`0.2x–1.0x`), & Workout Music Hub
 - **Bilingual System Language (`English` / `ភាសាខ្មែរ`)**: Added instant, zero-restart in-app language switching in Profile across Navigation, Home, Live Speed Studio, Gym Logger, Map, Progress, and Settings.
