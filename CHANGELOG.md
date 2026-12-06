@@ -9,6 +9,7 @@ All notable changes to **AstraFit** are documented in this file.
 - Upgraded the Home hero card to display live GPS speed and Top Speed PRs from your local Room workout history alongside a direct Map shortcut, plus real workout-activity indicator dots on the weekly calendar strip.
 - Replaced generic lifestyle categories with 9 authentic **Athletic Training Pillars** (`Running`, `Cycling`, `Walking`, `Gym`, `Sprinting`, `Trail`, `HIIT`, `Mobility`, `Recovery`) — shown as a sleek compact chip bar on Home with an on-demand **Edit** bottom sheet and streamlined Step 1 onboarding.
 - Added automatic legacy category sanitization so existing users upgrading from v1.5.0 immediately get a clean athletic focus set.
+- Redesigned the **AstraFit app launcher icon** into a bold, text-free geometric electric-lime velocity **A** mark on matte obsidian, with full adaptive mipmap densities and Android 13+ Material You monochrome themed icon support.
 
 ## [1.5.0] - 2026-12-05
 ### Advanced Speed Tracking System

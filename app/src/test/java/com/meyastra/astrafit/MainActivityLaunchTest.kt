@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
+import com.meyastra.astrafit.ui.i18n.AstraLanguage
 import com.meyastra.astrafit.ui.theme.AstraAppearancePrefs
 import com.meyastra.astrafit.ui.theme.AstraThemePreset
 import org.junit.Assert.assertEquals
@@ -47,8 +48,10 @@ class MainActivityLaunchTest {
         composeRule.onNodeWithTag("onboarding_next_button").performClick()
         composeRule.waitForIdle()
 
-        // Step 2: 8-Theme visual gallery
+        // Step 2: Collapsible 18-Theme + Custom Studio visual gallery
         composeRule.onNodeWithTag("onboarding_theme_step").assertExists()
+        composeRule.onNodeWithTag("toggle_theme_gallery_expand").performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("theme_preset_midnight_cyan").performScrollTo().performClick()
         composeRule.waitForIdle()
 
@@ -62,8 +65,10 @@ class MainActivityLaunchTest {
     }
 
     @Test
-    fun localOfflineMode_rendersAllFiveTabsAndSwitchesThemesWithoutCrash() {
+    fun localOfflineMode_rendersAllFiveTabs_switchesKhmerAndThemes_andTestsMusicAndMapSpeed() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        AstraAppearancePrefs.saveLanguage(context, AstraLanguage.ENGLISH)
+
         composeRule.setContent {
             AstraFitRootApp(forceLocalOfflineMode = true, skipOnboardingForTest = true)
         }
@@ -74,26 +79,46 @@ class MainActivityLaunchTest {
         composeRule.onNodeWithTag("home_quick_start_running").assertExists()
         composeRule.onNodeWithTag("home_training_focus_card").assertExists()
 
-        // Navigate across all 5 bottom bar tabs
+        // Activity screen renders Workout Music Hub & Power Songs tracker
         composeRule.onNodeWithTag("nav_tab_activity").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("workout_music_hub_card").assertExists()
 
+        // Map screen renders Route Replay Speed selector (0.2x, 0.5x, 0.6x, 0.8x, 1.0x + Custom)
         composeRule.onNodeWithTag("nav_tab_map").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("map_replay_speed_0_5").assertExists().performClick()
+        composeRule.onNodeWithTag("map_replay_speed_0_6").assertExists().performClick()
 
         composeRule.onNodeWithTag("nav_tab_progress").performClick()
         composeRule.waitForIdle()
 
+        // Profile screen renders Khmer/English language switcher and collapsible 18+Custom Theme Studio
         composeRule.onNodeWithTag("nav_tab_profile").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("sign_out_button").assertDoesNotExist()
-        composeRule.onNodeWithTag("profile_theme_studio_card").assertExists()
+        composeRule.onNodeWithTag("profile_language_card").assertExists()
+        composeRule.onNodeWithTag("language_option_km").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(AstraLanguage.KHMER, AstraAppearancePrefs.loadLanguage(context))
 
-        // Switch theme inside Profile Theme Studio
+        // Expand theme gallery from compact 4-card mode to show all 19 themes
+        composeRule.onNodeWithTag("profile_theme_studio_card").assertExists()
+        composeRule.onNodeWithTag("toggle_theme_gallery_expand").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        // Switch theme inside expanded Profile Theme Studio
         composeRule.onNodeWithTag("theme_preset_ember_carbon").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals(AstraThemePreset.EMBER_CARBON, AstraAppearancePrefs.loadTheme(context))
 
+        // Hide extra themes back to compact mode
+        composeRule.onNodeWithTag("toggle_theme_gallery_expand").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        // Switch back to English and return Home
+        composeRule.onNodeWithTag("language_option_en").performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("nav_tab_home").performClick()
         composeRule.waitForIdle()
 
@@ -102,4 +127,3 @@ class MainActivityLaunchTest {
         composeRule.waitForIdle()
     }
 }
-

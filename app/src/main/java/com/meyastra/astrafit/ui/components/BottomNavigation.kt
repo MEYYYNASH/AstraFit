@@ -54,6 +54,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.meyastra.astrafit.ui.i18n.AstraStrings
+import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 
 enum class AppTab(
@@ -65,7 +67,15 @@ enum class AppTab(
     ACTIVITY("Activities", Icons.Outlined.DirectionsRun, "nav_tab_activity"),
     MAP("Map", Icons.Outlined.Map, "nav_tab_map"),
     PROGRESS("Progress", Icons.Outlined.BarChart, "nav_tab_progress"),
-    PROFILE("Profile", Icons.Outlined.Person, "nav_tab_profile")
+    PROFILE("Profile", Icons.Outlined.Person, "nav_tab_profile");
+
+    fun localizedLabel(strings: AstraStrings): String = when (this) {
+        HOME -> strings.navHome
+        ACTIVITY -> strings.navActivities
+        MAP -> strings.navMap
+        PROGRESS -> strings.navProgress
+        PROFILE -> strings.navProfile
+    }
 }
 
 @Composable
@@ -79,6 +89,7 @@ fun AstraFitBottomNavigation(
     onQuickActionClick: (() -> Unit)? = null
 ) {
     val palette = LocalAstraPalette.current
+    val strings = LocalAstraStrings.current
     val reducedMotion = rememberReducedMotion()
     val capsuleColor = palette.capsuleBg
     val tabs = AppTab.entries
@@ -234,6 +245,7 @@ fun AstraFitNavigationRail(
     onSelectTab: (AppTab) -> Unit
 ) {
     val palette = LocalAstraPalette.current
+    val strings = LocalAstraStrings.current
     NavigationRail(
         containerColor = cardColor,
         contentColor = textColor,
@@ -242,18 +254,19 @@ fun AstraFitNavigationRail(
         Spacer(modifier = Modifier.height(16.dp))
         AppTab.entries.forEach { tab ->
             val isSelected = selectedTab == tab
+            val tabTitle = tab.localizedLabel(strings)
             NavigationRailItem(
                 selected = isSelected,
                 onClick = { onSelectTab(tab) },
                 icon = {
                     Icon(
                         imageVector = tab.icon,
-                        contentDescription = tab.label
+                        contentDescription = tabTitle
                     )
                 },
                 label = {
                     Text(
-                        text = tab.label,
+                        text = tabTitle,
                         fontSize = 11.sp
                     )
                 },

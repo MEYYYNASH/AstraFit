@@ -67,6 +67,7 @@ import com.meyastra.astrafit.ui.components.AstraFitBottomNavigation
 import com.meyastra.astrafit.ui.components.AstraFitNavigationRail
 import com.meyastra.astrafit.ui.components.QuickLogActivitySheet
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
+import com.meyastra.astrafit.ui.i18n.AstraLanguage
 import com.meyastra.astrafit.ui.screens.ActivityScreen
 import com.meyastra.astrafit.ui.screens.FirstTimeSetupScreen
 import com.meyastra.astrafit.ui.screens.HomeScreen
@@ -78,6 +79,7 @@ import com.meyastra.astrafit.ui.summary.WorkoutSummaryScreen
 import com.meyastra.astrafit.ui.theme.AstraAppearancePrefs
 import com.meyastra.astrafit.ui.theme.AstraFitTheme
 import com.meyastra.astrafit.ui.theme.AstraThemePreset
+import com.meyastra.astrafit.ui.theme.CustomAstraThemeConfig
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.viewmodel.AstraFitViewModel
 import com.meyastra.astrafit.viewmodel.UiState
@@ -107,11 +109,33 @@ fun AstraFitRootApp(
     var selectedTheme by remember(context) {
         mutableStateOf(AstraAppearancePrefs.loadTheme(context))
     }
+    var customThemeConfig by remember(context) {
+        mutableStateOf(AstraAppearancePrefs.loadCustomThemeConfig(context))
+    }
+    var selectedLanguage by remember(context) {
+        mutableStateOf(AstraAppearancePrefs.loadLanguage(context))
+    }
+
     val onSelectTheme: (AstraThemePreset) -> Unit = { preset ->
         selectedTheme = preset
         AstraAppearancePrefs.saveTheme(context, preset)
     }
-    val isDark = selectedTheme.isDark
+    val onApplyCustomTheme: (CustomAstraThemeConfig) -> Unit = { updatedConfig ->
+        customThemeConfig = updatedConfig
+        selectedTheme = AstraThemePreset.CUSTOM_STUDIO
+        AstraAppearancePrefs.saveCustomThemeConfig(context, updatedConfig)
+        AstraAppearancePrefs.saveTheme(context, AstraThemePreset.CUSTOM_STUDIO)
+    }
+    val onSelectLanguage: (AstraLanguage) -> Unit = { language ->
+        selectedLanguage = language
+        AstraAppearancePrefs.saveLanguage(context, language)
+    }
+
+    val isDark = if (selectedTheme == AstraThemePreset.CUSTOM_STUDIO) {
+        customThemeConfig.isDark
+    } else {
+        selectedTheme.isDark
+    }
 
     val firebaseReady = remember(context, forceLocalOfflineMode) {
         !forceLocalOfflineMode && isFirebaseAvailable(context)
@@ -148,17 +172,29 @@ fun AstraFitRootApp(
         }
     }
 
-    AstraFitTheme(preset = selectedTheme) {
+    AstraFitTheme(
+        preset = selectedTheme,
+        customConfig = customThemeConfig,
+        language = selectedLanguage
+    ) {
         if (!firebaseReady) {
             AstraFitAuthenticatedApp(
                 currentUserId = LocalOfflineAstraFitRepository.LOCAL_USER_ID,
                 userEmail = "Local Device Mode (Offline)",
                 selectedTheme = selectedTheme,
+                customThemeConfig = customThemeConfig,
+                selectedLanguage = selectedLanguage,
                 useCloudBackend = false,
                 skipOnboardingForTest = skipOnboardingForTest,
                 onSelectTheme = onSelectTheme,
+                onApplyCustomTheme = onApplyCustomTheme,
+                onSelectLanguage = onSelectLanguage,
                 onThemeChange = { wantDark ->
-                    onSelectTheme(AstraThemePreset.toggledDarkVariant(selectedTheme, wantDark))
+                    if (selectedTheme == AstraThemePreset.CUSTOM_STUDIO) {
+                        onApplyCustomTheme(customThemeConfig.copy(isDark = wantDark))
+                    } else {
+                        onSelectTheme(AstraThemePreset.toggledDarkVariant(selectedTheme, wantDark))
+                    }
                 },
                 onSignedOut = {}
             )
@@ -181,11 +217,19 @@ fun AstraFitRootApp(
                             currentUserId = uid,
                             userEmail = user.email,
                             selectedTheme = selectedTheme,
+                            customThemeConfig = customThemeConfig,
+                            selectedLanguage = selectedLanguage,
                             useCloudBackend = true,
                             skipOnboardingForTest = skipOnboardingForTest,
                             onSelectTheme = onSelectTheme,
+                            onApplyCustomTheme = onApplyCustomTheme,
+                            onSelectLanguage = onSelectLanguage,
                             onThemeChange = { wantDark ->
-                                onSelectTheme(AstraThemePreset.toggledDarkVariant(selectedTheme, wantDark))
+                                if (selectedTheme == AstraThemePreset.CUSTOM_STUDIO) {
+                                    onApplyCustomTheme(customThemeConfig.copy(isDark = wantDark))
+                                } else {
+                                    onSelectTheme(AstraThemePreset.toggledDarkVariant(selectedTheme, wantDark))
+                                }
                             },
                             onSignedOut = { currentUser = null }
                         )
@@ -201,9 +245,13 @@ fun AstraFitAuthenticatedApp(
     currentUserId: String,
     userEmail: String?,
     selectedTheme: AstraThemePreset,
+    customThemeConfig: CustomAstraThemeConfig = CustomAstraThemeConfig(),
+    selectedLanguage: AstraLanguage = AstraLanguage.ENGLISH,
     useCloudBackend: Boolean = true,
     skipOnboardingForTest: Boolean = false,
     onSelectTheme: (AstraThemePreset) -> Unit,
+    onApplyCustomTheme: (CustomAstraThemeConfig) -> Unit = {},
+    onSelectLanguage: (AstraLanguage) -> Unit = {},
     onThemeChange: (Boolean) -> Unit,
     onSignedOut: () -> Unit
 ) {
@@ -247,6 +295,7 @@ fun AstraFitAuthenticatedApp(
     val liveSession by viewModel.liveGpsState.collectAsStateWithLifecycle()
     val speedSettings by viewModel.speedSettings.collectAsStateWithLifecycle()
     val savedSpeedWorkouts by viewModel.savedSpeedWorkouts.collectAsStateWithLifecycle()
+    val favoriteMusicTracks by viewModel.favoriteMusicTracks.collectAsStateWithLifecycle()
     val activeWorkoutSummary by viewModel.activeWorkoutSummary.collectAsStateWithLifecycle()
     val selectedHistoryWorkoutId by viewModel.selectedHistoryWorkoutId.collectAsStateWithLifecycle()
     val gymDraftSets by viewModel.gymDraftSets.collectAsStateWithLifecycle()
@@ -482,6 +531,7 @@ fun AstraFitAuthenticatedApp(
                                 liveSession = liveSession,
                                 speedSettings = speedSettings,
                                 savedSpeedWorkouts = savedSpeedWorkouts,
+                                favoriteMusicTracks = favoriteMusicTracks,
                                 gymDraftSets = gymDraftSets,
                                 onSelectActivityType = { type ->
                                     selectedActivityType = type
@@ -525,6 +575,12 @@ fun AstraFitAuthenticatedApp(
                                 },
                                 onSaveGymWorkout = { title, dur, notes ->
                                     viewModel.saveGymWorkoutSession(title, dur, notes)
+                                },
+                                onAddFavoriteTrack = { title, artist, cat, bpm ->
+                                    viewModel.addFavoriteMusicTrack(title, artist, cat, bpm)
+                                },
+                                onDeleteFavoriteTrack = { trackId ->
+                                    viewModel.deleteFavoriteMusicTrack(trackId)
                                 },
                                 onLogQuickSession = { type, title, dist, dur, kcal, steps, notes ->
                                     viewModel.logQuickActivitySession(
@@ -603,11 +659,15 @@ fun AstraFitAuthenticatedApp(
                                 secondary = secondary,
                                 isDark = isDark,
                                 selectedTheme = selectedTheme,
+                                customThemeConfig = customThemeConfig,
+                                selectedLanguage = selectedLanguage,
                                 userEmail = userEmail,
                                 profile = userProfile,
                                 updateCheckResult = updateCheckResult,
                                 updateDownloadState = updateDownloadState,
                                 onSelectTheme = onSelectTheme,
+                                onApplyCustomTheme = onApplyCustomTheme,
+                                onSelectLanguage = onSelectLanguage,
                                 onThemeChange = onThemeChange,
                                 onReplaySetup = { showFirstTimeSetup = true },
                                 onSaveProfile = { name, distGoal, kcalGoal, owner, repo, channel ->

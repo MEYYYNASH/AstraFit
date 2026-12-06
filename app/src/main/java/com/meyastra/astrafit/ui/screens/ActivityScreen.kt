@@ -16,10 +16,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -38,14 +37,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.DirectionsBike
-import androidx.compose.material.icons.outlined.DirectionsRun
-import androidx.compose.material.icons.outlined.DirectionsWalk
-import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -75,20 +66,24 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.meyastra.astrafit.data.database.FavoriteMusicTrackEntity
 import com.meyastra.astrafit.data.database.WorkoutEntity
 import com.meyastra.astrafit.data.models.GymExerciseSet
 import com.meyastra.astrafit.domain.model.GpsSignalStatus
 import com.meyastra.astrafit.domain.model.SpeedSettings
 import com.meyastra.astrafit.ui.components.StaggeredSection
+import com.meyastra.astrafit.ui.components.WorkoutMusicHubCard
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.dashboard.AdvancedLiveSpeedDashboard
 import com.meyastra.astrafit.ui.dashboard.GymRestTimerCard
 import com.meyastra.astrafit.ui.dashboard.RecentLocalSpeedWorkoutsCard
 import com.meyastra.astrafit.ui.dashboard.SpeedDashboardTopHeader
 import com.meyastra.astrafit.ui.dashboard.StartWorkoutActivityGrid
+import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -100,6 +95,7 @@ fun ActivityScreen(
     liveSession: LiveGpsSessionState,
     speedSettings: SpeedSettings = SpeedSettings(),
     savedSpeedWorkouts: List<WorkoutEntity> = emptyList(),
+    favoriteMusicTracks: List<FavoriteMusicTrackEntity> = emptyList(),
     gymDraftSets: List<GymExerciseSet>,
     onSelectActivityType: (String) -> Unit,
     onCycleSpeedUnit: () -> Unit = {},
@@ -115,6 +111,8 @@ fun ActivityScreen(
     onAddGymSet: (String, Int, Int, Double) -> Unit,
     onRemoveGymSet: (Int) -> Unit,
     onSaveGymWorkout: (String, Long, String) -> Unit,
+    onAddFavoriteTrack: (String, String, String, Int) -> Unit = { _, _, _, _ -> },
+    onDeleteFavoriteTrack: (Long) -> Unit = {},
     onLogQuickSession: (String, String, Double, Long, Long, Long, String) -> Unit
 ) {
     val context = LocalContext.current
@@ -216,6 +214,11 @@ fun ActivityScreen(
                             text = text,
                             secondary = secondary
                         )
+                        WorkoutMusicHubCard(
+                            favoriteTracks = favoriteMusicTracks,
+                            onAddFavoriteTrack = onAddFavoriteTrack,
+                            onDeleteFavoriteTrack = onDeleteFavoriteTrack
+                        )
                         GymWorkoutLoggerCard(
                             card = card,
                             text = text,
@@ -256,6 +259,12 @@ fun ActivityScreen(
                             onOpenMapScreen = onOpenMapScreen
                         )
 
+                        WorkoutMusicHubCard(
+                            favoriteTracks = favoriteMusicTracks,
+                            onAddFavoriteTrack = onAddFavoriteTrack,
+                            onDeleteFavoriteTrack = onDeleteFavoriteTrack
+                        )
+
                         if (liveSession.trackerState == ActiveTrackerState.IDLE) {
                             RecentLocalSpeedWorkoutsCard(
                                 workouts = savedSpeedWorkouts,
@@ -288,6 +297,7 @@ private fun GymWorkoutLoggerCard(
     onSaveGymWorkout: (String, Long, String) -> Unit
 ) {
     val palette = LocalAstraPalette.current
+    val strings = LocalAstraStrings.current
     val presetExercises = listOf("Bench Press", "Barbell Squat", "Deadlift", "Overhead Press", "Pull-Ups", "Dumbbell Row")
     var sessionTitle by remember { mutableStateOf("Strength Session") }
     var exerciseName by remember { mutableStateOf("Bench Press") }
@@ -296,6 +306,18 @@ private fun GymWorkoutLoggerCard(
     var weightInput by remember { mutableStateOf("60") }
     var durationInput by remember { mutableStateOf("45") }
     var notesInput by remember { mutableStateOf("") }
+
+    // Live Strength Analytics: Total Tonnage Volume (kg) & Estimated 1RM (Epley formula)
+    val parsedSets = (setsInput.toIntOrNull() ?: 3).coerceIn(1, 50)
+    val parsedReps = (repsInput.toIntOrNull() ?: 10).coerceIn(1, 100)
+    val parsedWeight = (weightInput.toDoubleOrNull() ?: 60.0).coerceIn(0.0, 1000.0)
+    val currentEst1Rm = if (parsedWeight > 0.0) {
+        parsedWeight * (1.0 + parsedReps / 30.0)
+    } else {
+        0.0
+    }
+    val totalSessionVolumeKg = gymDraftSets.sumOf { it.sets * it.reps * it.weightKg } +
+        (parsedSets * parsedReps * parsedWeight)
 
     Card(
         modifier = Modifier
@@ -313,16 +335,67 @@ private fun GymWorkoutLoggerCard(
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
-                text = "Gym Strength Logger",
+                text = strings.gymLoggerTitle,
                 color = text,
                 fontSize = 19.sp,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Add exercises, sets, reps, and load to record your session.",
+                text = strings.gymLoggerSub,
                 color = secondary,
                 fontSize = 12.sp
             )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Live Volume & 1RM Telemetry Strip
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = palette.surfaceVariant,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text(
+                            text = strings.gymTotalVolumeLabel,
+                            color = secondary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = String.format(Locale.US, "%,.0f kg", totalSessionVolumeKg),
+                            color = text,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.testTag("gym_total_volume_value")
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = palette.surfaceVariant,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text(
+                            text = strings.gymEstimated1RmLabel,
+                            color = secondary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = String.format(Locale.US, "%.1f kg", currentEst1Rm),
+                            color = palette.accentText,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.testTag("gym_est_1rm_value")
+                        )
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -407,6 +480,47 @@ private fun GymWorkoutLoggerCard(
                 )
             }
 
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Quick Plate Adjustment Chips (-5kg, -2.5kg, +2.5kg, +5kg, +10kg)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf(-5.0, -2.5, 2.5, 5.0, 10.0).forEach { delta ->
+                    val label = if (delta > 0) "+${if (delta % 1.0 == 0.0) delta.toInt() else delta}kg" else "${if (delta % 1.0 == 0.0) delta.toInt() else delta}kg"
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = palette.surfaceVariant,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(50))
+                            .clickable {
+                                val nextWeight = (parsedWeight + delta).coerceAtLeast(0.0)
+                                weightInput = if (nextWeight % 1.0 == 0.0) {
+                                    nextWeight.toInt().toString()
+                                } else {
+                                    String.format(Locale.US, "%.1f", nextWeight)
+                                }
+                            }
+                    ) {
+                        androidx.compose.foundation.layout.Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                color = text,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(12.dp))
 
             OutlinedButton(
@@ -440,6 +554,7 @@ private fun GymWorkoutLoggerCard(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 gymDraftSets.forEachIndexed { idx, item ->
+                    val set1Rm = item.weightKg * (1.0 + item.reps / 30.0)
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -453,13 +568,24 @@ private fun GymWorkoutLoggerCard(
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = item.formatLine(),
-                                color = text,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.weight(1f)
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.formatLine(),
+                                    color = text,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = String.format(
+                                        Locale.US,
+                                        "Volume: %.0f kg · Est. 1RM: %.1f kg",
+                                        item.sets * item.reps * item.weightKg,
+                                        set1Rm
+                                    ),
+                                    color = secondary,
+                                    fontSize = 11.sp
+                                )
+                            }
                             IconButton(
                                 onClick = { onRemoveGymSet(idx) },
                                 modifier = Modifier.size(32.dp)
@@ -515,7 +641,7 @@ private fun GymWorkoutLoggerCard(
                     .height(52.dp)
                     .testTag("gym_save_workout_button")
             ) {
-                Text("Save Gym Workout", fontWeight = FontWeight.Bold)
+                Text(strings.gymSaveWorkout, fontWeight = FontWeight.Bold)
             }
         }
     }

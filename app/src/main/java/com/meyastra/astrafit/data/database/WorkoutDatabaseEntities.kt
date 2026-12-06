@@ -70,3 +70,13 @@ data class SpeedZoneEntity(
     val duration: Long,
     val distance: Double
 )
+
+@Entity(tableName = "favorite_music_tracks")
+data class FavoriteMusicTrackEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val title: String,
+    val artist: String,
+    val workoutCategory: String,
+    val bpm: Int = 140,
+    val createdAt: Long = System.currentTimeMillis()
+)

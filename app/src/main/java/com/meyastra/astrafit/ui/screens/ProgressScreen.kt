@@ -62,6 +62,7 @@ import com.meyastra.astrafit.ui.components.AnimatedProgressBar
 import com.meyastra.astrafit.ui.components.ShimmerBox
 import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
+import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.ui.theme.PastelLilacInkDark
 import com.meyastra.astrafit.ui.theme.PastelLilacLight
@@ -101,6 +102,7 @@ fun ProgressScreen(
     onShareWorkoutGpx: (WorkoutSession) -> Unit = {}
 ) {
     val palette = LocalAstraPalette.current
+    val strings = LocalAstraStrings.current
     val reducedMotion = rememberReducedMotion()
     var coachQuestionInput by remember { mutableStateOf("") }
     val dateFormatter = remember { SimpleDateFormat("MMM d, HH:mm", Locale.US) }
@@ -126,14 +128,14 @@ fun ProgressScreen(
         StaggeredSection(delayMillis = 0) {
             Column {
                 Text(
-                    text = "PROGRESS",
+                    text = strings.progressHeaderTag,
                     color = secondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 2.sp
                 )
                 Text(
-                    text = "Weekly Analytics",
+                    text = strings.progressWeeklyAnalytics,
                     color = text,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold

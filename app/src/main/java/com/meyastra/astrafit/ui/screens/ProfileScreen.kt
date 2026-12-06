@@ -74,10 +74,14 @@ import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.meyastra.astrafit.data.models.UserProfile
 import com.meyastra.astrafit.ui.components.AnimatedProgressRing
+import com.meyastra.astrafit.ui.components.CustomThemeStudioBuilder
 import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.components.ThemePresetGalleryGrid
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
+import com.meyastra.astrafit.ui.i18n.AstraLanguage
+import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
 import com.meyastra.astrafit.ui.theme.AstraThemePreset
+import com.meyastra.astrafit.ui.theme.CustomAstraThemeConfig
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.updater.ApkVerificationReport
 import com.meyastra.astrafit.updater.ReleaseInfo
@@ -93,11 +97,15 @@ fun ProfileScreen(
     secondary: Color,
     isDark: Boolean,
     selectedTheme: AstraThemePreset = AstraThemePreset.LIME_STUDIO,
+    customThemeConfig: CustomAstraThemeConfig = CustomAstraThemeConfig(),
+    selectedLanguage: AstraLanguage = AstraLanguage.ENGLISH,
     userEmail: String?,
     profile: UserProfile?,
     updateCheckResult: UpdateCheckResult,
     updateDownloadState: UpdateDownloadState = UpdateDownloadState.Idle,
     onSelectTheme: (AstraThemePreset) -> Unit = {},
+    onApplyCustomTheme: (CustomAstraThemeConfig) -> Unit = {},
+    onSelectLanguage: (AstraLanguage) -> Unit = {},
     onThemeChange: (Boolean) -> Unit,
     onReplaySetup: () -> Unit = {},
     onSaveProfile: (String, Double, Long, String, String, String) -> Unit,
@@ -108,6 +116,7 @@ fun ProfileScreen(
     onSignOut: (() -> Unit)? = null
 ) {
     val palette = LocalAstraPalette.current
+    val strings = LocalAstraStrings.current
     val reducedMotion = rememberReducedMotion()
     var displayName by remember { mutableStateOf(profile?.displayName ?: "AstraFit Athlete") }
     var distanceGoal by remember { mutableStateOf((profile?.weeklyDistanceGoalKm ?: 25.0).toString()) }
@@ -139,14 +148,14 @@ fun ProfileScreen(
         StaggeredSection(delayMillis = 0) {
             Column {
                 Text(
-                    text = "PROFILE",
+                    text = strings.profileHeaderTag,
                     color = secondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 2.sp
                 )
                 Text(
-                    text = "Settings & Updates",
+                    text = strings.profileSettingsAndUpdates,
                     color = text,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold
@@ -203,7 +212,83 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Appearance & 8-Theme Studio Card (28dp)
+        // App System Language Card (English / ភាសាខ្មែរ)
+        StaggeredSection(delayMillis = 40) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = card),
+                shape = RoundedCornerShape(28.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_language_card")
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        text = strings.profileLanguageTitle,
+                        color = text,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                    Text(
+                        text = strings.profileLanguageSub,
+                        color = secondary,
+                        fontSize = 12.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AstraLanguage.entries.forEach { lang ->
+                            val isSelected = selectedLanguage == lang
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = if (isSelected) palette.accent else palette.surfaceVariant,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .clickable { onSelectLanguage(lang) }
+                                    .testTag("language_option_${lang.code}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column {
+                                        Text(
+                                            text = lang.nativeLabel,
+                                            color = if (isSelected) palette.onAccent else text,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = lang.subtitle,
+                                            color = if (isSelected) palette.onAccent.copy(alpha = 0.8f) else secondary,
+                                            fontSize = 10.sp
+                                        )
+                                    }
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Check,
+                                            contentDescription = "Selected language",
+                                            tint = palette.onAccent,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Appearance & 18-Theme Studio + Custom Theme Builder Card (28dp)
         StaggeredSection(delayMillis = 60) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = card),
@@ -237,13 +322,18 @@ fun ProfileScreen(
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Theme Studio · 8 Themes",
+                                text = strings.profileThemeStudioTitle,
                                 color = text,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp
                             )
+                            val activeThemeLabel = if (selectedTheme == AstraThemePreset.CUSTOM_STUDIO) {
+                                "${customThemeConfig.name} · Custom"
+                            } else {
+                                "${selectedTheme.displayName} · ${selectedTheme.subtitle}"
+                            }
                             Text(
-                                text = "${selectedTheme.displayName} · ${selectedTheme.subtitle}",
+                                text = activeThemeLabel,
                                 color = secondary,
                                 fontSize = 12.sp
                             )
@@ -264,7 +354,16 @@ fun ProfileScreen(
 
                     ThemePresetGalleryGrid(
                         selectedPreset = selectedTheme,
+                        customConfig = customThemeConfig,
                         onSelectPreset = onSelectTheme
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    CustomThemeStudioBuilder(
+                        customConfig = customThemeConfig,
+                        isCustomSelected = selectedTheme == AstraThemePreset.CUSTOM_STUDIO,
+                        onApplyCustomTheme = onApplyCustomTheme
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -279,13 +378,13 @@ fun ProfileScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Tune,
-                            contentDescription = "Re-open First-Time Setup",
+                            contentDescription = strings.profileReopenSetupBtn,
                             tint = text,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Re-open First-Time Setup",
+                            text = strings.profileReopenSetupBtn,
                             color = text,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -328,7 +427,7 @@ fun ProfileScreen(
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text(
-                        text = "Weekly Goals",
+                        text = strings.profileWeeklyGoalsCardTitle,
                         color = text,
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp
@@ -398,7 +497,7 @@ fun ProfileScreen(
                             .height(50.dp)
                             .testTag("save_profile_button")
                     ) {
-                        Text("Save Goals", fontWeight = FontWeight.Bold)
+                        Text(strings.profileSaveGoalsBtn, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -417,13 +516,13 @@ fun ProfileScreen(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.Logout,
-                    contentDescription = "Sign Out",
+                    contentDescription = strings.profileSignOutBtn,
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Sign Out",
+                    text = strings.profileSignOutBtn,
                     color = MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.SemiBold
                 )

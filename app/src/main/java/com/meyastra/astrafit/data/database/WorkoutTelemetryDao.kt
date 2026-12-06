@@ -49,4 +49,17 @@ interface WorkoutTelemetryDao {
 
     @Query("DELETE FROM workouts WHERE id = :workoutId")
     suspend fun deleteWorkoutById(workoutId: Long)
+
+    // --- Favorite Workout Music / Power Songs ---
+    @Query("SELECT * FROM favorite_music_tracks ORDER BY createdAt DESC")
+    fun observeFavoriteTracks(): Flow<List<FavoriteMusicTrackEntity>>
+
+    @Query("SELECT COUNT(*) FROM favorite_music_tracks")
+    suspend fun countFavoriteTracks(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFavoriteTrack(track: FavoriteMusicTrackEntity): Long
+
+    @Query("DELETE FROM favorite_music_tracks WHERE id = :trackId")
+    suspend fun deleteFavoriteTrackById(trackId: Long)
 }

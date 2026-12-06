@@ -76,6 +76,7 @@ import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.components.TrainingFocusEditSheet
 import com.meyastra.astrafit.ui.components.iconForCategoryKey
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
+import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.ui.theme.PastelLilacDark
 import com.meyastra.astrafit.ui.theme.PastelLilacInkDark
@@ -139,6 +140,7 @@ fun HomeScreen(
     onOpenSavedRoute: (String) -> Unit = {}
 ) {
     val palette = LocalAstraPalette.current
+    val strings = LocalAstraStrings.current
     var showFocusSheet by remember { mutableStateOf(false) }
 
     val totalDistanceKm = workouts.sumOf { it.distanceKm } + liveSession.distanceKm
@@ -209,7 +211,7 @@ fun HomeScreen(
                             letterSpacing = 2.sp
                         )
                         Text(
-                            text = "Welcome back, $athleteFirstName",
+                            text = "${strings.homeWelcomeBack} $athleteFirstName",
                             color = text,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold
@@ -232,7 +234,7 @@ fun HomeScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "LIVE",
+                                    text = strings.homeLiveBadge,
                                     color = palette.onAccent,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold,
@@ -240,7 +242,7 @@ fun HomeScreen(
                                 )
                             } else {
                                 Text(
-                                    text = "${activeDayIndices.size}/7 active",
+                                    text = "${activeDayIndices.size}${strings.homeActiveDaysSuffix}",
                                     color = text,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
@@ -289,7 +291,7 @@ fun HomeScreen(
                                 text = when {
                                     isLiveRunning -> "LIVE ${liveSession.activityType.uppercase()}"
                                     isLiveActive -> "PAUSED ${liveSession.activityType.uppercase()}"
-                                    else -> "TRAINING OVERVIEW"
+                                    else -> strings.homeTrainingOverview
                                 },
                                 color = secondary,
                                 fontSize = 11.sp,
@@ -324,7 +326,7 @@ fun HomeScreen(
                             }
                         } else {
                             Text(
-                                text = "${workouts.size} sessions",
+                                text = "${workouts.size} ${strings.homeSessionsSuffix}",
                                 color = secondary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
@@ -338,7 +340,7 @@ fun HomeScreen(
                         text = if (isLiveActive) {
                             "${SpeedCalculator.formatSpeedWithUnit(liveSession.currentSpeedKmh, speedSettings.speedUnit)} · ${String.format(Locale.US, "%.2f km", liveSession.distanceKm)}"
                         } else {
-                            String.format(Locale.US, "%.2f km total", totalDistanceKm)
+                            String.format(Locale.US, "%.2f %s", totalDistanceKm, strings.homeTotalKmSuffix)
                         },
                         color = text,
                         fontSize = 26.sp,
@@ -393,9 +395,9 @@ fun HomeScreen(
                         ) {
                             Text(
                                 text = if (!isLiveActive) {
-                                    "Start Live Workout"
+                                    strings.homeStartLiveWorkout
                                 } else {
-                                    "Open ${liveSession.activityType} Tracker"
+                                    strings.homeOpenActiveTracker
                                 },
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
@@ -433,6 +435,14 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(22.dp))
 
         // 3. Quick-Start Sport Launcher (Replaces the cluttered 19-tile lifestyle grid)
+        val localizedQuickSports = remember(strings) {
+            listOf(
+                QuickLaunchSport("Running", strings.sportRunning, strings.sportRunningSub, Icons.Outlined.DirectionsRun),
+                QuickLaunchSport("Cycling", strings.sportCycling, strings.sportCyclingSub, Icons.Outlined.DirectionsBike),
+                QuickLaunchSport("Walking", strings.sportWalking, strings.sportWalkingSub, Icons.Outlined.DirectionsWalk),
+                QuickLaunchSport("Gym", strings.sportGym, strings.sportGymSub, Icons.Outlined.FitnessCenter)
+            )
+        }
         StaggeredSection(delayMillis = 90) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -441,13 +451,13 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Quick Start",
+                        text = strings.homeQuickStartTitle,
                         color = text,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "1-tap tracker launch",
+                        text = strings.homeQuickStartSubtitle,
                         color = secondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
@@ -455,7 +465,7 @@ fun HomeScreen(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    QuickLaunchSports.chunked(2).forEach { rowItems ->
+                    localizedQuickSports.chunked(2).forEach { rowItems ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -485,7 +495,7 @@ fun HomeScreen(
         StaggeredSection(delayMillis = 130) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Weekly Goals",
+                    text = strings.homeWeeklyGoalsTitle,
                     color = text,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
@@ -494,7 +504,7 @@ fun HomeScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PastelGoalRingTile(
                         percentage = distancePct,
-                        title = "Distance",
+                        title = strings.goalDistance,
                         subtitle = String.format(Locale.US, "%.1f / %.0f km", totalDistanceKm, distanceGoal),
                         cardBg = if (isDark) PastelMintDark else PastelMintLight,
                         inkColor = if (isDark) PastelMintInkDark else PastelMintInkLight,
@@ -504,7 +514,7 @@ fun HomeScreen(
                     )
                     PastelGoalRingTile(
                         percentage = caloriePct,
-                        title = "Energy",
+                        title = strings.goalEnergy,
                         subtitle = "$totalCalories / $calorieGoal kcal",
                         cardBg = if (isDark) PastelPeachDark else PastelPeachLight,
                         inkColor = if (isDark) PastelPeachInkDark else PastelPeachInkLight,
@@ -517,7 +527,7 @@ fun HomeScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PastelGoalRingTile(
                         percentage = durationPct,
-                        title = "Active Time",
+                        title = strings.goalActiveTime,
                         subtitle = "$totalDurationMin / $durationGoalMin min",
                         cardBg = if (isDark) PastelLilacDark else PastelLilacLight,
                         inkColor = if (isDark) PastelLilacInkDark else PastelLilacInkLight,
@@ -527,7 +537,7 @@ fun HomeScreen(
                     )
                     PastelGoalRingTile(
                         percentage = sessionsPct,
-                        title = "Consistency",
+                        title = strings.goalConsistency,
                         subtitle = "${workouts.size} / $sessionsGoal sessions",
                         cardBg = if (isDark) PastelRoseDark else PastelRoseLight,
                         inkColor = if (isDark) PastelRoseInkDark else PastelRoseInkLight,
@@ -550,13 +560,13 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Recent Sessions",
+                        text = strings.homeRecentSessions,
                         color = text,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = if (workouts.isEmpty()) "No logs yet" else "Latest ${workouts.take(4).size}",
+                        text = if (workouts.isEmpty()) strings.homeNoLogsYet else "Latest ${workouts.take(4).size}",
                         color = secondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
@@ -605,13 +615,13 @@ fun HomeScreen(
                                 Spacer(modifier = Modifier.width(14.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Ready for your first session",
+                                        text = strings.homeReadyFirstSessionTitle,
                                         color = text,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp
                                     )
                                     Text(
-                                        text = "Pick a sport above or tap + to log a workout.",
+                                        text = strings.homeReadyFirstSessionSub,
                                         color = secondary,
                                         fontSize = 12.sp
                                     )
@@ -662,13 +672,13 @@ fun HomeScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Training Focus",
+                                text = strings.homeTrainingFocusTitle,
                                 color = text,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Guides your AI Coach recommendations",
+                                text = strings.homeTrainingFocusSub,
                                 color = secondary,
                                 fontSize = 11.sp
                             )
@@ -692,7 +702,7 @@ fun HomeScreen(
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
-                                    text = "Edit",
+                                    text = strings.actionEdit,
                                     color = text,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -728,7 +738,7 @@ fun HomeScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = tile.title,
+                                        text = strings.sportDisplayName(tile.title),
                                         color = text,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold

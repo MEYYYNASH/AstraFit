@@ -1,5 +1,6 @@
 package com.meyastra.astrafit.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -12,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,48 +26,253 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.meyastra.astrafit.ui.i18n.AstraLanguage
+import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
+import com.meyastra.astrafit.ui.theme.AstraPalette
 import com.meyastra.astrafit.ui.theme.AstraThemePreset
+import com.meyastra.astrafit.ui.theme.CustomAstraThemeConfig
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 
+private val CustomAccentSwatches = listOf(
+    0xFFC6F24EL to "Electric Lime",
+    0xFF2563EBL to "Velocity Blue",
+    0xFF10B981L to "Khmer Emerald",
+    0xFFFACC15L to "Angkor Gold",
+    0xFFF97316L to "Track Orange",
+    0xFFFF3B5CL to "Nitro Crimson",
+    0xFFEC4899L to "Laser Pink",
+    0xFFA78BFAL to "Ultraviolet",
+    0xFF38E8D0L to "Aqua Cyan",
+    0xFF38BDF8L to "Arctic Sky",
+    0xFF84CC16L to "Matcha Volt",
+    0xFFE2E8F0L to "Titanium Mono"
+)
+
+private enum class ThemeFilterTab {
+    ALL,
+    LIGHT,
+    DARK
+}
+
 /**
- * Interactive 2-column gallery of all 8 curated AstraFit themes with live miniature UI previews.
+ * Interactive 2-column gallery of all 18 curated AstraFit themes + user's Custom Studio card.
+ * Supports collapsible Compact mode (shows top 4 themes by default) and "Show All / Hide Themes"
+ * toggle with All / Light / Dark filters so the screen never feels cluttered.
  */
 @Composable
 fun ThemePresetGalleryGrid(
     selectedPreset: AstraThemePreset,
+    customConfig: CustomAstraThemeConfig = CustomAstraThemeConfig(),
+    initiallyExpanded: Boolean = false,
     onSelectPreset: (AstraThemePreset) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val presets = AstraThemePreset.entries
-    val rows = presets.chunked(2)
+    val palette = LocalAstraPalette.current
+    val strings = LocalAstraStrings.current
+    val isKhmer = strings.language == AstraLanguage.KHMER
+
+    var isExpanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    var activeFilter by rememberSaveable { mutableStateOf(ThemeFilterTab.ALL) }
+
+    val allEntries = AstraThemePreset.entries
+    val filteredEntries = remember(activeFilter, customConfig.isDark) {
+        when (activeFilter) {
+            ThemeFilterTab.ALL -> allEntries
+            ThemeFilterTab.LIGHT -> allEntries.filter { preset ->
+                if (preset == AstraThemePreset.CUSTOM_STUDIO) !customConfig.isDark else !preset.isDark
+            }
+            ThemeFilterTab.DARK -> allEntries.filter { preset ->
+                if (preset == AstraThemePreset.CUSTOM_STUDIO) customConfig.isDark else preset.isDark
+            }
+        }
+    }
+
+    // In compact mode, show 4 featured presets (always keeping the currently selected preset visible first)
+    val visiblePresets = remember(isExpanded, filteredEntries, selectedPreset) {
+        if (isExpanded) {
+            filteredEntries
+        } else {
+            val defaultFeatured = listOf(
+                selectedPreset,
+                AstraThemePreset.LIME_STUDIO,
+                AstraThemePreset.OBSIDIAN_LIME,
+                AstraThemePreset.ANGKOR_GOLD,
+                AstraThemePreset.KHMER_EMERALD_NIGHT,
+                AstraThemePreset.CUSTOM_STUDIO
+            ).distinct().take(4)
+            defaultFeatured
+        }
+    }
+
+    val rows = visiblePresets.chunked(2)
+    val hiddenCount = (allEntries.size - visiblePresets.size).coerceAtLeast(0)
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Header bar: Filter chips (when expanded) + Show/Hide Themes button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (isExpanded) {
+                    if (isKhmer) "បង្ហាញទាំង ${visiblePresets.size} Theme" else "Showing ${visiblePresets.size} themes"
+                } else {
+                    if (isKhmer) "បង្ហាញ ៤ Theme ពេញនិយម (លាក់ $hiddenCount)" else "Showing 4 featured ($hiddenCount hidden)"
+                },
+                color = palette.secondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
+
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = palette.surfaceVariant,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable { isExpanded = !isExpanded }
+                    .testTag("toggle_theme_gallery_expand")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isExpanded) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription = null,
+                        tint = palette.accentText,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = if (isExpanded) {
+                            if (isKhmer) "លាក់ Theme បន្ថែម" else "Hide Themes"
+                        } else {
+                            if (isKhmer) "បង្ហាញទាំងអស់ (${allEntries.size})" else "Show All (${allEntries.size})"
+                        },
+                        color = palette.text,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Icon(
+                        imageVector = if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        contentDescription = null,
+                        tint = palette.secondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+
+        // Category Filter Tabs when expanded (All / Light / Dark)
+        AnimatedVisibility(visible = isExpanded) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = activeFilter == ThemeFilterTab.ALL,
+                    onClick = { activeFilter = ThemeFilterTab.ALL },
+                    label = {
+                        Text(
+                            text = if (isKhmer) "ទាំងអស់ (${allEntries.size})" else "All (${allEntries.size})",
+                            fontSize = 12.sp
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = palette.accent,
+                        selectedLabelColor = palette.onAccent
+                    ),
+                    modifier = Modifier.testTag("theme_filter_all")
+                )
+                FilterChip(
+                    selected = activeFilter == ThemeFilterTab.LIGHT,
+                    onClick = { activeFilter = ThemeFilterTab.LIGHT },
+                    label = {
+                        Text(
+                            text = if (isKhmer) "ផ្ទៃភ្លឺ (Light)" else "Light Themes",
+                            fontSize = 12.sp
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = palette.accent,
+                        selectedLabelColor = palette.onAccent
+                    ),
+                    modifier = Modifier.testTag("theme_filter_light")
+                )
+                FilterChip(
+                    selected = activeFilter == ThemeFilterTab.DARK,
+                    onClick = { activeFilter = ThemeFilterTab.DARK },
+                    label = {
+                        Text(
+                            text = if (isKhmer) "ផ្ទៃងងឹត (Dark)" else "Dark Themes",
+                            fontSize = 12.sp
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = palette.accent,
+                        selectedLabelColor = palette.onAccent
+                    ),
+                    modifier = Modifier.testTag("theme_filter_dark")
+                )
+            }
+        }
+
         rows.forEach { rowPresets ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 rowPresets.forEach { preset ->
+                    val effectivePreview = if (preset == AstraThemePreset.CUSTOM_STUDIO) {
+                        customConfig.toPalette()
+                    } else {
+                        preset.palette
+                    }
+                    val effectiveTitle = if (preset == AstraThemePreset.CUSTOM_STUDIO) {
+                        customConfig.name.ifBlank { preset.displayName }
+                    } else {
+                        preset.displayName
+                    }
                     ThemePreviewCard(
                         preset = preset,
+                        previewPalette = effectivePreview,
+                        titleOverride = effectiveTitle,
                         isSelected = preset == selectedPreset,
                         onClick = { onSelectPreset(preset) },
                         modifier = Modifier.weight(1f)
@@ -75,19 +283,309 @@ fun ThemePresetGalleryGrid(
                 }
             }
         }
+
+        // Bottom Expand/Collapse button for quick reach after scrolling
+        OutlinedButton(
+            onClick = { isExpanded = !isExpanded },
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("theme_gallery_bottom_toggle")
+        ) {
+            Icon(
+                imageVector = if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = null,
+                tint = palette.text,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = if (isExpanded) {
+                    if (isKhmer) "បង្រួមបញ្ជី Theme (បង្ហាញតែ ៤)" else "Collapse Theme List (Show 4)"
+                } else {
+                    if (isKhmer) "បង្ហាញ Theme ទាំង ${allEntries.size} (+$hiddenCount ទៀត)" else "Show All ${allEntries.size} Themes (+$hiddenCount more)"
+                },
+                color = palette.text,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CustomThemeStudioBuilder(
+    customConfig: CustomAstraThemeConfig,
+    isCustomSelected: Boolean,
+    onApplyCustomTheme: (CustomAstraThemeConfig) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalAstraPalette.current
+    val strings = LocalAstraStrings.current
+    val isKhmer = strings.language == AstraLanguage.KHMER
+
+    var isBuilderExpanded by rememberSaveable(isCustomSelected) { mutableStateOf(isCustomSelected) }
+    var themeName by remember(customConfig.name) { mutableStateOf(customConfig.name) }
+    var accentHex by remember(customConfig.accentHex) { mutableLongStateOf(customConfig.accentHex) }
+    var isDark by remember(customConfig.isDark) { mutableStateOf(customConfig.isDark) }
+    var isOled by remember(customConfig.isPureOled) { mutableStateOf(customConfig.isPureOled) }
+    var customHexInput by remember(customConfig.accentHex) {
+        mutableStateOf(String.format("#%06X", (customConfig.accentHex and 0xFFFFFF)))
+    }
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = palette.surfaceVariant,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("custom_theme_builder_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { isBuilderExpanded = !isBuilderExpanded }
+                    .testTag("toggle_custom_theme_builder"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Palette,
+                        contentDescription = null,
+                        tint = palette.accentText,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = strings.profileCustomThemeBuilderTitle,
+                            color = palette.text,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = strings.profileCustomThemeBuilderSub,
+                            color = palette.secondary,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (isCustomSelected) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = palette.accent
+                        ) {
+                            Text(
+                                text = "ACTIVE",
+                                color = palette.onAccent,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = palette.card
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isBuilderExpanded) {
+                                    if (isKhmer) "លាក់" else "Hide"
+                                } else {
+                                    if (isKhmer) "បើកកែ" else "Customize"
+                                },
+                                color = palette.text,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Icon(
+                                imageVector = if (isBuilderExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                tint = palette.secondary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(visible = isBuilderExpanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Surface Mode: Light / Dark / True OLED Black
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = !isDark,
+                            onClick = {
+                                isDark = false
+                                isOled = false
+                            },
+                            label = { Text("Light Surface", fontSize = 12.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = palette.accent,
+                                selectedLabelColor = palette.onAccent
+                            )
+                        )
+                        FilterChip(
+                            selected = isDark && !isOled,
+                            onClick = {
+                                isDark = true
+                                isOled = false
+                            },
+                            label = { Text("Carbon Dark", fontSize = 12.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = palette.accent,
+                                selectedLabelColor = palette.onAccent
+                            )
+                        )
+                        FilterChip(
+                            selected = isDark && isOled,
+                            onClick = {
+                                isDark = true
+                                isOled = true
+                            },
+                            label = { Text("OLED Black", fontSize = 12.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = palette.accent,
+                                selectedLabelColor = palette.onAccent
+                            )
+                        )
+                    }
+
+                    // 12 Curated Accent Color Swatches
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CustomAccentSwatches.forEach { (hex, label) ->
+                            val swatchColor = Color(hex.toInt() or (0xFF shl 24))
+                            val selected = (accentHex and 0xFFFFFF) == (hex and 0xFFFFFF)
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(swatchColor)
+                                    .border(
+                                        width = if (selected) 2.5.dp else 1.dp,
+                                        color = if (selected) palette.text else Color.Black.copy(alpha = 0.2f),
+                                        shape = CircleShape
+                                    )
+                                    .clickable {
+                                        accentHex = hex
+                                        customHexInput = String.format("#%06X", (hex and 0xFFFFFF))
+                                    }
+                                    .testTag("custom_theme_swatch_${label.lowercase().replace(" ", "_")}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = label,
+                                        tint = if (hex == 0xFFC6F24EL || hex == 0xFFFACC15L || hex == 0xFFE2E8F0L) {
+                                            Color(0xFF10120F)
+                                        } else {
+                                            Color.White
+                                        },
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = themeName,
+                            onValueChange = { themeName = it },
+                            label = { Text("Theme Name") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.weight(1.3f)
+                        )
+                        OutlinedTextField(
+                            value = customHexInput,
+                            onValueChange = { raw ->
+                                customHexInput = raw
+                                val cleanHex = raw.trim().removePrefix("#")
+                                if (cleanHex.length == 6) {
+                                    cleanHex.toLongOrNull(16)?.let { parsed ->
+                                        accentHex = 0xFF000000L or parsed
+                                    }
+                                }
+                            },
+                            label = { Text("Hex (#RRGGBB)") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("custom_theme_hex_input")
+                        )
+                    }
+
+                    val applyAccentColor = Color(accentHex.toInt() or (0xFF shl 24))
+                    Button(
+                        onClick = {
+                            val updated = CustomAstraThemeConfig(
+                                name = themeName.trim().ifBlank { "My Astra Studio" },
+                                accentHex = accentHex,
+                                isDark = isDark,
+                                isPureOled = isOled
+                            )
+                            onApplyCustomTheme(updated)
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = applyAccentColor,
+                            contentColor = if (applyAccentColor.luminance() > 0.42f) {
+                                Color(0xFF10120F)
+                            } else {
+                                Color.White
+                            }
+                        ),
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("apply_custom_theme_button")
+                    ) {
+                        Text(
+                            text = strings.profileApplyCustomThemeBtn,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun ThemePreviewCard(
     preset: AstraThemePreset,
+    previewPalette: AstraPalette,
+    titleOverride: String,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val reducedMotion = rememberReducedMotion()
     val currentPalette = LocalAstraPalette.current
-    val preview = preset.palette
+    val preview = previewPalette
 
     val scale by animateFloatAsState(
         targetValue = if (isSelected) 1.02f else 0.99f,
@@ -258,7 +756,7 @@ private fun ThemePreviewCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = preset.displayName,
+                        text = titleOverride,
                         color = currentPalette.text,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
@@ -266,7 +764,13 @@ private fun ThemePreviewCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = if (preset.isDark) "Dark" else "Light",
+                        text = if (preset == AstraThemePreset.CUSTOM_STUDIO) {
+                            "Custom · ${if (preview.isDark) "Dark" else "Light"}"
+                        } else if (preview.isDark) {
+                            "Dark"
+                        } else {
+                            "Light"
+                        },
                         color = currentPalette.secondary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium

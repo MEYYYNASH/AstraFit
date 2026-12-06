@@ -17,6 +17,7 @@ import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.meyastra.astrafit.data.WorkoutDataRepository
+import com.meyastra.astrafit.data.database.FavoriteMusicTrackEntity
 import com.meyastra.astrafit.data.database.WorkoutEntity
 import com.meyastra.astrafit.data.models.CustomCategoryTile
 import com.meyastra.astrafit.data.models.DefaultCategoriesCatalog
@@ -153,6 +154,15 @@ class AstraFitViewModel(
                 initialValue = emptyList()
             )
 
+    // Room-backed local favorite workout music / PR power songs
+    val favoriteMusicTracks: StateFlow<List<FavoriteMusicTrackEntity>> =
+        (telemetryRepository?.favoriteMusicTracks ?: kotlinx.coroutines.flow.flowOf(emptyList()))
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000L),
+                initialValue = emptyList()
+            )
+
     // Active post-workout or history summary sheet
     private val _activeWorkoutSummary = MutableStateFlow<CompletedWorkoutSummary?>(null)
     val activeWorkoutSummary: StateFlow<CompletedWorkoutSummary?> = _activeWorkoutSummary.asStateFlow()
@@ -174,6 +184,43 @@ class AstraFitViewModel(
     val updateDownloadState: StateFlow<UpdateDownloadState> = _updateDownloadState.asStateFlow()
 
     private var downloadJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            runCatching {
+                telemetryRepository?.seedStarterFavoriteTracksIfEmpty()
+            }
+        }
+    }
+
+    fun addFavoriteMusicTrack(
+        title: String,
+        artist: String,
+        workoutCategory: String,
+        bpm: Int = 140
+    ) {
+        val repo = telemetryRepository ?: return
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank()) return
+        viewModelScope.launch {
+            runCatching {
+                repo.addFavoriteMusicTrack(cleanTitle, artist, workoutCategory, bpm)
+            }.onSuccess {
+                _actionMessage.value = "Saved '$cleanTitle' to your Workout Power Songs."
+            }.onFailure { err ->
+                _actionError.value = err.localizedMessage ?: "Failed to save song."
+            }
+        }
+    }
+
+    fun deleteFavoriteMusicTrack(trackId: Long) {
+        val repo = telemetryRepository ?: return
+        viewModelScope.launch {
+            runCatching {
+                repo.deleteFavoriteMusicTrack(trackId)
+            }
+        }
+    }
 
     fun loadSpeedSettings(context: Context) {
         val loaded = SpeedSettingsPreferences.load(context.applicationContext)

@@ -196,6 +196,7 @@ fun NativeInteractiveStreetMap(
     recenterTrigger: Int = 0,
     zoomDeltaTrigger: Pair<Int, Double> = 0 to 0.0,
     replayRouteTrigger: Int = 0,
+    replaySpeedMultiplier: Float = 1.0f,
     activityType: String = "Running",
     modifier: Modifier = Modifier
 ) {
@@ -227,7 +228,7 @@ fun NativeInteractiveStreetMap(
     }
     val routeDrawAnim = remember { Animatable(if (reducedMotion) 1f else 0f) }
 
-    LaunchedEffect(routeStartKey, points.size >= 2, replayRouteTrigger, reducedMotion) {
+    LaunchedEffect(routeStartKey, points.size >= 2, replayRouteTrigger, replaySpeedMultiplier, reducedMotion) {
         if (points.size < 2) {
             routeDrawAnim.snapTo(1f)
             return@LaunchedEffect
@@ -235,10 +236,13 @@ fun NativeInteractiveStreetMap(
         if (reducedMotion) {
             routeDrawAnim.snapTo(1f)
         } else {
+            val clampedSpeed = replaySpeedMultiplier.coerceIn(0.2f, 1.0f)
+            // Base 1.0x duration = 1200ms; 0.5x = 2400ms; 0.2x = 6000ms smooth slow-motion replay
+            val durationMs = (1200f / clampedSpeed).roundToInt().coerceIn(1000, 7500)
             routeDrawAnim.snapTo(0f)
             routeDrawAnim.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 1150, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = durationMs, easing = FastOutSlowInEasing)
             )
         }
     }

@@ -87,11 +87,20 @@ import com.meyastra.astrafit.ui.components.LivePulseDot
 import com.meyastra.astrafit.ui.components.MapTileStyle
 import com.meyastra.astrafit.ui.components.NativeInteractiveStreetMap
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
+import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.runtime.mutableFloatStateOf
 import java.text.SimpleDateFormat
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private val RouteReplaySpeedPresets = listOf(0.2f, 0.5f, 0.6f, 0.8f, 1.0f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -162,11 +171,14 @@ fun MapScreen(
         }
     }
 
+    val strings = LocalAstraStrings.current
     var mapStyle by remember(isDark) {
         mutableStateOf(if (isDark) MapTileStyle.DARK else MapTileStyle.STREET)
     }
     var recenterTrigger by remember { mutableIntStateOf(0) }
     var replayRouteTrigger by remember { mutableIntStateOf(0) }
+    var replaySpeedMultiplier by remember { mutableFloatStateOf(0.6f) }
+    var showCustomSpeedSlider by remember { mutableStateOf(false) }
     var zoomDeltaTrigger by remember { mutableStateOf(0 to 0.0) }
     var showHistorySheet by remember { mutableStateOf(false) }
 
@@ -289,6 +301,7 @@ fun MapScreen(
                 recenterTrigger = recenterTrigger,
                 zoomDeltaTrigger = zoomDeltaTrigger,
                 replayRouteTrigger = replayRouteTrigger,
+                replaySpeedMultiplier = replaySpeedMultiplier,
                 activityType = activeMapActivity,
                 modifier = Modifier.fillMaxSize()
             )
@@ -414,7 +427,7 @@ fun MapScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Routes (${savedRouteWorkouts.size})",
+                                    text = "${strings.mapRoutesBtnPrefix} (${savedRouteWorkouts.size})",
                                     color = if (inspectingHistory) darkOverlayOnAccent else Color.White,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
@@ -434,7 +447,7 @@ fun MapScreen(
                                 modifier = Modifier.testTag("map_back_to_live_button")
                             ) {
                                 Text(
-                                    text = "Back to Live",
+                                    text = strings.mapBackToLiveBtn,
                                     color = darkOverlayAccent,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
@@ -685,7 +698,25 @@ fun MapScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    // Route Replay Speed Selector (0.2x .. 1.0x with 0.5x / 0.6x presets + custom slider)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    RouteReplaySpeedSelector(
+                        speedMultiplier = replaySpeedMultiplier,
+                        showCustomSlider = showCustomSpeedSlider,
+                        textColor = text,
+                        secondaryColor = secondary,
+                        onSelectSpeed = { newSpeed ->
+                            replaySpeedMultiplier = newSpeed.coerceIn(0.2f, 1.0f)
+                            if (activePoints.size >= 2) {
+                                replayRouteTrigger++
+                            }
+                        },
+                        onToggleCustomSlider = {
+                            showCustomSpeedSlider = !showCustomSpeedSlider
+                        }
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     AnimatedContent(
                         targetState = if (inspectingHistory) "HISTORY" else liveSession.trackerState.name,
@@ -711,10 +742,15 @@ fun MapScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
+                                            .testTag("map_replay_track_button")
                                     ) {
                                         Icon(Icons.Outlined.Replay, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Replay Track", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(
+                                            text = "${strings.mapReplayTrackBtn} (${String.format(Locale.US, "%.1fx", replaySpeedMultiplier)})",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp
+                                        )
                                     }
 
                                     if (selectedHistoryWorkout != null) {
@@ -1073,3 +1109,130 @@ private fun MapStyleChip(
         )
     }
 }
+
+@Composable
+private fun RouteReplaySpeedSelector(
+    speedMultiplier: Float,
+    showCustomSlider: Boolean,
+    textColor: Color,
+    secondaryColor: Color,
+    onSelectSpeed: (Float) -> Unit,
+    onToggleCustomSlider: () -> Unit
+) {
+    val palette = LocalAstraPalette.current
+    val strings = LocalAstraStrings.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("map_replay_speed_selector")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.Speed,
+                    contentDescription = null,
+                    tint = palette.accentText,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = "${strings.mapReplaySpeedLabel} · ${String.format(Locale.US, "%.1fx", speedMultiplier)}",
+                    color = secondaryColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+            }
+
+            Surface(
+                onClick = onToggleCustomSlider,
+                shape = RoundedCornerShape(50),
+                color = if (showCustomSlider) palette.accent else palette.surfaceVariant,
+                modifier = Modifier.testTag("map_custom_speed_toggle")
+            ) {
+                Text(
+                    text = strings.mapCustomSpeedLabel,
+                    color = if (showCustomSlider) palette.onAccent else textColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(7.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            RouteReplaySpeedPresets.forEach { preset ->
+                val isSelected = abs(speedMultiplier - preset) < 0.04f
+                Surface(
+                    onClick = { onSelectSpeed(preset) },
+                    shape = RoundedCornerShape(50),
+                    color = if (isSelected) palette.accent else palette.surfaceVariant,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("map_replay_speed_${String.format(Locale.US, "%.1f", preset).replace(".", "_")}")
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = String.format(Locale.US, "%.1fx", preset),
+                            color = if (isSelected) palette.onAccent else textColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showCustomSlider) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "0.2x",
+                    color = secondaryColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Slider(
+                    value = speedMultiplier.coerceIn(0.2f, 1.0f),
+                    onValueChange = { raw ->
+                        val stepped = ((raw * 10f).roundToInt() / 10f).coerceIn(0.2f, 1.0f)
+                        onSelectSpeed(stepped)
+                    },
+                    valueRange = 0.2f..1.0f,
+                    steps = 7,
+                    colors = SliderDefaults.colors(
+                        thumbColor = palette.accentText,
+                        activeTrackColor = palette.accentText
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp)
+                        .testTag("map_custom_speed_slider")
+                )
+                Text(
+                    text = "1.0x",
+                    color = secondaryColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+

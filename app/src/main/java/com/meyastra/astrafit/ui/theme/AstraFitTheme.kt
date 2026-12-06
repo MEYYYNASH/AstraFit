@@ -14,6 +14,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -21,6 +22,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
+import com.meyastra.astrafit.ui.i18n.AstraLanguage
+import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
+import com.meyastra.astrafit.ui.i18n.stringsForLanguage
 
 // Default brand lime constants retained for backwards compatibility
 val AstraLime = Color(0xFFC6F24E)
@@ -78,7 +82,69 @@ data class AstraPalette(
 )
 
 /**
- * 8 curated AstraFit themes (4 minimalist editorial Light themes + 4 sleek luxury Dark themes).
+ * Custom user-created theme config. Automatically computes WCAG-compliant contrast tokens
+ * for any user-selected accent hex color and surface style.
+ */
+@Immutable
+data class CustomAstraThemeConfig(
+    val name: String = "My Astra Studio",
+    val accentHex: Long = 0xFF2563EB,
+    val isDark: Boolean = true,
+    val isPureOled: Boolean = false
+) {
+    fun toPalette(): AstraPalette {
+        val rawAccent = Color(accentHex.toInt() or (0xFF shl 24))
+        val brightAccent = rawAccent.luminance() > 0.42f
+        val computedOnAccent = if (brightAccent) Color(0xFF10120F) else Color(0xFFFFFFFF)
+
+        return if (isDark) {
+            val bg = if (isPureOled) Color(0xFF000000) else Color(0xFF0C0F14)
+            val cardCol = if (isPureOled) Color(0xFF111316) else Color(0xFF151A22)
+            val surfVar = if (isPureOled) Color(0xFF1B1E23) else Color(0xFF202733)
+            AstraPalette(
+                isDark = true,
+                background = bg,
+                card = cardCol,
+                highlightCard = surfVar,
+                surfaceVariant = surfVar,
+                text = Color(0xFFF6F8FA),
+                secondary = Color(0xFF94A3B8),
+                accent = rawAccent,
+                onAccent = computedOnAccent,
+                accentText = if (rawAccent.luminance() < 0.15f) Color(0xFF60A5FA) else rawAccent,
+                capsuleBg = cardCol,
+                capsuleUnselectedIcon = Color(0xFFA8B3C4),
+                selectedTileBg = rawAccent,
+                selectedTileIcon = computedOnAccent,
+                selectedTileLabel = computedOnAccent
+            )
+        } else {
+            val bg = Color(0xFFF5F7FA)
+            val cardCol = Color(0xFFFFFFFF)
+            val surfVar = Color(0xFFE8ECF2)
+            AstraPalette(
+                isDark = false,
+                background = bg,
+                card = cardCol,
+                highlightCard = surfVar,
+                surfaceVariant = surfVar,
+                text = Color(0xFF11161F),
+                secondary = Color(0xFF616E7C),
+                accent = rawAccent,
+                onAccent = computedOnAccent,
+                accentText = if (rawAccent.luminance() > 0.65f) Color(0xFF1E293B) else rawAccent,
+                capsuleBg = Color(0xFF12161F),
+                capsuleUnselectedIcon = Color(0xFFCBD5E1),
+                selectedTileBg = Color(0xFF12161F),
+                selectedTileIcon = rawAccent,
+                selectedTileLabel = Color(0xFFFFFFFF)
+            )
+        }
+    }
+}
+
+/**
+ * 18 curated AstraFit themes (9 Light + 9 Dark) plus CUSTOM_STUDIO (user-customized palette).
  */
 enum class AstraThemePreset(
     val id: String,
@@ -87,6 +153,7 @@ enum class AstraThemePreset(
     val isDark: Boolean,
     val palette: AstraPalette
 ) {
+    // --- ORIGINAL 8 THEMES ---
     LIME_STUDIO(
         id = "lime_studio",
         displayName = "Lime Studio",
@@ -270,24 +337,280 @@ enum class AstraThemePreset(
             selectedTileIcon = Color(0xFF160E2B),
             selectedTileLabel = Color(0xFF160E2B)
         )
+    ),
+
+    // --- 10 NEW ATHLETIC THEMES (5 LIGHT + 5 DARK) ---
+    ANGKOR_GOLD(
+        id = "angkor_gold",
+        displayName = "Angkor Gold",
+        subtitle = "Sandstone ivory & royal gold",
+        isDark = false,
+        palette = AstraPalette(
+            isDark = false,
+            background = Color(0xFFFAF7F0),
+            card = Color(0xFFFFFFFF),
+            highlightCard = Color(0xFFF9ECCF),
+            surfaceVariant = Color(0xFFF0E9DB),
+            text = Color(0xFF211A10),
+            secondary = Color(0xFF756752),
+            accent = Color(0xFFEAB308),
+            onAccent = Color(0xFF1E1503),
+            accentText = Color(0xFFA16207),
+            capsuleBg = Color(0xFF1E180F),
+            capsuleUnselectedIcon = Color(0xFFDAD0BE),
+            selectedTileBg = Color(0xFF1E180F),
+            selectedTileIcon = Color(0xFFFACC15),
+            selectedTileLabel = Color(0xFFFFFFFF)
+        )
+    ),
+    VELOCITY_COBALT(
+        id = "velocity_cobalt",
+        displayName = "Velocity Cobalt",
+        subtitle = "Crisp ice & pro racing blue",
+        isDark = false,
+        palette = AstraPalette(
+            isDark = false,
+            background = Color(0xFFF3F6FC),
+            card = Color(0xFFFFFFFF),
+            highlightCard = Color(0xFFDBEAFE),
+            surfaceVariant = Color(0xFFE5ECF8),
+            text = Color(0xFF0F172A),
+            secondary = Color(0xFF5B6B86),
+            accent = Color(0xFF2563EB),
+            onAccent = Color(0xFFFFFFFF),
+            accentText = Color(0xFF1D4ED8),
+            capsuleBg = Color(0xFF0F172A),
+            capsuleUnselectedIcon = Color(0xFFCBD5E1),
+            selectedTileBg = Color(0xFF2563EB),
+            selectedTileIcon = Color(0xFFFFFFFF),
+            selectedTileLabel = Color(0xFFFFFFFF)
+        )
+    ),
+    SAKURA_SPRINT(
+        id = "sakura_sprint",
+        displayName = "Sakura Sprint",
+        subtitle = "Blossom pearl & electric rose",
+        isDark = false,
+        palette = AstraPalette(
+            isDark = false,
+            background = Color(0xFFFBF4F7),
+            card = Color(0xFFFFFFFF),
+            highlightCard = Color(0xFFFCE7F3),
+            surfaceVariant = Color(0xFFF3E6EC),
+            text = Color(0xFF24121B),
+            secondary = Color(0xFF7A5C6B),
+            accent = Color(0xFFF43F5E),
+            onAccent = Color(0xFFFFFFFF),
+            accentText = Color(0xFFBE123C),
+            capsuleBg = Color(0xFF23111A),
+            capsuleUnselectedIcon = Color(0xFFE2C9D5),
+            selectedTileBg = Color(0xFFF43F5E),
+            selectedTileIcon = Color(0xFFFFFFFF),
+            selectedTileLabel = Color(0xFFFFFFFF)
+        )
+    ),
+    SOLAR_CITRUS(
+        id = "solar_citrus",
+        displayName = "Solar Citrus",
+        subtitle = "Warm alabaster & track orange",
+        isDark = false,
+        palette = AstraPalette(
+            isDark = false,
+            background = Color(0xFFFAF6F2),
+            card = Color(0xFFFFFFFF),
+            highlightCard = Color(0xFFFFEDD5),
+            surfaceVariant = Color(0xFFF2EAE1),
+            text = Color(0xFF23160D),
+            secondary = Color(0xFF786354),
+            accent = Color(0xFFF97316),
+            onAccent = Color(0xFFFFFFFF),
+            accentText = Color(0xFFC2410C),
+            capsuleBg = Color(0xFF21140B),
+            capsuleUnselectedIcon = Color(0xFFDCCBC0),
+            selectedTileBg = Color(0xFFF97316),
+            selectedTileIcon = Color(0xFFFFFFFF),
+            selectedTileLabel = Color(0xFFFFFFFF)
+        )
+    ),
+    LAVENDER_PULSE(
+        id = "lavender_pulse",
+        displayName = "Lavender Pulse",
+        subtitle = "Soft iris & kinetic indigo",
+        isDark = false,
+        palette = AstraPalette(
+            isDark = false,
+            background = Color(0xFFF5F4FB),
+            card = Color(0xFFFFFFFF),
+            highlightCard = Color(0xFFEDE9FE),
+            surfaceVariant = Color(0xFFE9E6F5),
+            text = Color(0xFF171329),
+            secondary = Color(0xFF655E80),
+            accent = Color(0xFF7C3AED),
+            onAccent = Color(0xFFFFFFFF),
+            accentText = Color(0xFF6D28D9),
+            capsuleBg = Color(0xFF18132B),
+            capsuleUnselectedIcon = Color(0xFFD0CAE6),
+            selectedTileBg = Color(0xFF7C3AED),
+            selectedTileIcon = Color(0xFFFFFFFF),
+            selectedTileLabel = Color(0xFFFFFFFF)
+        )
+    ),
+    KHMER_EMERALD_NIGHT(
+        id = "khmer_emerald_night",
+        displayName = "Khmer Emerald",
+        subtitle = "Deep temple slate & jade glow",
+        isDark = true,
+        palette = AstraPalette(
+            isDark = true,
+            background = Color(0xFF071310),
+            card = Color(0xFF10211C),
+            highlightCard = Color(0xFF16332B),
+            surfaceVariant = Color(0xFF182D26),
+            text = Color(0xFFF1FAF7),
+            secondary = Color(0xFF88A89D),
+            accent = Color(0xFF10B981),
+            onAccent = Color(0xFF041E15),
+            accentText = Color(0xFF34D399),
+            capsuleBg = Color(0xFF0E1F1A),
+            capsuleUnselectedIcon = Color(0xFF9EBDB2),
+            selectedTileBg = Color(0xFF10B981),
+            selectedTileIcon = Color(0xFF041E15),
+            selectedTileLabel = Color(0xFF041E15)
+        )
+    ),
+    CRIMSON_NITRO(
+        id = "crimson_nitro",
+        displayName = "Crimson Nitro",
+        subtitle = "Carbon black & redline crimson",
+        isDark = true,
+        palette = AstraPalette(
+            isDark = true,
+            background = Color(0xFF110A0C),
+            card = Color(0xFF1C1115),
+            highlightCard = Color(0xFF331820),
+            surfaceVariant = Color(0xFF28181D),
+            text = Color(0xFFFAF2F4),
+            secondary = Color(0xFFA88E95),
+            accent = Color(0xFFFF3B5C),
+            onAccent = Color(0xFFFFFFFF),
+            accentText = Color(0xFFFF6B84),
+            capsuleBg = Color(0xFF1B1014),
+            capsuleUnselectedIcon = Color(0xFFBCA2A9),
+            selectedTileBg = Color(0xFFFF3B5C),
+            selectedTileIcon = Color(0xFFFFFFFF),
+            selectedTileLabel = Color(0xFFFFFFFF)
+        )
+    ),
+    CYBER_GOLD_OLED(
+        id = "cyber_gold_oled",
+        displayName = "Cyber Gold OLED",
+        subtitle = "True pitch black & trophy gold",
+        isDark = true,
+        palette = AstraPalette(
+            isDark = true,
+            background = Color(0xFF000000),
+            card = Color(0xFF121210),
+            highlightCard = Color(0xFF262212),
+            surfaceVariant = Color(0xFF1D1C16),
+            text = Color(0xFFFAF8F0),
+            secondary = Color(0xFFA39E8B),
+            accent = Color(0xFFFACC15),
+            onAccent = Color(0xFF141103),
+            accentText = Color(0xFFFDE047),
+            capsuleBg = Color(0xFF141411),
+            capsuleUnselectedIcon = Color(0xFFB8B3A0),
+            selectedTileBg = Color(0xFFFACC15),
+            selectedTileIcon = Color(0xFF141103),
+            selectedTileLabel = Color(0xFF141103)
+        )
+    ),
+    TITANIUM_BLUE(
+        id = "titanium_blue",
+        displayName = "Titanium Blue",
+        subtitle = "Gunmetal alloy & electric cobalt",
+        isDark = true,
+        palette = AstraPalette(
+            isDark = true,
+            background = Color(0xFF0A0E17),
+            card = Color(0xFF131B2B),
+            highlightCard = Color(0xFF1D2B45),
+            surfaceVariant = Color(0xFF1C263B),
+            text = Color(0xFFF3F6FC),
+            secondary = Color(0xFF8E9DB8),
+            accent = Color(0xFF3B82F6),
+            onAccent = Color(0xFFFFFFFF),
+            accentText = Color(0xFF60A5FA),
+            capsuleBg = Color(0xFF121A2A),
+            capsuleUnselectedIcon = Color(0xFFA3B1CA),
+            selectedTileBg = Color(0xFF3B82F6),
+            selectedTileIcon = Color(0xFFFFFFFF),
+            selectedTileLabel = Color(0xFFFFFFFF)
+        )
+    ),
+    NEON_MAGENTA(
+        id = "neon_magenta",
+        displayName = "Neon Magenta",
+        subtitle = "Synth night & laser pink",
+        isDark = true,
+        palette = AstraPalette(
+            isDark = true,
+            background = Color(0xFF110914),
+            card = Color(0xFF1D1122),
+            highlightCard = Color(0xFF32183D),
+            surfaceVariant = Color(0xFF281830),
+            text = Color(0xFFFAF2FC),
+            secondary = Color(0xFFA88FB0),
+            accent = Color(0xFFEC4899),
+            onAccent = Color(0xFFFFFFFF),
+            accentText = Color(0xFFF472B6),
+            capsuleBg = Color(0xFF1C1021),
+            capsuleUnselectedIcon = Color(0xFFBDA3C4),
+            selectedTileBg = Color(0xFFEC4899),
+            selectedTileIcon = Color(0xFFFFFFFF),
+            selectedTileLabel = Color(0xFFFFFFFF)
+        )
+    ),
+
+    // --- USER-CUSTOMIZABLE THEME ---
+    CUSTOM_STUDIO(
+        id = "custom_studio",
+        displayName = "Custom Studio",
+        subtitle = "Your personalized theme",
+        isDark = true,
+        palette = CustomAstraThemeConfig().toPalette()
     );
 
     companion object {
+        val curatedEntries: List<AstraThemePreset>
+            get() = entries.filter { it != CUSTOM_STUDIO }
+
         fun fromId(id: String?): AstraThemePreset {
             return entries.firstOrNull { it.id == id } ?: LIME_STUDIO
         }
 
         fun toggledDarkVariant(current: AstraThemePreset, wantDark: Boolean): AstraThemePreset {
+            if (current == CUSTOM_STUDIO) return CUSTOM_STUDIO
             if (current.isDark == wantDark) return current
             return when (current) {
                 LIME_STUDIO -> OBSIDIAN_LIME
                 OBSIDIAN_LIME -> LIME_STUDIO
                 ARCTIC_SKY -> MIDNIGHT_CYAN
                 MIDNIGHT_CYAN -> ARCTIC_SKY
-                MATCHA_CALM -> OBSIDIAN_LIME
+                MATCHA_CALM -> KHMER_EMERALD_NIGHT
+                KHMER_EMERALD_NIGHT -> MATCHA_CALM
                 STOIC_MONO -> ULTRAVIOLET
-                EMBER_CARBON -> LIME_STUDIO
                 ULTRAVIOLET -> STOIC_MONO
+                EMBER_CARBON -> SOLAR_CITRUS
+                SOLAR_CITRUS -> EMBER_CARBON
+                ANGKOR_GOLD -> CYBER_GOLD_OLED
+                CYBER_GOLD_OLED -> ANGKOR_GOLD
+                VELOCITY_COBALT -> TITANIUM_BLUE
+                TITANIUM_BLUE -> VELOCITY_COBALT
+                SAKURA_SPRINT -> NEON_MAGENTA
+                NEON_MAGENTA -> SAKURA_SPRINT
+                LAVENDER_PULSE -> ULTRAVIOLET
+                CRIMSON_NITRO -> SAKURA_SPRINT
+                CUSTOM_STUDIO -> CUSTOM_STUDIO
             }
         }
     }
@@ -297,6 +620,11 @@ object AstraAppearancePrefs {
     private const val PREFS_NAME = "astrafit_appearance_prefs"
     private const val KEY_THEME_ID = "selected_theme_preset_id"
     private const val KEY_ONBOARDING_DONE = "first_time_onboarding_done_v1"
+    private const val KEY_LANGUAGE_CODE = "selected_app_language_code"
+    private const val KEY_CUSTOM_NAME = "custom_theme_name"
+    private const val KEY_CUSTOM_ACCENT_HEX = "custom_theme_accent_hex"
+    private const val KEY_CUSTOM_IS_DARK = "custom_theme_is_dark"
+    private const val KEY_CUSTOM_IS_OLED = "custom_theme_is_oled"
 
     fun loadTheme(context: Context): AstraThemePreset {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -306,6 +634,36 @@ object AstraAppearancePrefs {
     fun saveTheme(context: Context, preset: AstraThemePreset) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_THEME_ID, preset.id).apply()
+    }
+
+    fun loadCustomThemeConfig(context: Context): CustomAstraThemeConfig {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return CustomAstraThemeConfig(
+            name = prefs.getString(KEY_CUSTOM_NAME, "My Astra Studio").orEmpty().ifBlank { "My Astra Studio" },
+            accentHex = prefs.getLong(KEY_CUSTOM_ACCENT_HEX, 0xFF2563EB),
+            isDark = prefs.getBoolean(KEY_CUSTOM_IS_DARK, true),
+            isPureOled = prefs.getBoolean(KEY_CUSTOM_IS_OLED, false)
+        )
+    }
+
+    fun saveCustomThemeConfig(context: Context, config: CustomAstraThemeConfig) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_CUSTOM_NAME, config.name.ifBlank { "My Astra Studio" })
+            .putLong(KEY_CUSTOM_ACCENT_HEX, config.accentHex)
+            .putBoolean(KEY_CUSTOM_IS_DARK, config.isDark)
+            .putBoolean(KEY_CUSTOM_IS_OLED, config.isPureOled)
+            .apply()
+    }
+
+    fun loadLanguage(context: Context): AstraLanguage {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return AstraLanguage.fromCode(prefs.getString(KEY_LANGUAGE_CODE, AstraLanguage.ENGLISH.code))
+    }
+
+    fun saveLanguage(context: Context, language: AstraLanguage) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_LANGUAGE_CODE, language.code).apply()
     }
 
     fun isOnboardingCompleted(context: Context): Boolean {
@@ -397,16 +755,22 @@ val AstraFitTypography = Typography(
 @Composable
 fun AstraFitTheme(
     preset: AstraThemePreset = AstraThemePreset.LIME_STUDIO,
-    isDark: Boolean = preset.isDark,
+    customConfig: CustomAstraThemeConfig = CustomAstraThemeConfig(),
+    language: AstraLanguage = AstraLanguage.ENGLISH,
+    isDark: Boolean = if (preset == AstraThemePreset.CUSTOM_STUDIO) customConfig.isDark else preset.isDark,
     content: @Composable () -> Unit
 ) {
     val reducedMotion = rememberReducedMotion()
-    val effectivePreset = if (preset.isDark == isDark) {
-        preset
+    val raw = if (preset == AstraThemePreset.CUSTOM_STUDIO) {
+        customConfig.copy(isDark = isDark).toPalette()
     } else {
-        AstraThemePreset.toggledDarkVariant(preset, isDark)
+        val effectivePreset = if (preset.isDark == isDark) {
+            preset
+        } else {
+            AstraThemePreset.toggledDarkVariant(preset, isDark)
+        }
+        effectivePreset.palette
     }
-    val raw = effectivePreset.palette
     val spec = if (reducedMotion) snap<Color>() else tween(durationMillis = 340, easing = FastOutSlowInEasing)
 
     val animatedPalette = AstraPalette(
@@ -459,7 +823,12 @@ fun AstraFitTheme(
         )
     }
 
-    CompositionLocalProvider(LocalAstraPalette provides animatedPalette) {
+    val localizedStrings = stringsForLanguage(language)
+
+    CompositionLocalProvider(
+        LocalAstraPalette provides animatedPalette,
+        LocalAstraStrings provides localizedStrings
+    ) {
         MaterialTheme(
             colorScheme = scheme,
             typography = AstraFitTypography,

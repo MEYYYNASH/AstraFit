@@ -9,9 +9,10 @@ import androidx.room.RoomDatabase
     entities = [
         WorkoutEntity::class,
         LocationPointEntity::class,
-        SpeedZoneEntity::class
+        SpeedZoneEntity::class,
+        FavoriteMusicTrackEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AstraFitRoomDatabase : RoomDatabase() {

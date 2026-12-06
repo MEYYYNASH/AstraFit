@@ -32,6 +32,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -263,24 +265,71 @@ fun WorkoutSummaryScreen(
             }
         }
 
-        // Route Map (if GPS points recorded)
+        // Route Map (if GPS points recorded) with 0.2x - 1.0x Replay Speed Control
         if (summary.routePoints.isNotEmpty()) {
+            var summaryReplayTrigger by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            var summaryReplaySpeed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0.6f) }
+
             Spacer(modifier = Modifier.height(14.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(210.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .border(1.dp, secondary.copy(alpha = 0.2f), RoundedCornerShape(24.dp))
+            Card(
+                colors = CardDefaults.cardColors(containerColor = card),
+                shape = RoundedCornerShape(24.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                NativeInteractiveStreetMap(
-                    points = summary.routePoints,
-                    currentLat = summary.routePoints.last().latitude,
-                    currentLng = summary.routePoints.last().longitude,
-                    mapStyle = if (isDark) MapTileStyle.DARK else MapTileStyle.STREET,
-                    activityType = summary.activityType,
-                    modifier = Modifier.fillMaxSize()
-                )
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(210.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .border(1.dp, secondary.copy(alpha = 0.2f), RoundedCornerShape(18.dp))
+                    ) {
+                        NativeInteractiveStreetMap(
+                            points = summary.routePoints,
+                            currentLat = summary.routePoints.last().latitude,
+                            currentLng = summary.routePoints.last().longitude,
+                            mapStyle = if (isDark) MapTileStyle.DARK else MapTileStyle.STREET,
+                            replayRouteTrigger = summaryReplayTrigger,
+                            replaySpeedMultiplier = summaryReplaySpeed,
+                            activityType = summary.activityType,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf(0.2f, 0.5f, 0.6f, 0.8f, 1.0f).forEach { speed ->
+                            val selected = kotlin.math.abs(summaryReplaySpeed - speed) < 0.04f
+                            Surface(
+                                onClick = {
+                                    summaryReplaySpeed = speed
+                                    summaryReplayTrigger++
+                                },
+                                shape = RoundedCornerShape(50),
+                                color = if (selected) AstraVelocityBlue else secondary.copy(alpha = 0.12f),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = String.format(Locale.US, "%.1fx", speed),
+                                        color = if (selected) Color.White else text,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 

@@ -2,6 +2,7 @@ package com.meyastra.astrafit.data.repository
 
 import android.content.Context
 import com.meyastra.astrafit.data.database.AstraFitRoomDatabase
+import com.meyastra.astrafit.data.database.FavoriteMusicTrackEntity
 import com.meyastra.astrafit.data.database.LocationPointEntity
 import com.meyastra.astrafit.data.database.SpeedZoneEntity
 import com.meyastra.astrafit.data.database.WorkoutEntity
@@ -24,6 +25,56 @@ class WorkoutTelemetryRepository(
     constructor(context: Context) : this(AstraFitRoomDatabase.getInstance(context).workoutTelemetryDao())
 
     val allSavedWorkouts: Flow<List<WorkoutEntity>> = dao.observeAllWorkouts()
+    val favoriteMusicTracks: Flow<List<FavoriteMusicTrackEntity>> = dao.observeFavoriteTracks()
+
+    suspend fun addFavoriteMusicTrack(
+        title: String,
+        artist: String,
+        workoutCategory: String,
+        bpm: Int = 140
+    ): Long = withContext(Dispatchers.IO) {
+        dao.insertFavoriteTrack(
+            FavoriteMusicTrackEntity(
+                title = title.trim().ifBlank { "Power Track" },
+                artist = artist.trim().ifBlank { "Unknown Artist" },
+                workoutCategory = workoutCategory.trim().ifBlank { "Gym PR" },
+                bpm = bpm.coerceIn(60, 240)
+            )
+        )
+    }
+
+    suspend fun deleteFavoriteMusicTrack(trackId: Long) = withContext(Dispatchers.IO) {
+        dao.deleteFavoriteTrackById(trackId)
+    }
+
+    suspend fun seedStarterFavoriteTracksIfEmpty() = withContext(Dispatchers.IO) {
+        if (dao.countFavoriteTracks() == 0) {
+            dao.insertFavoriteTrack(
+                FavoriteMusicTrackEntity(
+                    title = "Till I Collapse",
+                    artist = "Eminem",
+                    workoutCategory = "Gym PR",
+                    bpm = 171
+                )
+            )
+            dao.insertFavoriteTrack(
+                FavoriteMusicTrackEntity(
+                    title = "Stronger",
+                    artist = "Kanye West",
+                    workoutCategory = "Running",
+                    bpm = 104
+                )
+            )
+            dao.insertFavoriteTrack(
+                FavoriteMusicTrackEntity(
+                    title = "Can't Hold Us",
+                    artist = "Macklemore & Ryan Lewis",
+                    workoutCategory = "Sprint",
+                    bpm = 146
+                )
+            )
+        }
+    }
 
     suspend fun saveWorkoutSummary(
         summary: CompletedWorkoutSummary,
