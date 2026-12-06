@@ -2,6 +2,14 @@
 
 All notable changes to **AstraFit** are documented in this file.
 
+## [2.0.0] - 2026-12-05
+### Khmer System Language (`ភាសាខ្មែរ`), 18 Themes + Custom Studio, Route Replay Speed (`0.2x–1.0x`), & Workout Music Hub
+- **Bilingual System Language (`English` / `ភាសាខ្មែរ`)**: Added instant, zero-restart in-app language switching in Profile across Navigation, Home, Live Speed Studio, Gym Logger, Map, Progress, and Settings.
+- **18 Curated Themes + Custom Theme Studio (with Collapsible Show/Hide Gallery)**: Added 10 new curated Light & Dark themes (including *Angkor Gold*, *Khmer Emerald*, *Velocity Cobalt*, *Sakura Sprint*, *Solar Citrus*, *Lavender Pulse*, *Crimson Nitro*, *Cyber Gold OLED*, *Titanium Blue*, and *Neon Magenta*) plus a **Custom Theme Builder** (12 color swatches, `#RRGGBB` hex input, and Light / Carbon Dark / True OLED Black surface modes with automatic WCAG contrast protection). Defaults to a clean **Compact 4-Theme View** with a **Show All (19) / Hide Themes** toggle and **All / Light / Dark** filter tabs.
+- **Slow-Motion & Custom Map Route Replay Speed (`0.2x – 1.0x`)**: Added route replay speed presets (`0.2x`, `0.5x`, `0.6x`, `0.8x`, `1.0x`) and a custom `0.2x–1.0x` slider on both the Map and Post-Workout Summary screens.
+- **Universal Workout Music Controller & Favourite Power Songs Tracker**: Built a zero-permission system media transport dock (`Previous`, `Play/Pause`, `Next` via Android `AudioManager`) + 1-tap external music app launcher (Spotify, YouTube Music, Apple Music, Samsung Music, etc.) and a Room-backed **Saved Workout Power Songs** database (`FavoriteMusicTrackEntity`) that plays saved PR/sprint tracks directly in your installed music app.
+- **Upgraded Gym Strength Logger**: Added live **Total Session Volume (`kg`)**, **Estimated 1RM (Epley formula)**, and 1-tap `-5kg / -2.5kg / +2.5kg / +5kg / +10kg` plate stepper chips.
+
 ## [1.6.0] - 2026-12-05
 ### Clean Athlete Home Redesign & Focused Training Pillars
 - Removed the cluttered 19-tile lifestyle grid (`Work`, `Chores`, `Finances`, `Hobbies`, `Spirituality`, etc.) from the Home screen to eliminate visual overload and restore a crisp, sports-first hierarchy.
