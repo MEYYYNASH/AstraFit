@@ -543,11 +543,15 @@ fun AstraFitAuthenticatedApp(
                                 liveSession = liveSession,
                                 speedSettings = speedSettings,
                                 savedSpeedWorkouts = savedSpeedWorkouts,
+                                recentWorkouts = workoutsList,
                                 favoriteMusicTracks = favoriteMusicTracks,
                                 gymDraftSets = gymDraftSets,
                                 onSelectActivityType = { type ->
                                     selectedActivityType = type
                                     viewModel.selectLiveActivityType(type)
+                                },
+                                onConfigureGhostPacer = { config ->
+                                    viewModel.configureGhostPacer(config)
                                 },
                                 onCycleSpeedUnit = {
                                     viewModel.cycleSpeedUnit(context)
@@ -620,6 +624,9 @@ fun AstraFitAuthenticatedApp(
                                 },
                                 onShareWorkoutGpx = { workout ->
                                     viewModel.exportWorkoutGpx(context, workout)
+                                },
+                                onConfigureGhostPacer = { config ->
+                                    viewModel.configureGhostPacer(config)
                                 },
                                 onStartGps = { hasPermission ->
                                     viewModel.startGpsWorkout(context, hasPermission)

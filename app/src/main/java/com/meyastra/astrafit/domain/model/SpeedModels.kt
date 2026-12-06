@@ -204,3 +204,49 @@ data class CompletedWorkoutSummary(
     val speedHistory: List<SpeedSamplePoint>,
     val routePoints: List<GpsCoordinatePoint>
 )
+
+enum class GhostPacerMode {
+    OFF,
+    TARGET_PACE,
+    SAVED_ROUTE
+}
+
+data class GhostPacerConfig(
+    val mode: GhostPacerMode = GhostPacerMode.OFF,
+    val targetPaceSecondsPerKm: Long = 300L, // Default 5:00 /km (12.0 km/h)
+    val savedRouteId: String? = null,
+    val savedRouteTitle: String = "",
+    val savedRoutePoints: List<GpsCoordinatePoint> = emptyList(),
+    val savedRouteDistanceKm: Double = 0.0,
+    val savedRouteDurationSeconds: Long = 0L
+) {
+    val isActive: Boolean
+        get() = mode != GhostPacerMode.OFF
+
+    val targetSpeedKmh: Double
+        get() = when (mode) {
+            GhostPacerMode.OFF -> 0.0
+            GhostPacerMode.TARGET_PACE -> if (targetPaceSecondsPerKm > 0L) {
+                (3600.0 / targetPaceSecondsPerKm.toDouble()).coerceIn(2.0, 65.0)
+            } else {
+                12.0
+            }
+            GhostPacerMode.SAVED_ROUTE -> if (savedRouteDurationSeconds > 0L && savedRouteDistanceKm > 0.0) {
+                (savedRouteDistanceKm / (savedRouteDurationSeconds / 3600.0)).coerceIn(2.0, 65.0)
+            } else {
+                12.0
+            }
+        }
+
+    fun summaryLabel(isKhmer: Boolean = false): String = when (mode) {
+        GhostPacerMode.OFF -> if (isKhmer) "បិទ Ghost" else "Ghost Off"
+        GhostPacerMode.TARGET_PACE -> {
+            val min = targetPaceSecondsPerKm / 60L
+            val sec = targetPaceSecondsPerKm % 60L
+            String.format(java.util.Locale.US, "%d:%02d /km", min, sec)
+        }
+        GhostPacerMode.SAVED_ROUTE -> savedRouteTitle.ifBlank {
+            if (isKhmer) "ផ្លូវចាស់" else "Saved Route"
+        }
+    }
+}

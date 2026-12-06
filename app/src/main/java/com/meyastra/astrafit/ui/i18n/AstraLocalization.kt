@@ -87,7 +87,7 @@ data class AstraStrings(
     val musicLogFavoriteBtn: String,
     val musicFavoriteTracksTitle: String,
     val musicNoFavoritesYet: String,
-    // Map & Route Replay Speed
+    // Map & Route Replay Speed + Ghost Pacer + Speed Heatmap
     val mapReplaySpeedLabel: String,
     val mapCustomSpeedLabel: String,
     val mapReplayTrackBtn: String,
@@ -95,6 +95,14 @@ data class AstraStrings(
     val mapRoutesBtnPrefix: String,
     val mapBackToLiveBtn: String,
     val mapRouteSummaryTitle: String,
+    val ghostPacerTitle: String,
+    val ghostPacerOff: String,
+    val ghostPacerSavedRouteChip: String,
+    val mapSpeedHeatmapLabel: String,
+    val mapZoneWalk: String,
+    val mapZoneJog: String,
+    val mapZoneRun: String,
+    val mapZoneSprint: String,
     // Progress & AI Coach
     val progressHeaderTag: String,
     val progressWeeklyAnalytics: String,
@@ -118,7 +126,11 @@ data class AstraStrings(
     val profileCheckForUpdatesBtn: String,
     val profileWeeklyGoalsCardTitle: String,
     val profileSaveGoalsBtn: String,
-    val profileSignOutBtn: String
+    val profileSignOutBtn: String,
+    val releaseNotesV230Title: String,
+    val releaseNotesV230Bullet1: String,
+    val releaseNotesV230Bullet2: String,
+    val releaseNotesV230Bullet3: String
 ) {
     fun sportDisplayName(sportId: String): String {
         return when (sportId.lowercase()) {
@@ -205,6 +217,14 @@ val EnglishAstraStrings = AstraStrings(
     mapRoutesBtnPrefix = "Routes",
     mapBackToLiveBtn = "Back to Live",
     mapRouteSummaryTitle = "ROUTE SUMMARY",
+    ghostPacerTitle = "GHOST PACER · RACE YOURSELF",
+    ghostPacerOff = "Off",
+    ghostPacerSavedRouteChip = "Saved Route",
+    mapSpeedHeatmapLabel = "SPEED HEATMAP",
+    mapZoneWalk = "Walk",
+    mapZoneJog = "Jog",
+    mapZoneRun = "Run",
+    mapZoneSprint = "Sprint",
     progressHeaderTag = "PROGRESS",
     progressWeeklyAnalytics = "Weekly Analytics",
     progressWeeklyDistGoal = "WEEKLY DISTANCE GOAL",
@@ -226,7 +246,11 @@ val EnglishAstraStrings = AstraStrings(
     profileCheckForUpdatesBtn = "Check for Updates",
     profileWeeklyGoalsCardTitle = "Weekly Goals",
     profileSaveGoalsBtn = "Save Goals",
-    profileSignOutBtn = "Sign Out"
+    profileSignOutBtn = "Sign Out",
+    releaseNotesV230Title = "What's New in AstraFit v2.3.0",
+    releaseNotesV230Bullet1 = "Ghost Pacer ('Race Yourself'): Race against your past saved GPS routes or target pace (4:30, 5:00, 6:00 /km) with live +m/-s comparison on Live Speed, Dynamic Island & dual moving map dots.",
+    releaseNotesV230Bullet2 = "4-Zone Speed Heatmap Route Polyline: Map GPS tracks automatically change color by speed zone (Blue = Walk, Green = Jog, Orange = Run, Red = Sprint).",
+    releaseNotesV230Bullet3 = "Clean Map Start Card & Dynamic Island Dock: Replay speed controls only appear when a saved route exists, with bilingual English/Khmer support."
 )
 
 val KhmerAstraStrings = AstraStrings(
@@ -298,6 +322,14 @@ val KhmerAstraStrings = AstraStrings(
     mapRoutesBtnPrefix = "ផ្លូវរក្សាទុក",
     mapBackToLiveBtn = "ត្រឡប់ទៅផ្ទាល់",
     mapRouteSummaryTitle = "សង្ខេបផ្លូវផែនទី",
+    ghostPacerTitle = "GHOST PACER · ប្រណាំងជាមួយខ្លួនឯង",
+    ghostPacerOff = "បិទ",
+    ghostPacerSavedRouteChip = "ផ្លូវចាស់",
+    mapSpeedHeatmapLabel = "ខ្សែផ្លូវប្តូរពណ៌តាមល្បឿន",
+    mapZoneWalk = "ដើរ",
+    mapZoneJog = "រត់តិចៗ",
+    mapZoneRun = "រត់លឿន",
+    mapZoneSprint = "ស្ទុះអស់ល្បឿន",
     progressHeaderTag = "វឌ្ឍនភាព",
     progressWeeklyAnalytics = "វិភាគប្រចាំសប្តាហ៍",
     progressWeeklyDistGoal = "គោលដៅចម្ងាយប្រចាំសប្តាហ៍",
@@ -319,7 +351,11 @@ val KhmerAstraStrings = AstraStrings(
     profileCheckForUpdatesBtn = "ពិនិត្យរកកំណែថ្មី",
     profileWeeklyGoalsCardTitle = "គោលដៅប្រចាំសប្តាហ៍",
     profileSaveGoalsBtn = "រក្សាទុកគោលដៅ",
-    profileSignOutBtn = "ចាកចេញពីគណនី"
+    profileSignOutBtn = "ចាកចេញពីគណនី",
+    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v2.3.0",
+    releaseNotesV230Bullet1 = "មុខងារ Ghost Pacer ('ប្រណាំងជាមួយខ្លួនឯង'): ប្រណាំងជាមួយផ្លូវ GPS ចាស់ ឬល្បឿនគោលដៅ (4:30, 5:00, 6:00 /km) ដោយបង្ហាញស្លាក +18m លឿនជាងមុន / -12s យឺតជាងមុន លើ Live Speed, Dynamic Island និងចំណុចរត់ ២ ព្រមគ្នាលើផែនទី។",
+    releaseNotesV230Bullet2 = "ខ្សែផ្លូវ GPS ប្តូរពណ៌តាមល្បឿន (Speed Heatmap): បង្ហាញពណ៌ខៀវ (ដើរ), ពណ៌បៃតង (រត់តិចៗ), ពណ៌ទឹកក្រូច (រត់លឿន), និងពណ៌ក្រហម (រត់ស្ទុះអស់ល្បឿន)។",
+    releaseNotesV230Bullet3 = "រៀបចំផ្ទាំងផែនទី និង Dynamic Island ឱ្យស្អាត៖ លាក់ប៊ូតុង Replay Speed ពេលមិនទាន់មានផ្លូវ GPS និងគាំទ្រភាសាខ្មែរពេញលេញ។"
 )
 
 fun stringsForLanguage(language: AstraLanguage): AstraStrings {

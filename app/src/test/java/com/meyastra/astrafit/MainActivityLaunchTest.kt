@@ -84,20 +84,24 @@ class MainActivityLaunchTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("workout_music_hub_card").assertExists()
 
-        // Map screen renders clean Start GPS Track card (without replay speed clutter when no route is recorded)
+        // Map screen renders Ghost Pacer selector & clean Start GPS Track card (without replay speed clutter when no route is recorded)
         composeRule.onNodeWithTag("nav_tab_map").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("map_start_gps_button").assertExists()
+        composeRule.onNodeWithTag("ghost_pacer_selector_bar").assertExists()
+        composeRule.onNodeWithTag("ghost_pacer_chip_300").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("map_replay_speed_0_5").assertDoesNotExist()
 
         composeRule.onNodeWithTag("nav_tab_progress").performClick()
         composeRule.waitForIdle()
 
-        // Profile screen renders Khmer/English language switcher and collapsible 18+Custom Theme Studio
+        // Profile screen renders Khmer/English language switcher, v2.3.0 release notes in Updates card, and collapsible 18+Custom Theme Studio
         composeRule.onNodeWithTag("nav_tab_profile").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("sign_out_button").assertDoesNotExist()
         composeRule.onNodeWithTag("profile_language_card").assertExists()
+        composeRule.onNodeWithTag("release_notes_v230_box").assertExists()
         composeRule.onNodeWithTag("language_option_km").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals(AstraLanguage.KHMER, AstraAppearancePrefs.loadLanguage(context))

@@ -91,6 +91,14 @@ import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
+import com.meyastra.astrafit.domain.model.GhostPacerConfig
+import com.meyastra.astrafit.domain.model.GhostPacerMode
+import com.meyastra.astrafit.ui.components.GhostPacerViolet
+import com.meyastra.astrafit.ui.components.HeatmapJogGreen
+import com.meyastra.astrafit.ui.components.HeatmapRunOrange
+import com.meyastra.astrafit.ui.components.HeatmapSprintRed
+import com.meyastra.astrafit.ui.components.HeatmapWalkBlue
+import com.meyastra.astrafit.ui.i18n.AstraLanguage
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -114,6 +122,7 @@ fun MapScreen(
     selectedHistoryWorkoutId: String? = null,
     onSelectHistoryWorkout: (String?) -> Unit = {},
     onShareWorkoutGpx: (WorkoutSession) -> Unit = {},
+    onConfigureGhostPacer: (GhostPacerConfig) -> Unit = {},
     onStartGps: (Boolean) -> Unit,
     onPauseGps: () -> Unit,
     onResumeGps: (Boolean) -> Unit,
@@ -172,9 +181,11 @@ fun MapScreen(
     }
 
     val strings = LocalAstraStrings.current
+    val isKhmer = strings.language == AstraLanguage.KHMER
     var mapStyle by remember(isDark) {
         mutableStateOf(if (isDark) MapTileStyle.DARK else MapTileStyle.STREET)
     }
+    var enableSpeedHeatmap by remember { mutableStateOf(true) }
     var recenterTrigger by remember { mutableIntStateOf(0) }
     var replayRouteTrigger by remember { mutableIntStateOf(0) }
     var replaySpeedMultiplier by remember { mutableFloatStateOf(0.6f) }
@@ -303,6 +314,17 @@ fun MapScreen(
                 replayRouteTrigger = replayRouteTrigger,
                 replaySpeedMultiplier = replaySpeedMultiplier,
                 activityType = activeMapActivity,
+                enableSpeedHeatmap = enableSpeedHeatmap,
+                ghostRoutePoints = if (!inspectingHistory && liveSession.ghostConfig.isActive) {
+                    liveSession.ghostConfig.savedRoutePoints
+                } else {
+                    emptyList()
+                },
+                ghostCurrentPoint = if (!inspectingHistory && liveSession.ghostConfig.isActive) {
+                    liveSession.ghostCurrentPoint
+                } else {
+                    null
+                },
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -745,9 +767,44 @@ fun MapScreen(
                         }
                     }
 
+                    // 4-Zone Speed Heatmap Legend & Toggle (visible whenever a route polyline is on the map)
+                    if (activePoints.size >= 2) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        SpeedHeatmapLegendBar(
+                            enabled = enableSpeedHeatmap,
+                            textColor = text,
+                            secondaryColor = secondary,
+                            onToggle = { enableSpeedHeatmap = !enableSpeedHeatmap }
+                        )
+                    }
+
+                    // Live Ghost Pacer Delta Banner when actively tracking with Ghost Pacer enabled
+                    if (!inspectingHistory && liveSession.trackerState != ActiveTrackerState.IDLE && liveSession.ghostConfig.isActive) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LiveGhostPacerDeltaBanner(
+                            liveSession = liveSession,
+                            isKhmer = isKhmer
+                        )
+                    }
+
+                    // Pre-Workout Ghost Pacer Selector ("Race Yourself" on Saved Route or Target Pace)
+                    if (!inspectingHistory && liveSession.trackerState == ActiveTrackerState.IDLE) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        GhostPacerSelectorBar(
+                            currentConfig = liveSession.ghostConfig,
+                            latestSavedRoute = fallbackLatestSavedWorkout,
+                            latestSavedRoutePoints = remember(fallbackLatestSavedWorkout) {
+                                RouteCodec.decodeRoute(fallbackLatestSavedWorkout?.routeSummary.orEmpty())
+                            },
+                            textColor = text,
+                            secondaryColor = secondary,
+                            onConfigureGhost = onConfigureGhostPacer
+                        )
+                    }
+
                     // Route Replay Speed Selector ONLY appears when a recorded route actually exists on the map!
                     if (canReplaySavedRoute) {
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         RouteReplaySpeedSelector(
                             speedMultiplier = replaySpeedMultiplier,
                             showCustomSlider = showCustomSpeedSlider,
@@ -1263,4 +1320,280 @@ private fun RouteReplaySpeedSelector(
         }
     }
 }
+
+@Composable
+fun SpeedHeatmapLegendBar(
+    enabled: Boolean,
+    textColor: Color,
+    secondaryColor: Color,
+    onToggle: () -> Unit
+) {
+    val palette = LocalAstraPalette.current
+    val strings = LocalAstraStrings.current
+
+    Surface(
+        onClick = onToggle,
+        shape = RoundedCornerShape(16.dp),
+        color = palette.surfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("map_speed_heatmap_legend")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HeatmapZoneLegendChip(color = HeatmapWalkBlue, label = strings.mapZoneWalk, textColor = textColor)
+                HeatmapZoneLegendChip(color = HeatmapJogGreen, label = strings.mapZoneJog, textColor = textColor)
+                HeatmapZoneLegendChip(color = HeatmapRunOrange, label = strings.mapZoneRun, textColor = textColor)
+                HeatmapZoneLegendChip(color = HeatmapSprintRed, label = strings.mapZoneSprint, textColor = textColor)
+            }
+
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = if (enabled) palette.accent else secondaryColor.copy(alpha = 0.16f)
+            ) {
+                Text(
+                    text = if (enabled) "Heatmap ON" else "Solid",
+                    color = if (enabled) palette.onAccent else textColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeatmapZoneLegendChip(
+    color: Color,
+    label: String,
+    textColor: Color
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = label,
+            color = textColor,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+fun GhostPacerSelectorBar(
+    currentConfig: GhostPacerConfig,
+    latestSavedRoute: WorkoutSession?,
+    latestSavedRoutePoints: List<com.meyastra.astrafit.data.models.GpsCoordinatePoint>,
+    textColor: Color,
+    secondaryColor: Color,
+    onConfigureGhost: (GhostPacerConfig) -> Unit
+) {
+    val strings = LocalAstraStrings.current
+    val isKhmer = strings.language == AstraLanguage.KHMER
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("ghost_pacer_selector_bar")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(GhostPacerViolet)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = strings.ghostPacerTitle,
+                    color = secondaryColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+            }
+
+            if (currentConfig.isActive) {
+                Text(
+                    text = currentConfig.summaryLabel(isKhmer),
+                    color = GhostPacerViolet,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            // 1. OFF Chip
+            val isOff = !currentConfig.isActive
+            GhostModeChip(
+                label = strings.ghostPacerOff,
+                selected = isOff,
+                textColor = textColor,
+                tag = "ghost_pacer_chip_off",
+                modifier = Modifier.weight(0.8f),
+                onClick = {
+                    onConfigureGhost(GhostPacerConfig(mode = GhostPacerMode.OFF))
+                }
+            )
+
+            // 2. Race Saved Route Chip (when a saved route with >= 2 points exists)
+            if (latestSavedRoute != null && latestSavedRoutePoints.size >= 2) {
+                val isSavedSelected = currentConfig.mode == GhostPacerMode.SAVED_ROUTE
+                GhostModeChip(
+                    label = strings.ghostPacerSavedRouteChip,
+                    selected = isSavedSelected,
+                    textColor = textColor,
+                    tag = "ghost_pacer_chip_saved_route",
+                    modifier = Modifier.weight(1.25f),
+                    onClick = {
+                        onConfigureGhost(
+                            GhostPacerConfig(
+                                mode = GhostPacerMode.SAVED_ROUTE,
+                                savedRouteId = latestSavedRoute.id,
+                                savedRouteTitle = latestSavedRoute.title.ifBlank { "Saved Route" },
+                                savedRoutePoints = latestSavedRoutePoints,
+                                savedRouteDistanceKm = latestSavedRoute.distanceKm.coerceAtLeast(0.2),
+                                savedRouteDurationSeconds = (latestSavedRoute.durationMinutes * 60L).coerceAtLeast(60L)
+                            )
+                        )
+                    }
+                )
+            }
+
+            // 3. Target Pace Presets: 4:30 /km (270s), 5:00 /km (300s), 6:00 /km (360s)
+            listOf(
+                270L to "4:30/km",
+                300L to "5:00/km",
+                360L to "6:00/km"
+            ).forEach { (paceSec, label) ->
+                val isSelected = currentConfig.mode == GhostPacerMode.TARGET_PACE &&
+                    currentConfig.targetPaceSecondsPerKm == paceSec
+                GhostModeChip(
+                    label = label,
+                    selected = isSelected,
+                    textColor = textColor,
+                    tag = "ghost_pacer_chip_${paceSec}",
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        onConfigureGhost(
+                            GhostPacerConfig(
+                                mode = GhostPacerMode.TARGET_PACE,
+                                targetPaceSecondsPerKm = paceSec
+                            )
+                        )
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GhostModeChip(
+    label: String,
+    selected: Boolean,
+    textColor: Color,
+    tag: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val palette = LocalAstraPalette.current
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = if (selected) GhostPacerViolet else palette.surfaceVariant,
+        modifier = modifier.testTag(tag)
+    ) {
+        Box(
+            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                color = if (selected) Color.White else textColor,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+fun LiveGhostPacerDeltaBanner(
+    liveSession: LiveGpsSessionState,
+    isKhmer: Boolean
+) {
+    val isAhead = liveSession.ghostDeltaMeters >= 0
+    val deltaColor = if (isAhead) Color(0xFF22C55E) else Color(0xFFF59E0B)
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = deltaColor.copy(alpha = 0.14f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("live_ghost_pacer_delta_banner")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(GhostPacerViolet)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "GHOST · ${liveSession.ghostConfig.summaryLabel(isKhmer)}",
+                    color = GhostPacerViolet,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+
+            Text(
+                text = liveSession.formattedGhostDelta(isKhmer),
+                color = deltaColor,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.testTag("live_ghost_pacer_delta_value")
+            )
+        }
+    }
+}
+
 

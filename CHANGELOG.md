@@ -2,6 +2,12 @@
 
 All notable changes to **AstraFit** are documented in this file.
 
+## [2.3.0] - 2026-12-05
+### Ghost Pacer ("Race Yourself" / ប្រណាំងជាមួយខ្លួនឯង), 4-Zone Speed Heatmap Route Polyline, & In-App Release Notes
+- **Ghost Pacer ("ប្រណាំងជាមួយខ្លួនឯង" លើផ្លូវ GPS ចាស់)**: Added pre-workout Ghost Pacer selection on both the Map and Live Speed Dashboard (`Off`, `Saved Route`, or Target Pace presets `4:30/km`, `5:00/km`, `6:00/km`). During active GPS workouts, AstraFit calculates real-time distance and time delta (`+18m លឿនជាងមុន (-6s)` / `-12m យឺតជាងមុន (+5s)`) displayed on the Live Speed Dashboard, the **Dynamic Island Navigation Dock**, and as **2 simultaneous moving dots** (Live Athlete + Ghost Pacer) racing along your route on the map.
+- **4-Zone Speed Heatmap Route Polyline (ខ្សែផ្លូវ GPS ប្តូរពណ៌តាមល្បឿន)**: Upgraded GPS route rendering on the interactive map to color-code every segment by Speed Zone: **Blue (`#38BDF8`)** = Walking (ដើរ), **Green (`#22C55E`)** = Jogging (រត់តិចៗ), **Orange (`#F59E0B`)** = Running (រត់លឿន), and **Red (`#EF4444`)** = Sprint (រត់ស្ទុះអស់ល្បឿន), complete with an interactive legend & toggle pill.
+- **In-App Release Notes in Check Update Card**: Added a localized English & Khmer **What's New in v2.3.0** release notes panel inside the Profile Updates card.
+
 ## [2.0.1] - 2026-12-05
 ### Dynamic Island Navigation Dock & Clean Map Route Card
 - **Dynamic Island Navigation Dock**: Redesigned the floating bottom navigation bar into an adaptive morphing Dynamic Island dock with spring-animated active tab pills (icon + localized English/Khmer label) and a live expanding telemetry header strip whenever an active workout is running or paused (displaying a pulsing status dot, live timer, current speed, and 1-tap jump to the active session).

@@ -1081,6 +1081,12 @@ private fun DarkUpdatesCard(
                         fontSize = 12.sp
                     )
                     Spacer(modifier = Modifier.height(12.dp))
+                    BuiltInV230ReleaseNotesBox(
+                        accentColor = darkAccent,
+                        cardInnerSurface = cardInnerSurface,
+                        primaryWhite = primaryWhite
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
                     CheckUpdatesActionButton(
                         isChecking = false,
                         onClick = onCheckForUpdate
@@ -1095,6 +1101,12 @@ private fun DarkUpdatesCard(
                         fontSize = 12.sp
                     )
                     Spacer(modifier = Modifier.height(12.dp))
+                    BuiltInV230ReleaseNotesBox(
+                        accentColor = darkAccent,
+                        cardInnerSurface = cardInnerSurface,
+                        primaryWhite = primaryWhite
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
                     CheckUpdatesActionButton(
                         isChecking = false,
                         onClick = onCheckForUpdate
@@ -1102,6 +1114,12 @@ private fun DarkUpdatesCard(
                 }
 
                 is UpdateCheckResult.Checking -> {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    BuiltInV230ReleaseNotesBox(
+                        accentColor = darkAccent,
+                        cardInnerSurface = cardInnerSurface,
+                        primaryWhite = primaryWhite
+                    )
                     Spacer(modifier = Modifier.height(14.dp))
                     CheckUpdatesActionButton(
                         isChecking = true,
@@ -1110,10 +1128,89 @@ private fun DarkUpdatesCard(
                 }
 
                 is UpdateCheckResult.Idle -> {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    BuiltInV230ReleaseNotesBox(
+                        accentColor = darkAccent,
+                        cardInnerSurface = cardInnerSurface,
+                        primaryWhite = primaryWhite
+                    )
                     Spacer(modifier = Modifier.height(14.dp))
                     CheckUpdatesActionButton(
                         isChecking = false,
                         onClick = onCheckForUpdate
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BuiltInV230ReleaseNotesBox(
+    accentColor: Color,
+    cardInnerSurface: Color,
+    primaryWhite: Color
+) {
+    val strings = LocalAstraStrings.current
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = cardInnerSurface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("release_notes_v230_box")
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = strings.releaseNotesV230Title,
+                    color = accentColor,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = accentColor.copy(alpha = 0.18f)
+                ) {
+                    Text(
+                        text = "v2.3.0",
+                        color = accentColor,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            listOf(
+                strings.releaseNotesV230Bullet1,
+                strings.releaseNotesV230Bullet2,
+                strings.releaseNotesV230Bullet3
+            ).forEach { note ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 6.dp)
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(accentColor)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = note,
+                        color = primaryWhite.copy(alpha = 0.88f),
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp
                     )
                 }
             }

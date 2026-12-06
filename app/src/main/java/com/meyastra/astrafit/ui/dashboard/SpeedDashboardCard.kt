@@ -68,16 +68,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meyastra.astrafit.data.database.WorkoutEntity
+import com.meyastra.astrafit.data.models.WorkoutSession
 import com.meyastra.astrafit.domain.calculator.SpeedCalculator
+import com.meyastra.astrafit.domain.model.GhostPacerConfig
 import com.meyastra.astrafit.domain.model.GpsSignalStatus
 import com.meyastra.astrafit.domain.model.SpeedSettings
 import com.meyastra.astrafit.domain.model.SpeedUnit
+import com.meyastra.astrafit.tracking.RouteCodec
 import com.meyastra.astrafit.ui.components.AstraVelocityBlue
 import com.meyastra.astrafit.ui.components.LivePulseDot
 import com.meyastra.astrafit.ui.components.LiveSpeedGraphCard
 import com.meyastra.astrafit.ui.components.MapTileStyle
 import com.meyastra.astrafit.ui.components.NativeInteractiveStreetMap
 import com.meyastra.astrafit.ui.components.SpeedZoneDistributionCard
+import com.meyastra.astrafit.ui.i18n.AstraLanguage
+import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
+import com.meyastra.astrafit.ui.screens.GhostPacerSelectorBar
+import com.meyastra.astrafit.ui.screens.LiveGhostPacerDeltaBanner
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
@@ -327,6 +334,8 @@ fun AdvancedLiveSpeedDashboard(
     card: Color,
     text: Color,
     secondary: Color,
+    recentWorkouts: List<WorkoutSession> = emptyList(),
+    onConfigureGhostPacer: (GhostPacerConfig) -> Unit = {},
     onCycleSpeedUnit: () -> Unit,
     onStartClick: () -> Unit,
     onPauseClick: () -> Unit,
@@ -337,7 +346,15 @@ fun AdvancedLiveSpeedDashboard(
 ) {
     val context = LocalContext.current
     val palette = LocalAstraPalette.current
+    val strings = LocalAstraStrings.current
+    val isKhmer = strings.language == AstraLanguage.KHMER
     var showDiscardDialog by remember { mutableStateOf(false) }
+    val latestSavedRoute = remember(recentWorkouts) {
+        recentWorkouts.firstOrNull { it.routeSummary.isNotBlank() }
+    }
+    val latestSavedRoutePoints = remember(latestSavedRoute) {
+        RouteCodec.decodeRoute(latestSavedRoute?.routeSummary.orEmpty())
+    }
 
     // Keep screen always on during active workout if enabled in settings
     val keepOn = speedSettings.keepScreenOn && liveSession.trackerState != ActiveTrackerState.IDLE
@@ -534,7 +551,15 @@ fun AdvancedLiveSpeedDashboard(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                if (liveSession.trackerState != ActiveTrackerState.IDLE && liveSession.ghostConfig.isActive) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    LiveGhostPacerDeltaBanner(
+                        liveSession = liveSession,
+                        isKhmer = isKhmer
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // Max Speed | Avg Speed | Current Pace
                 Row(
@@ -600,7 +625,20 @@ fun AdvancedLiveSpeedDashboard(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Pre-workout Ghost Pacer Selector on Speed Dashboard when IDLE
+                if (liveSession.trackerState == ActiveTrackerState.IDLE) {
+                    GhostPacerSelectorBar(
+                        currentConfig = liveSession.ghostConfig,
+                        latestSavedRoute = latestSavedRoute,
+                        latestSavedRoutePoints = latestSavedRoutePoints,
+                        textColor = text,
+                        secondaryColor = secondary,
+                        onConfigureGhost = onConfigureGhostPacer
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
 
                 // Workout Control Buttons
                 when (liveSession.trackerState) {
@@ -766,6 +804,9 @@ fun AdvancedLiveSpeedDashboard(
                 currentLng = liveSession.lastKnownLng,
                 mapStyle = if (palette.isDark) MapTileStyle.DARK else MapTileStyle.STREET,
                 activityType = activityType,
+                enableSpeedHeatmap = true,
+                ghostRoutePoints = if (liveSession.ghostConfig.isActive) liveSession.ghostConfig.savedRoutePoints else emptyList(),
+                ghostCurrentPoint = if (liveSession.ghostConfig.isActive) liveSession.ghostCurrentPoint else null,
                 modifier = Modifier.fillMaxSize()
             )
             Surface(

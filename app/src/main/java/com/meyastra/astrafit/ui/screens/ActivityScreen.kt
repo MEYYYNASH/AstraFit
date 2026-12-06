@@ -95,9 +95,11 @@ fun ActivityScreen(
     liveSession: LiveGpsSessionState,
     speedSettings: SpeedSettings = SpeedSettings(),
     savedSpeedWorkouts: List<WorkoutEntity> = emptyList(),
+    recentWorkouts: List<com.meyastra.astrafit.data.models.WorkoutSession> = emptyList(),
     favoriteMusicTracks: List<FavoriteMusicTrackEntity> = emptyList(),
     gymDraftSets: List<GymExerciseSet>,
     onSelectActivityType: (String) -> Unit,
+    onConfigureGhostPacer: (com.meyastra.astrafit.domain.model.GhostPacerConfig) -> Unit = {},
     onCycleSpeedUnit: () -> Unit = {},
     onOpenSpeedSettings: () -> Unit = {},
     onOpenSavedSummary: (Long) -> Unit = {},
@@ -240,6 +242,8 @@ fun ActivityScreen(
                             card = card,
                             text = text,
                             secondary = secondary,
+                            recentWorkouts = recentWorkouts,
+                            onConfigureGhostPacer = onConfigureGhostPacer,
                             onCycleSpeedUnit = onCycleSpeedUnit,
                             onStartClick = {
                                 val needsExtraPerms = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&

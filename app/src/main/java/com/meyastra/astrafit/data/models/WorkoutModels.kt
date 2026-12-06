@@ -61,7 +61,8 @@ data class GymExerciseSet(
 data class GpsCoordinatePoint(
     val latitude: Double,
     val longitude: Double,
-    val timestampMs: Long = System.currentTimeMillis()
+    val timestampMs: Long = System.currentTimeMillis(),
+    val speedKmh: Double = 0.0
 )
 
 object DefaultCategoriesCatalog {

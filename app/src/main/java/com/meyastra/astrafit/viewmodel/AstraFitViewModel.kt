@@ -492,6 +492,10 @@ class AstraFitViewModel(
         WorkoutTrackingEngine.toggleAutoPause(enabled)
     }
 
+    fun configureGhostPacer(config: com.meyastra.astrafit.domain.model.GhostPacerConfig) {
+        WorkoutTrackingEngine.configureGhostPacer(config)
+    }
+
     fun selectHistoryWorkoutForMap(workoutId: String?) {
         _selectedHistoryWorkoutId.value = workoutId
     }

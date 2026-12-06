@@ -6,6 +6,8 @@ import com.meyastra.astrafit.analytics.zones.SpeedZoneAnalyzer
 import com.meyastra.astrafit.data.models.GpsCoordinatePoint
 import com.meyastra.astrafit.domain.calculator.SpeedCalculator
 import com.meyastra.astrafit.domain.model.CompletedWorkoutSummary
+import com.meyastra.astrafit.domain.model.GhostPacerConfig
+import com.meyastra.astrafit.domain.model.GhostPacerMode
 import com.meyastra.astrafit.domain.model.GpsSignalStatus
 import com.meyastra.astrafit.domain.model.KilometerSplit
 import com.meyastra.astrafit.domain.model.PaceUnit
@@ -22,6 +24,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 enum class ActiveTrackerState {
@@ -68,7 +72,12 @@ data class LiveGpsSessionState(
     val lastKnownLat: Double? = null,
     val lastKnownLng: Double? = null,
     val routePoints: List<GpsCoordinatePoint> = emptyList(),
-    val locationStatusMessage: String = "Waiting for GPS signal"
+    val locationStatusMessage: String = "Waiting for GPS signal",
+    val ghostConfig: GhostPacerConfig = GhostPacerConfig(),
+    val ghostDistanceKm: Double = 0.0,
+    val ghostDeltaMeters: Int = 0,
+    val ghostDeltaSeconds: Int = 0,
+    val ghostCurrentPoint: GpsCoordinatePoint? = null
 ) {
     val averageSpeedKmh: Double
         get() = SpeedCalculator.calculateAverageSpeedKmh(distanceKm, elapsedSeconds)
@@ -97,6 +106,31 @@ data class LiveGpsSessionState(
 
     val formattedDuration: String
         get() = SpeedCalculator.formatDuration(elapsedSeconds)
+
+    fun formattedGhostDelta(isKhmer: Boolean): String {
+        return if (ghostDeltaMeters >= 0) {
+            if (isKhmer) {
+                String.format(Locale.US, "+%dm លឿនជាងមុន (%+ds)", ghostDeltaMeters, ghostDeltaSeconds)
+            } else {
+                String.format(Locale.US, "+%dm ahead (%+ds)", ghostDeltaMeters, ghostDeltaSeconds)
+            }
+        } else {
+            val secBehind = abs(ghostDeltaSeconds)
+            if (isKhmer) {
+                String.format(Locale.US, "%dm យឺតជាងមុន (+%ds)", ghostDeltaMeters, secBehind)
+            } else {
+                String.format(Locale.US, "%dm behind (+%ds)", ghostDeltaMeters, secBehind)
+            }
+        }
+    }
+
+    fun formattedGhostShortBadge(isKhmer: Boolean): String {
+        return if (ghostDeltaMeters >= 0) {
+            if (isKhmer) "+${ghostDeltaMeters}m លឿន" else "+${ghostDeltaMeters}m"
+        } else {
+            if (isKhmer) "${ghostDeltaMeters}m យឺត" else "${ghostDeltaMeters}m"
+        }
+    }
 }
 
 interface WorkoutVoiceCallback {
@@ -165,6 +199,25 @@ object WorkoutTrackingEngine {
         _sessionState.value = _sessionState.value.copy(
             autoPauseEnabled = enabled,
             isAutoPaused = if (!enabled) false else _sessionState.value.isAutoPaused
+        )
+    }
+
+    fun configureGhostPacer(config: GhostPacerConfig) {
+        val current = _sessionState.value
+        val ghostSnapshot = computeGhostSnapshot(
+            elapsedSeconds = current.elapsedSeconds,
+            actualDistanceKm = current.distanceKm,
+            liveRoutePoints = current.routePoints,
+            lastKnownLat = current.lastKnownLat,
+            lastKnownLng = current.lastKnownLng,
+            config = config
+        )
+        _sessionState.value = current.copy(
+            ghostConfig = config,
+            ghostDistanceKm = ghostSnapshot.distanceKm,
+            ghostDeltaMeters = ghostSnapshot.deltaMeters,
+            ghostDeltaSeconds = ghostSnapshot.deltaSeconds,
+            ghostCurrentPoint = ghostSnapshot.currentPoint
         )
     }
 
@@ -356,6 +409,14 @@ object WorkoutTrackingEngine {
         )
 
         val decayedSpeed = if (signalStatus == GpsSignalStatus.SIGNAL_LOST) 0.0 else state.currentSpeedKmh
+        val ghostSnap = computeGhostSnapshot(
+            elapsedSeconds = newActiveSeconds,
+            actualDistanceKm = state.distanceKm,
+            liveRoutePoints = state.routePoints,
+            lastKnownLat = state.lastKnownLat,
+            lastKnownLng = state.lastKnownLng,
+            config = state.ghostConfig
+        )
 
         _sessionState.value = state.copy(
             elapsedSeconds = newActiveSeconds,
@@ -365,6 +426,10 @@ object WorkoutTrackingEngine {
             gpsSignalStatus = signalStatus,
             currentSpeedZone = currentZone,
             zoneBreakdown = zoneAnalyzer.snapshot(),
+            ghostDistanceKm = ghostSnap.distanceKm,
+            ghostDeltaMeters = ghostSnap.deltaMeters,
+            ghostDeltaSeconds = ghostSnap.deltaSeconds,
+            ghostCurrentPoint = ghostSnap.currentPoint,
             locationStatusMessage = if (signalStatus == GpsSignalStatus.SIGNAL_LOST) {
                 "GPS signal lost · Waiting for satellites"
             } else {
@@ -529,7 +594,12 @@ object WorkoutTrackingEngine {
                     timestampMs = filtered.timestampMs
                 )
             )
-            current.routePoints + GpsCoordinatePoint(filtered.latitude, filtered.longitude)
+            current.routePoints + GpsCoordinatePoint(
+                latitude = filtered.latitude,
+                longitude = filtered.longitude,
+                timestampMs = filtered.timestampMs,
+                speedKmh = filtered.smoothedSpeedKmh
+            )
         } else {
             current.routePoints
         }
@@ -541,6 +611,14 @@ object WorkoutTrackingEngine {
         }
 
         val updatedMaxSpeed = maxOf(current.maxSpeedKmh, filtered.confirmedMaxCandidateKmh)
+        val ghostSnap = computeGhostSnapshot(
+            elapsedSeconds = current.elapsedSeconds,
+            actualDistanceKm = updatedDistKm,
+            liveRoutePoints = updatedPoints,
+            lastKnownLat = filtered.latitude,
+            lastKnownLng = filtered.longitude,
+            config = current.ghostConfig
+        )
 
         _sessionState.value = current.copy(
             distanceKm = updatedDistKm,
@@ -566,6 +644,10 @@ object WorkoutTrackingEngine {
             lastKnownLat = filtered.latitude,
             lastKnownLng = filtered.longitude,
             routePoints = updatedPoints,
+            ghostDistanceKm = ghostSnap.distanceKm,
+            ghostDeltaMeters = ghostSnap.deltaMeters,
+            ghostDeltaSeconds = ghostSnap.deltaSeconds,
+            ghostCurrentPoint = ghostSnap.currentPoint,
             locationStatusMessage = String.format(
                 Locale.US,
                 "%s (±%dm) · %d pts",
@@ -659,12 +741,15 @@ object WorkoutTrackingEngine {
         accumulatedHardwareSteps = 0L
         stationarySeconds = 0
         previousZone = null
+        val preservedGhostConfig = _sessionState.value.ghostConfig
         _sessionState.value = LiveGpsSessionState(
             activityType = keepActivity,
             autoPauseEnabled = _settings.value.autoPauseEnabled,
             lastKnownLat = keepLat,
             lastKnownLng = keepLng,
             gpsAccuracyMeters = keepAccuracy,
+            ghostConfig = preservedGhostConfig,
+            ghostCurrentPoint = preservedGhostConfig.savedRoutePoints.firstOrNull(),
             gpsSignalStatus = if (keepActivity.equals("Gym", ignoreCase = true)) {
                 GpsSignalStatus.INDOOR_MODE
             } else if (keepAccuracy != null) {
@@ -673,6 +758,105 @@ object WorkoutTrackingEngine {
                 GpsSignalStatus.WAITING
             }
         )
+    }
+
+    private data class GhostRuntimeSnapshot(
+        val distanceKm: Double,
+        val deltaMeters: Int,
+        val deltaSeconds: Int,
+        val currentPoint: GpsCoordinatePoint?
+    )
+
+    private fun computeGhostSnapshot(
+        elapsedSeconds: Long,
+        actualDistanceKm: Double,
+        liveRoutePoints: List<GpsCoordinatePoint>,
+        lastKnownLat: Double?,
+        lastKnownLng: Double?,
+        config: GhostPacerConfig
+    ): GhostRuntimeSnapshot {
+        if (!config.isActive) {
+            return GhostRuntimeSnapshot(0.0, 0, 0, null)
+        }
+        val ghostSpeedKmh = config.targetSpeedKmh.coerceIn(2.0, 65.0)
+        val ghostDistKm = (elapsedSeconds / 3600.0) * ghostSpeedKmh
+        val deltaMeters = ((actualDistanceKm - ghostDistKm) * 1000.0).roundToInt()
+        val ghostSpeedMps = (ghostSpeedKmh / 3.6).coerceAtLeast(0.5)
+        val deltaSeconds = (-deltaMeters / ghostSpeedMps).roundToInt()
+
+        val refRoute = if (config.savedRoutePoints.size >= 2) {
+            config.savedRoutePoints
+        } else {
+            liveRoutePoints
+        }
+
+        val ghostPoint: GpsCoordinatePoint? = when {
+            refRoute.size >= 2 -> interpolatePointAlongRoute(refRoute, ghostDistKm)
+            refRoute.size == 1 -> refRoute.first()
+            lastKnownLat != null && lastKnownLng != null -> {
+                // Project Ghost slightly along a northbound heading when starting before route points accumulate
+                val latOffset = (ghostDistKm / 111.32)
+                GpsCoordinatePoint(
+                    latitude = lastKnownLat + latOffset,
+                    longitude = lastKnownLng,
+                    speedKmh = ghostSpeedKmh
+                )
+            }
+            else -> null
+        }
+
+        return GhostRuntimeSnapshot(
+            distanceKm = ghostDistKm,
+            deltaMeters = deltaMeters,
+            deltaSeconds = deltaSeconds,
+            currentPoint = ghostPoint
+        )
+    }
+
+    private fun interpolatePointAlongRoute(
+        points: List<GpsCoordinatePoint>,
+        targetDistanceKm: Double
+    ): GpsCoordinatePoint {
+        if (points.isEmpty()) return GpsCoordinatePoint(0.0, 0.0)
+        if (points.size == 1 || targetDistanceKm <= 0.0) return points.first()
+
+        // Compute total route length
+        val segmentLengths = DoubleArray(points.size - 1)
+        var totalRouteKm = 0.0
+        for (i in 0 until points.size - 1) {
+            val d = haversineKm(
+                points[i].latitude, points[i].longitude,
+                points[i + 1].latitude, points[i + 1].longitude
+            ).coerceAtLeast(0.0001)
+            segmentLengths[i] = d
+            totalRouteKm += d
+        }
+
+        if (totalRouteKm <= 0.0002) return points.last()
+
+        // Loop or clamp along the reference route
+        val effectiveDistKm = if (targetDistanceKm <= totalRouteKm) {
+            targetDistanceKm
+        } else {
+            targetDistanceKm % totalRouteKm
+        }
+
+        var accumulated = 0.0
+        for (i in segmentLengths.indices) {
+            val segLen = segmentLengths[i]
+            if (accumulated + segLen >= effectiveDistKm) {
+                val frac = ((effectiveDistKm - accumulated) / segLen).coerceIn(0.0, 1.0)
+                val p0 = points[i]
+                val p1 = points[i + 1]
+                return GpsCoordinatePoint(
+                    latitude = p0.latitude + (p1.latitude - p0.latitude) * frac,
+                    longitude = p0.longitude + (p1.longitude - p0.longitude) * frac,
+                    speedKmh = p1.speedKmh
+                )
+            }
+            accumulated += segLen
+        }
+        return points.last()
     }
 
     fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

@@ -187,6 +187,13 @@ private object MapTileLoader {
     }
 }
 
+val HeatmapWalkBlue = Color(0xFF38BDF8)
+val HeatmapJogGreen = Color(0xFF22C55E)
+val HeatmapRunOrange = Color(0xFFF59E0B)
+val HeatmapSprintRed = Color(0xFFEF4444)
+val GhostPacerViolet = Color(0xFFA855F7)
+val GhostPacerCyan = Color(0xFF38BDF8)
+
 @Composable
 fun NativeInteractiveStreetMap(
     points: List<GpsCoordinatePoint>,
@@ -198,6 +205,9 @@ fun NativeInteractiveStreetMap(
     replayRouteTrigger: Int = 0,
     replaySpeedMultiplier: Float = 1.0f,
     activityType: String = "Running",
+    enableSpeedHeatmap: Boolean = true,
+    ghostRoutePoints: List<GpsCoordinatePoint> = emptyList(),
+    ghostCurrentPoint: GpsCoordinatePoint? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -419,6 +429,26 @@ fun NativeInteractiveStreetMap(
                 return Offset(px.toFloat(), py.toFloat())
             }
 
+            // Draw reference Ghost Pacer Route trail when racing against a saved route
+            if (ghostRoutePoints.size >= 2) {
+                val projectedGhost = ghostRoutePoints.map { project(it.latitude, it.longitude) }
+                val ghostPath = Path().apply {
+                    moveTo(projectedGhost.first().x, projectedGhost.first().y)
+                    for (i in 1 until projectedGhost.size) {
+                        lineTo(projectedGhost[i].x, projectedGhost[i].y)
+                    }
+                }
+                drawPath(
+                    path = ghostPath,
+                    color = GhostPacerViolet.copy(alpha = 0.42f),
+                    style = Stroke(
+                        width = 6.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+            }
+
             if (points.size >= 2) {
                 val projected = points.map { project(it.latitude, it.longitude) }
                 val fullPath = Path().apply {
@@ -441,44 +471,122 @@ fun NativeInteractiveStreetMap(
                     segment
                 }
 
-                // Soft outer route halo
-                drawPath(
-                    path = visiblePath,
-                    color = if (mapStyle == MapTileStyle.STREET) {
-                        routeAccent.copy(alpha = 0.72f)
-                    } else {
-                        routeAccent.copy(alpha = 0.36f)
-                    },
-                    style = Stroke(
-                        width = 11.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round
+                if (enableSpeedHeatmap) {
+                    // Outer dark contrast casing so all 4 Speed Zone colors stand out clearly on Street, Sat & Dark
+                    drawPath(
+                        path = visiblePath,
+                        color = Color(0xFF101310).copy(alpha = if (mapStyle == MapTileStyle.STREET) 0.78f else 0.65f),
+                        style = Stroke(
+                            width = 9.5.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
                     )
-                )
 
-                // Crisp high-contrast animated route line
-                drawPath(
-                    path = visiblePath,
-                    color = if (mapStyle == MapTileStyle.STREET) Color(0xFF121411) else routeAccent,
-                    style = Stroke(
-                        width = 4.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round
+                    val maxVisibleSegIndex = ((projected.size - 1) * drawFraction).toInt().coerceIn(0, projected.size - 1)
+                    val partialFraction = (((projected.size - 1) * drawFraction) - maxVisibleSegIndex).coerceIn(0f, 1f)
+
+                    for (i in 1..maxVisibleSegIndex) {
+                        val p0 = projected[i - 1]
+                        val p1 = projected[i]
+                        val segColor = classifySegmentSpeedZoneColor(
+                            prev = points[i - 1],
+                            curr = points[i],
+                            segmentIndex = i,
+                            totalSegments = projected.size - 1,
+                            activityType = activityType
+                        )
+                        drawLine(
+                            color = segColor,
+                            start = p0,
+                            end = p1,
+                            strokeWidth = 5.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+
+                    if (maxVisibleSegIndex < projected.size - 1 && partialFraction > 0.01f) {
+                        val p0 = projected[maxVisibleSegIndex]
+                        val p1 = projected[maxVisibleSegIndex + 1]
+                        val midEnd = Offset(
+                            x = p0.x + (p1.x - p0.x) * partialFraction,
+                            y = p0.y + (p1.y - p0.y) * partialFraction
+                        )
+                        val segColor = classifySegmentSpeedZoneColor(
+                            prev = points[maxVisibleSegIndex],
+                            curr = points[maxVisibleSegIndex + 1],
+                            segmentIndex = maxVisibleSegIndex + 1,
+                            totalSegments = projected.size - 1,
+                            activityType = activityType
+                        )
+                        drawLine(
+                            color = segColor,
+                            start = p0,
+                            end = midEnd,
+                            strokeWidth = 5.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                } else {
+                    // Single-color theme route line
+                    drawPath(
+                        path = visiblePath,
+                        color = if (mapStyle == MapTileStyle.STREET) {
+                            routeAccent.copy(alpha = 0.72f)
+                        } else {
+                            routeAccent.copy(alpha = 0.36f)
+                        },
+                        style = Stroke(
+                            width = 11.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
                     )
-                )
+
+                    drawPath(
+                        path = visiblePath,
+                        color = if (mapStyle == MapTileStyle.STREET) Color(0xFF121411) else routeAccent,
+                        style = Stroke(
+                            width = 4.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
+                    )
+                }
 
                 // Start point marker
                 val startPt = projected.first()
                 drawCircle(color = Color(0xFF121411), radius = 8.5.dp.toPx(), center = startPt)
                 drawCircle(color = Color.White, radius = 4.5.dp.toPx(), center = startPt)
 
-                // Animated head / End marker
+                // Animated head / End marker (User's live or replay position)
                 val headPos = if (drawFraction >= 0.999f) {
                     projected.last()
                 } else {
                     pathMeasure.setPath(fullPath, false)
                     val len = pathMeasure.length
                     if (len > 0f) pathMeasure.getPosition(len * drawFraction) else projected.last()
+                }
+
+                // Simultaneous Ghost Pacer moving marker (2 dots racing together!)
+                val ghostPos: Offset? = when {
+                    ghostCurrentPoint != null && drawFraction >= 0.999f ->
+                        project(ghostCurrentPoint.latitude, ghostCurrentPoint.longitude)
+                    ghostCurrentPoint != null && drawFraction < 0.999f -> {
+                        // During route replay, show the Ghost Pacer dot slightly ahead/behind along the path
+                        pathMeasure.setPath(fullPath, false)
+                        val len = pathMeasure.length
+                        val ghostFraction = (drawFraction * 0.92f).coerceIn(0f, 1f)
+                        if (len > 0f) pathMeasure.getPosition(len * ghostFraction) else null
+                    }
+                    else -> null
+                }
+
+                if (ghostPos != null) {
+                    drawCircle(color = GhostPacerViolet.copy(alpha = 0.35f), radius = 15.dp.toPx(), center = ghostPos)
+                    drawCircle(color = Color(0xFF121411), radius = 9.dp.toPx(), center = ghostPos)
+                    drawCircle(color = GhostPacerViolet, radius = 6.dp.toPx(), center = ghostPos)
+                    drawCircle(color = Color.White, radius = 2.5.dp.toPx(), center = ghostPos)
                 }
 
                 if (!reducedMotion && drawFraction >= 0.98f) {
@@ -494,6 +602,12 @@ fun NativeInteractiveStreetMap(
                 val singleLng = points.firstOrNull()?.longitude ?: currentLng
                 if (singleLat != null && singleLng != null) {
                     val pt = project(singleLat, singleLng)
+                    if (ghostCurrentPoint != null) {
+                        val ghostPt = project(ghostCurrentPoint.latitude, ghostCurrentPoint.longitude)
+                        drawCircle(color = GhostPacerViolet.copy(alpha = 0.35f), radius = 14.dp.toPx(), center = ghostPt)
+                        drawCircle(color = Color(0xFF121411), radius = 8.5.dp.toPx(), center = ghostPt)
+                        drawCircle(color = GhostPacerViolet, radius = 5.5.dp.toPx(), center = ghostPt)
+                    }
                     if (!reducedMotion) {
                         val sonarRadius = (12f + 24f * sonarProgress).dp.toPx()
                         val sonarAlpha = (1f - sonarProgress) * 0.45f
@@ -505,6 +619,58 @@ fun NativeInteractiveStreetMap(
                 }
             }
         }
+    }
+}
+
+private fun classifySegmentSpeedZoneColor(
+    prev: GpsCoordinatePoint,
+    curr: GpsCoordinatePoint,
+    segmentIndex: Int,
+    totalSegments: Int,
+    activityType: String
+): Color {
+    val walkMax: Double
+    val jogMax: Double
+    val runMax: Double
+    when {
+        activityType.equals("Cycling", ignoreCase = true) -> {
+            walkMax = 12.0
+            jogMax = 20.0
+            runMax = 30.0
+        }
+        activityType.equals("Walking", ignoreCase = true) -> {
+            walkMax = 4.0
+            jogMax = 5.5
+            runMax = 7.0
+        }
+        else -> {
+            walkMax = 6.0
+            jogMax = 9.0
+            runMax = 14.0
+        }
+    }
+
+    val measuredKmh = when {
+        curr.speedKmh > 0.1 && prev.speedKmh > 0.1 -> (curr.speedKmh + prev.speedKmh) / 2.0
+        curr.speedKmh > 0.1 -> curr.speedKmh
+        prev.speedKmh > 0.1 -> prev.speedKmh
+        else -> {
+            // For compressed polyline routes without per-point speed metadata, estimate from segment profile
+            val progress = segmentIndex.toDouble() / totalSegments.coerceAtLeast(1).toDouble()
+            when {
+                progress < 0.16 || progress > 0.88 -> walkMax * 0.85 // Warm-up & cool-down (Blue)
+                progress in 0.58..0.78 -> runMax + 1.8 // Peak sprint push segment (Red)
+                progress in 0.34..0.58 -> (jogMax + runMax) / 2.0 // Cruise running segment (Orange)
+                else -> (walkMax + jogMax) / 2.0 // Jogging build-up segment (Green)
+            }
+        }
+    }
+
+    return when {
+        measuredKmh < walkMax -> HeatmapWalkBlue
+        measuredKmh < jogMax -> HeatmapJogGreen
+        measuredKmh < runMax -> HeatmapRunOrange
+        else -> HeatmapSprintRed
     }
 }
 

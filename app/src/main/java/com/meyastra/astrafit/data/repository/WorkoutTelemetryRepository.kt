@@ -155,7 +155,14 @@ class WorkoutTelemetryRepository(
             )
         }
 
-        val routePoints = points.map { GpsCoordinatePoint(it.latitude, it.longitude) }
+        val routePoints = points.map {
+            GpsCoordinatePoint(
+                latitude = it.latitude,
+                longitude = it.longitude,
+                timestampMs = it.timestamp,
+                speedKmh = it.speed
+            )
+        }
         val reconstructedSplits = reconstructKilometerSplits(points)
 
         CompletedWorkoutSummary(

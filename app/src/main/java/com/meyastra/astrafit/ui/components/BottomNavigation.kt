@@ -369,6 +369,7 @@ private fun DynamicIslandLiveTelemetryBar(
     onOpenLiveWorkout: (() -> Unit)?
 ) {
     val strings = LocalAstraStrings.current
+    val isKhmer = strings.language == com.meyastra.astrafit.ui.i18n.AstraLanguage.KHMER
     val elapsedMinutes = liveSession.elapsedSeconds / 60L
     val elapsedRemSec = liveSession.elapsedSeconds % 60L
     val timeText = String.format(Locale.US, "%02d:%02d", elapsedMinutes, elapsedRemSec)
@@ -421,6 +422,26 @@ private fun DynamicIslandLiveTelemetryBar(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+
+                if (liveSession.ghostConfig.isActive) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    val isAhead = liveSession.ghostDeltaMeters >= 0
+                    val ghostBadgeColor = if (isAhead) Color(0xFF22C55E) else Color(0xFFF59E0B)
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = ghostBadgeColor.copy(alpha = 0.22f),
+                        modifier = Modifier.testTag("dynamic_island_ghost_badge")
+                    ) {
+                        Text(
+                            text = liveSession.formattedGhostShortBadge(isKhmer),
+                            color = ghostBadgeColor,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            maxLines = 1
+                        )
+                    }
+                }
             }
 
             if (onTogglePauseResume != null) {
