@@ -237,9 +237,9 @@ val EnglishAstraStrings = AstraStrings(
     profileSettingsAndUpdates = "Settings & Updates",
     profileLanguageTitle = "App Language · ភាសា",
     profileLanguageSub = "Switch instantly between English and Khmer",
-    profileThemeStudioTitle = "Theme Studio · 21 Themes + Custom",
-    profileCustomThemeBuilderTitle = "Custom Theme Builder",
-    profileCustomThemeBuilderSub = "Create your own accent color and surface mode",
+    profileThemeStudioTitle = "Theme Studio · 27+ Themes + Custom",
+    profileCustomThemeBuilderTitle = "Custom Liquid Glass Studio",
+    profileCustomThemeBuilderSub = "Pick from 16 accents, Light/Dark/OLED, Tinted Glass & Live Preview",
     profileApplyCustomThemeBtn = "Apply Custom Theme",
     profileReopenSetupBtn = "Re-open First-Time Setup",
     profileUpdatesTag = "UPDATES",
@@ -247,10 +247,10 @@ val EnglishAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "Weekly Goals",
     profileSaveGoalsBtn = "Save Goals",
     profileSignOutBtn = "Sign Out",
-    releaseNotesV230Title = "What's New in AstraFit v3.0.7",
-    releaseNotesV230Bullet1 = "Unified 1-Tap Ergonomic Navigation: Replaced the fragmented multi-pattern dock (including Piggy's 2-tap radial fan) with one ultra-clean floating 1-tap navigation architecture that preserves thumb muscle memory while expressing all 10 Animal Styles through glass, ink, ember, and Candy Rose gradients.",
-    releaseNotesV230Bullet2 = "Full-Bleed Map & Single-Header Clarity: Removed repetitive double headers on Home and Profile and cleared the top banner off Map so live GPS street maps and daily training metrics fit comfortably above the fold.",
-    releaseNotesV230Bullet3 = "Precision Typography & <250ms Motion: Standardized crisp Outfit + tabular numerals (tnum) for fitness metrics, refined 1dp-1.5dp card borders with Material ripples, and tightened page transitions to crisp 230ms micro-lifts."
+    releaseNotesV230Title = "What's New in AstraFit v3.1.0",
+    releaseNotesV230Bullet1 = "Removed 10-Animal Style Override: Cleared the separate Cute Companion Stickers card and unified the entire app under your full 27+ Theme Studio + Custom Glass Engine.",
+    releaseNotesV230Bullet2 = "27+ Curated Themes (Panda, Shiba Dog, Swift Fox & More): Added Night Panda, Shiba Dog, Swift Fox, Cloud Bunny, Polar Penguin & Lucky Frog themes alongside Panda Bamboo and Calico Cat, with a dedicated 'Panda, Dog & Fox' filter tab.",
+    releaseNotesV230Bullet3 = "Full Clean Liquid Glass Design: Upgraded frosted glass cards with luminous rim highlights, aurora ambient refraction, theme-harmonized floating bottom navigation, and a Custom Glass Studio with Live Preview & Tinted Glass toggle."
 )
 
 val KhmerAstraStrings = AstraStrings(
@@ -342,9 +342,9 @@ val KhmerAstraStrings = AstraStrings(
     profileSettingsAndUpdates = "ការកំណត់ និងអាប់ដេត",
     profileLanguageTitle = "ភាសាកម្មវិធី · Language",
     profileLanguageSub = "ប្តូរភ្លាមៗរវាង ភាសាខ្មែរ និង English",
-    profileThemeStudioTitle = "ស្ទូឌីយោពណ៌ · 21 ពណ៌ + កំណត់ផ្ទាល់",
-    profileCustomThemeBuilderTitle = "បង្កើតពណ៌ផ្ទាល់ខ្លួន (Custom Theme)",
-    profileCustomThemeBuilderSub = "ជ្រើសរើសពណ៌ Accent និងផ្ទៃភ្លឺ/ងងឹតតាមចិត្ត",
+    profileThemeStudioTitle = "ស្ទូឌីយោពណ៌ · 27+ ធីម + កំណត់ផ្ទាល់",
+    profileCustomThemeBuilderTitle = "បង្កើតធីម Liquid Glass ផ្ទាល់ខ្លួន",
+    profileCustomThemeBuilderSub = "ជ្រើសពណ៌ ១៦ ប្រភេទ ផ្ទៃភ្លឺ/ងងឹត/OLED កញ្ចក់ពណ៌ និងមើលសាកល្បងផ្ទាល់",
     profileApplyCustomThemeBtn = "ប្រើពណ៌ផ្ទាល់ខ្លួន",
     profileReopenSetupBtn = "បើកការកំណត់ដំបូងឡើងវិញ",
     profileUpdatesTag = "កំណែអាប់ដេត",
@@ -352,10 +352,10 @@ val KhmerAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "គោលដៅប្រចាំសប្តាហ៍",
     profileSaveGoalsBtn = "រក្សាទុកគោលដៅ",
     profileSignOutBtn = "ចាកចេញពីគណនី",
-    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v3.0.7",
-    releaseNotesV230Bullet1 = "របារបញ្ជា ១-ចុច ដ៏ស្អាត និងងាយស្រួលប្រើ: ប្តូររបារបញ្ជាគ្រប់រចនាប័ទ្មសត្វទាំង ១០ (រួមទាំង Piggy) ទៅជាទម្រង់ ១-ចុចតែមួយដែលរក្សាទីតាំងម្រាមដៃដូចគ្នា ជាមួយពណ៌កញ្ចក់ និងក្រាឌីយ៉ង់ដ៏ស្រស់ស្អាត។",
-    releaseNotesV230Bullet2 = "ផែនទីពេញអេក្រង់ និងក្បាលទំព័រស្អាតជាងមុន: ដកចេញក្បាលទំព័រស្ទួននៅលើទំព័រដើម និងគណនី ព្រមទាំងផ្តល់ទំហំពេញសម្រាប់ផែនទី GPS ផ្ទាល់។",
-    releaseNotesV230Bullet3 = "ពុម្ពអក្សរលេខស្មើគ្នា (Tabular) និងចលនារហ័ស <250ms: លេខហាត់ប្រាណច្បាស់ងាយអាន ស៊ុមកាតស្តើងទំនើប និងចលនាបើកទំព័ររលូនរហ័ស។"
+    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v3.1.0",
+    releaseNotesV230Bullet1 = "ដកចេញប្រព័ន្ធសត្វជាន់ធីម (Animal Override): ដកកាតស្ទីគ័រសត្វដាច់ដោយឡែក ហើយប្រើស្ទូឌីយោ 27+ ធីមជាប្រព័ន្ធរចនាតែមួយគត់ដ៏ស្អាតពេញកម្មវិធី។",
+    releaseNotesV230Bullet2 = "បន្ថែមធីមថ្មីៗ 27+ ធីម (ខ្លាឃ្មុំផេនដា ឆ្កែស៊ីបា កញ្ជ្រោង ទន្សាយ ភេនឃ្វីន កង្កែប): បន្ថែម Night Panda, Shiba Dog, Swift Fox, Cloud Bunny, Polar Penguin & Lucky Frog ជាមួយប៊ូតុងច្រោះ 'ខ្លាឃ្មុំផេនដា ឆ្កែ & កញ្ជ្រោង'។",
+    releaseNotesV230Bullet3 = "រចនាប័ទ្ម Liquid Glass ពេញលេញ និងស្ទូឌីយោផ្ទាល់ខ្លួនថ្មី: កាតកញ្ចក់ថ្លាភ្លឺច្បាស់ របារបញ្ជាអណ្តែតស៊ីពណ៌តាមគ្រប់ធីម ព្រមទាំងមើលសាកល្បងផ្ទាល់ និងបើក/បិទកញ្ចក់ពណ៌។"
 )
 
 fun stringsForLanguage(language: AstraLanguage): AstraStrings {

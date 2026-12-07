@@ -165,25 +165,40 @@ data class CustomAstraThemeConfig(
     val name: String = "My Astra Studio",
     val accentHex: Long = 0xFF2563EB,
     val isDark: Boolean = true,
-    val isPureOled: Boolean = false
+    val isPureOled: Boolean = false,
+    val tintedGlass: Boolean = true
 ) {
     fun toPalette(): AstraPalette {
         val rawAccent = Color(accentHex.toInt() or (0xFF shl 24))
         val brightAccent = rawAccent.luminance() > 0.42f
         val computedOnAccent = if (brightAccent) Color(0xFF10120F) else Color(0xFFFFFFFF)
 
+        fun blend(base: Color, tint: Color, ratio: Float): Color {
+            val inv = 1f - ratio
+            return Color(
+                red = (base.red * inv + tint.red * ratio).coerceIn(0f, 1f),
+                green = (base.green * inv + tint.green * ratio).coerceIn(0f, 1f),
+                blue = (base.blue * inv + tint.blue * ratio).coerceIn(0f, 1f),
+                alpha = 1f
+            )
+        }
+
         return if (isDark) {
-            val bg = if (isPureOled) Color(0xFF000000) else Color(0xFF0C0F14)
-            val cardCol = if (isPureOled) Color(0xFF111316) else Color(0xFF151A22)
-            val surfVar = if (isPureOled) Color(0xFF1B1E23) else Color(0xFF202733)
+            val baseBg = if (isPureOled) Color(0xFF000000) else Color(0xFF0C0F14)
+            val baseCard = if (isPureOled) Color(0xFF111316) else Color(0xFF151A22)
+            val baseSurf = if (isPureOled) Color(0xFF1B1E23) else Color(0xFF202733)
+            val bg = if (tintedGlass && !isPureOled) blend(baseBg, rawAccent, 0.08f) else baseBg
+            val cardCol = if (tintedGlass) blend(baseCard, rawAccent, if (isPureOled) 0.06f else 0.10f) else baseCard
+            val surfVar = if (tintedGlass) blend(baseSurf, rawAccent, 0.14f) else baseSurf
+            val hiCard = blend(baseSurf, rawAccent, 0.22f)
             AstraPalette(
                 isDark = true,
                 background = bg,
                 card = cardCol,
-                highlightCard = surfVar,
+                highlightCard = hiCard,
                 surfaceVariant = surfVar,
                 text = Color(0xFFF6F8FA),
-                secondary = Color(0xFF94A3B8),
+                secondary = Color(0xFF9AA8BC),
                 accent = rawAccent,
                 onAccent = computedOnAccent,
                 accentText = if (rawAccent.luminance() < 0.15f) Color(0xFF60A5FA) else rawAccent,
@@ -194,17 +209,18 @@ data class CustomAstraThemeConfig(
                 selectedTileLabel = computedOnAccent
             )
         } else {
-            val bg = Color(0xFFF5F7FA)
+            val bg = if (tintedGlass) blend(Color(0xFFF6F8FB), rawAccent, 0.07f) else Color(0xFFF5F7FA)
             val cardCol = Color(0xFFFFFFFF)
-            val surfVar = Color(0xFFE8ECF2)
+            val surfVar = if (tintedGlass) blend(Color(0xFFEAEFF6), rawAccent, 0.11f) else Color(0xFFE8ECF2)
+            val hiCard = blend(Color(0xFFF0F4FA), rawAccent, 0.18f)
             AstraPalette(
                 isDark = false,
                 background = bg,
                 card = cardCol,
-                highlightCard = surfVar,
+                highlightCard = hiCard,
                 surfaceVariant = surfVar,
                 text = Color(0xFF11161F),
-                secondary = Color(0xFF616E7C),
+                secondary = Color(0xFF5D6A79),
                 accent = rawAccent,
                 onAccent = computedOnAccent,
                 accentText = if (rawAccent.luminance() > 0.65f) Color(0xFF1E293B) else rawAccent,
@@ -219,7 +235,8 @@ data class CustomAstraThemeConfig(
 }
 
 /**
- * 18 curated AstraFit themes (9 Light + 9 Dark) plus CUSTOM_STUDIO (user-customized palette).
+ * 27 curated AstraFit themes (Light, Dark, Panda, Cat, Shiba Dog, Swift Fox, Cloud Bunny,
+ * Polar Penguin, Lucky Frog) plus CUSTOM_STUDIO (user-customized Liquid Glass palette).
  */
 enum class AstraThemePreset(
     val id: String,
@@ -716,24 +733,178 @@ enum class AstraThemePreset(
         )
     ),
 
+    BAMBOO_PANDA_NIGHT(
+        id = "bamboo_panda_night",
+        displayName = "Night Panda",
+        subtitle = "Bamboo charcoal & mint glass",
+        isDark = true,
+        palette = AstraPalette(
+            isDark = true,
+            background = Color(0xFF0A120E),
+            card = Color(0xFF121E18),
+            highlightCard = Color(0xFF1A3327),
+            surfaceVariant = Color(0xFF192921),
+            text = Color(0xFFF2FAF5),
+            secondary = Color(0xFF8CA89A),
+            accent = Color(0xFF34D399),
+            onAccent = Color(0xFF062016),
+            accentText = Color(0xFF6EE7B7),
+            capsuleBg = Color(0xFF111D17),
+            capsuleUnselectedIcon = Color(0xFF9EB9AB),
+            selectedTileBg = Color(0xFF34D399),
+            selectedTileIcon = Color(0xFF062016),
+            selectedTileLabel = Color(0xFF062016)
+        )
+    ),
+    SHIBA_SUNSET(
+        id = "shiba_sunset",
+        displayName = "Shiba Dog",
+        subtitle = "Honey cream & happy Shiba gold",
+        isDark = false,
+        palette = AstraPalette(
+            isDark = false,
+            background = Color(0xFFFFF9F0),
+            card = Color(0xFFFFFFFF),
+            highlightCard = Color(0xFFFFE9C7),
+            surfaceVariant = Color(0xFFF6ECDD),
+            text = Color(0xFF261A10),
+            secondary = Color(0xFF7D6550),
+            accent = Color(0xFFEA7C24),
+            onAccent = Color(0xFFFFFFFF),
+            accentText = Color(0xFFC25B0A),
+            capsuleBg = Color(0xFF261A10),
+            capsuleUnselectedIcon = Color(0xFFD6C2AE),
+            selectedTileBg = Color(0xFFEA7C24),
+            selectedTileIcon = Color(0xFFFFFFFF),
+            selectedTileLabel = Color(0xFFFFFFFF)
+        )
+    ),
+    SWIFT_FOX_EMBER(
+        id = "swift_fox_ember",
+        displayName = "Swift Fox",
+        subtitle = "Obsidian trail & fox ember glow",
+        isDark = true,
+        palette = AstraPalette(
+            isDark = true,
+            background = Color(0xFF140D0A),
+            card = Color(0xFF211611),
+            highlightCard = Color(0xFF382217),
+            surfaceVariant = Color(0xFF2D1E17),
+            text = Color(0xFFFFF5EE),
+            secondary = Color(0xFFB89B8B),
+            accent = Color(0xFFFF6D28),
+            onAccent = Color(0xFFFFFFFF),
+            accentText = Color(0xFFFF9159),
+            capsuleBg = Color(0xFF1F140F),
+            capsuleUnselectedIcon = Color(0xFFC9ADA0),
+            selectedTileBg = Color(0xFFFF6D28),
+            selectedTileIcon = Color(0xFFFFFFFF),
+            selectedTileLabel = Color(0xFFFFFFFF)
+        )
+    ),
+    CLOUD_BUNNY_PASTEL(
+        id = "cloud_bunny_pastel",
+        displayName = "Cloud Bunny",
+        subtitle = "Airy pearl & soft lavender rose",
+        isDark = false,
+        palette = AstraPalette(
+            isDark = false,
+            background = Color(0xFFFBF6FC),
+            card = Color(0xFFFFFFFF),
+            highlightCard = Color(0xFFF3E2FA),
+            surfaceVariant = Color(0xFFF1E7F6),
+            text = Color(0xFF251A2E),
+            secondary = Color(0xFF7B698A),
+            accent = Color(0xFFD96BC6),
+            onAccent = Color(0xFFFFFFFF),
+            accentText = Color(0xFFA83E97),
+            capsuleBg = Color(0xFF24182D),
+            capsuleUnselectedIcon = Color(0xFFD7C6E3),
+            selectedTileBg = Color(0xFFD96BC6),
+            selectedTileIcon = Color(0xFFFFFFFF),
+            selectedTileLabel = Color(0xFFFFFFFF)
+        )
+    ),
+    POLAR_PENGUIN_FROST(
+        id = "polar_penguin_frost",
+        displayName = "Polar Penguin",
+        subtitle = "Glacial ice glass & arctic blue",
+        isDark = false,
+        palette = AstraPalette(
+            isDark = false,
+            background = Color(0xFFEDF7FC),
+            card = Color(0xFFFFFFFF),
+            highlightCard = Color(0xFFD2EEFC),
+            surfaceVariant = Color(0xFFE0EFF8),
+            text = Color(0xFF0E2233),
+            secondary = Color(0xFF53708A),
+            accent = Color(0xFF0284C7),
+            onAccent = Color(0xFFFFFFFF),
+            accentText = Color(0xFF0369A1),
+            capsuleBg = Color(0xFF0E2233),
+            capsuleUnselectedIcon = Color(0xFFBBD3E6),
+            selectedTileBg = Color(0xFF0284C7),
+            selectedTileIcon = Color(0xFFFFFFFF),
+            selectedTileLabel = Color(0xFFFFFFFF)
+        )
+    ),
+    LUCKY_FROG_GARDEN(
+        id = "lucky_frog_garden",
+        displayName = "Lucky Frog",
+        subtitle = "Fresh leaf glass & botanical green",
+        isDark = false,
+        palette = AstraPalette(
+            isDark = false,
+            background = Color(0xFFEEFAF0),
+            card = Color(0xFFFFFFFF),
+            highlightCard = Color(0xFFD0F3D8),
+            surfaceVariant = Color(0xFFE1F3E5),
+            text = Color(0xFF102816),
+            secondary = Color(0xFF4C7255),
+            accent = Color(0xFF16A34A),
+            onAccent = Color(0xFFFFFFFF),
+            accentText = Color(0xFF15803D),
+            capsuleBg = Color(0xFF102816),
+            capsuleUnselectedIcon = Color(0xFFB7D6BE),
+            selectedTileBg = Color(0xFF16A34A),
+            selectedTileIcon = Color(0xFFFFFFFF),
+            selectedTileLabel = Color(0xFFFFFFFF)
+        )
+    ),
+
     // --- USER-CUSTOMIZABLE THEME ---
     CUSTOM_STUDIO(
         id = "custom_studio",
         displayName = "Custom Studio",
-        subtitle = "Your personalized theme",
+        subtitle = "Your personalized glass theme",
         isDark = true,
         palette = CustomAstraThemeConfig().toPalette()
     );
 
     val suggestedSticker: AstraMascotSticker?
         get() = when (this) {
-            PANDA_BAMBOO, MATCHA_CALM -> AstraMascotSticker.PANDA
+            PANDA_BAMBOO, BAMBOO_PANDA_NIGHT, MATCHA_CALM, LUCKY_FROG_GARDEN -> AstraMascotSticker.PANDA
             CALICO_CAT, MIDNIGHT_NEKO, SAKURA_SPRINT -> AstraMascotSticker.CAT
-            LAVENDER_PULSE, ULTRAVIOLET -> AstraMascotSticker.BUNNY
-            ANGKOR_GOLD, SOLAR_CITRUS -> AstraMascotSticker.SHIBA
-            ARCTIC_SKY, MIDNIGHT_CYAN -> AstraMascotSticker.FOX
+            CLOUD_BUNNY_PASTEL, LAVENDER_PULSE, ULTRAVIOLET -> AstraMascotSticker.BUNNY
+            SHIBA_SUNSET, ANGKOR_GOLD, SOLAR_CITRUS -> AstraMascotSticker.SHIBA
+            SWIFT_FOX_EMBER, ARCTIC_SKY, MIDNIGHT_CYAN, POLAR_PENGUIN_FROST -> AstraMascotSticker.FOX
             else -> null
         }
+
+    val isCuteNatureTheme: Boolean
+        get() = this in setOf(
+            PANDA_BAMBOO,
+            BAMBOO_PANDA_NIGHT,
+            SHIBA_SUNSET,
+            SWIFT_FOX_EMBER,
+            CALICO_CAT,
+            MIDNIGHT_NEKO,
+            CLOUD_BUNNY_PASTEL,
+            POLAR_PENGUIN_FROST,
+            LUCKY_FROG_GARDEN,
+            MATCHA_CALM,
+            SAKURA_SPRINT
+        )
 
     companion object {
         val curatedEntries: List<AstraThemePreset>
@@ -765,9 +936,15 @@ enum class AstraThemePreset(
                 NEON_MAGENTA -> SAKURA_SPRINT
                 LAVENDER_PULSE -> ULTRAVIOLET
                 CRIMSON_NITRO -> SAKURA_SPRINT
-                PANDA_BAMBOO -> KHMER_EMERALD_NIGHT
+                PANDA_BAMBOO -> BAMBOO_PANDA_NIGHT
+                BAMBOO_PANDA_NIGHT -> PANDA_BAMBOO
                 CALICO_CAT -> MIDNIGHT_NEKO
                 MIDNIGHT_NEKO -> CALICO_CAT
+                SHIBA_SUNSET -> SWIFT_FOX_EMBER
+                SWIFT_FOX_EMBER -> SHIBA_SUNSET
+                CLOUD_BUNNY_PASTEL -> MIDNIGHT_NEKO
+                POLAR_PENGUIN_FROST -> MIDNIGHT_CYAN
+                LUCKY_FROG_GARDEN -> KHMER_EMERALD_NIGHT
                 CUSTOM_STUDIO -> CUSTOM_STUDIO
             }
         }
@@ -783,6 +960,7 @@ object AstraAppearancePrefs {
     private const val KEY_CUSTOM_ACCENT_HEX = "custom_theme_accent_hex"
     private const val KEY_CUSTOM_IS_DARK = "custom_theme_is_dark"
     private const val KEY_CUSTOM_IS_OLED = "custom_theme_is_oled"
+    private const val KEY_CUSTOM_TINTED_GLASS = "custom_theme_tinted_glass"
     private const val KEY_MASCOT_STICKER_ID = "selected_mascot_sticker_id_v3"
     private const val KEY_GLASS_UI_ENABLED = "liquid_glass_ui_enabled_v3"
     private const val KEY_CUSTOM_NICKNAME = "custom_athlete_nickname_v3"
@@ -803,7 +981,8 @@ object AstraAppearancePrefs {
             name = prefs.getString(KEY_CUSTOM_NAME, "My Astra Studio").orEmpty().ifBlank { "My Astra Studio" },
             accentHex = prefs.getLong(KEY_CUSTOM_ACCENT_HEX, 0xFF2563EB),
             isDark = prefs.getBoolean(KEY_CUSTOM_IS_DARK, true),
-            isPureOled = prefs.getBoolean(KEY_CUSTOM_IS_OLED, false)
+            isPureOled = prefs.getBoolean(KEY_CUSTOM_IS_OLED, false),
+            tintedGlass = prefs.getBoolean(KEY_CUSTOM_TINTED_GLASS, true)
         )
     }
 
@@ -814,6 +993,7 @@ object AstraAppearancePrefs {
             .putLong(KEY_CUSTOM_ACCENT_HEX, config.accentHex)
             .putBoolean(KEY_CUSTOM_IS_DARK, config.isDark)
             .putBoolean(KEY_CUSTOM_IS_OLED, config.isPureOled)
+            .putBoolean(KEY_CUSTOM_TINTED_GLASS, config.tintedGlass)
             .apply()
     }
 
@@ -886,20 +1066,23 @@ val AstraFitTypography = Typography(
         fontWeight = FontWeight.Bold,
         fontSize = 36.sp,
         lineHeight = 42.sp,
-        letterSpacing = (-0.5).sp
+        letterSpacing = (-0.5).sp,
+        fontFeatureSettings = "tnum"
     ),
     headlineLarge = TextStyle(
         fontFamily = AstraFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         lineHeight = 34.sp,
-        letterSpacing = (-0.3).sp
+        letterSpacing = (-0.3).sp,
+        fontFeatureSettings = "tnum"
     ),
     headlineMedium = TextStyle(
         fontFamily = AstraFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
-        lineHeight = 28.sp
+        lineHeight = 28.sp,
+        fontFeatureSettings = "tnum"
     ),
     titleLarge = TextStyle(
         fontFamily = AstraFontFamily,
@@ -917,13 +1100,15 @@ val AstraFitTypography = Typography(
         fontFamily = AstraFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
-        lineHeight = 22.sp
+        lineHeight = 22.sp,
+        fontFeatureSettings = "tnum"
     ),
     bodyMedium = TextStyle(
         fontFamily = AstraFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
-        lineHeight = 19.sp
+        lineHeight = 19.sp,
+        fontFeatureSettings = "tnum"
     ),
     labelLarge = TextStyle(
         fontFamily = AstraFontFamily,
@@ -935,7 +1120,8 @@ val AstraFitTypography = Typography(
         fontFamily = AstraFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 12.sp,
-        lineHeight = 16.sp
+        lineHeight = 16.sp,
+        fontFeatureSettings = "tnum"
     ),
     labelSmall = TextStyle(
         fontFamily = AstraFontFamily,
@@ -952,12 +1138,7 @@ fun AstraFitTheme(
     language: AstraLanguage = AstraLanguage.ENGLISH,
     mascotSticker: AstraMascotSticker = AstraMascotSticker.PANDA,
     isGlassUiEnabled: Boolean = true,
-    animalStyle: AnimalStyleId = AnimalStyleId.PANDA,
-    useAnimalStyleTheme: Boolean = true,
-    animalReplayTrigger: Int = 0,
-    isDark: Boolean = if (useAnimalStyleTheme) {
-        animalStyle.tokens.isDark
-    } else if (preset == AstraThemePreset.CUSTOM_STUDIO) {
+    isDark: Boolean = if (preset == AstraThemePreset.CUSTOM_STUDIO) {
         customConfig.isDark
     } else {
         preset.isDark
@@ -965,10 +1146,7 @@ fun AstraFitTheme(
     content: @Composable () -> Unit
 ) {
     val reducedMotion = rememberReducedMotion()
-    val animalTokens = animalStyle.tokens
-    val raw = if (useAnimalStyleTheme) {
-        animalTokens.toAstraPalette()
-    } else if (preset == AstraThemePreset.CUSTOM_STUDIO) {
+    val raw = if (preset == AstraThemePreset.CUSTOM_STUDIO) {
         customConfig.copy(isDark = isDark).toPalette()
     } else {
         val effectivePreset = if (preset.isDark == isDark) {
@@ -978,8 +1156,8 @@ fun AstraFitTheme(
         }
         effectivePreset.palette
     }
-    // 500ms smooth color cross-fade when switching animal styles (200ms fade under reduced motion)
-    val spec = if (reducedMotion) tween<Color>(durationMillis = 200) else tween(durationMillis = 500, easing = FastOutSlowInEasing)
+    // Crisp 320ms smooth color cross-fade across all 27+ themes & Custom Studio
+    val spec = if (reducedMotion) tween<Color>(durationMillis = 150) else tween(durationMillis = 320, easing = FastOutSlowInEasing)
 
     val animatedPalette = AstraPalette(
         isDark = raw.isDark,
@@ -1032,19 +1210,16 @@ fun AstraFitTheme(
     }
 
     val localizedStrings = stringsForLanguage(language)
-    val effectiveTypography = if (useAnimalStyleTheme) animalTokens.toTypography() else AstraFitTypography
 
     CompositionLocalProvider(
         LocalAstraPalette provides animatedPalette,
         LocalAstraStrings provides localizedStrings,
         LocalAstraMascot provides mascotSticker,
-        LocalAstraGlassEnabled provides isGlassUiEnabled,
-        LocalAnimalStyle provides animalTokens,
-        LocalAnimalReplayTrigger provides animalReplayTrigger
+        LocalAstraGlassEnabled provides isGlassUiEnabled
     ) {
         MaterialTheme(
             colorScheme = scheme,
-            typography = effectiveTypography,
+            typography = AstraFitTypography,
             content = content
         )
     }

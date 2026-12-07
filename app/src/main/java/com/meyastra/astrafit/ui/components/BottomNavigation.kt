@@ -43,6 +43,7 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -126,16 +127,15 @@ fun AstraFitBottomNavigation(
     onOpenLiveWorkout: (() -> Unit)? = null
 ) {
     val strings = LocalAstraStrings.current
+    val palette = LocalAstraPalette.current
     val reducedMotion = rememberReducedMotion()
     val tabs = AppTab.entries
     val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
 
-    // Frosted glass tokens:
-    // Light theme: bright white frosted glass (~52% opacity), dark icons, dark sliding circle with white active icon
-    // Dark theme: deep blue-gray tinted glass (~52% opacity), soft light icons, white sliding circle with dark active icon
-    val activeIndicatorCircleColor = if (isDark) Color(0xFFF8FAFC) else Color(0xFF121722)
-    val activeIconColor = if (isDark) Color(0xFF121722) else Color(0xFFFFFFFF)
-    val inactiveIconColor = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E2530)
+    // Harmonize active sliding circle & icons cleanly with ALL 27+ themes & Custom Studio
+    val activeIndicatorCircleColor = palette.accent
+    val activeIconColor = palette.onAccent
+    val inactiveIconColor = if (isDark) palette.text.copy(alpha = 0.72f) else palette.text.copy(alpha = 0.68f)
 
     Row(
         modifier = Modifier
@@ -146,14 +146,16 @@ fun AstraFitBottomNavigation(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
-        // 1. Long Floating Frosted Glass Pill (height 64dp, fully rounded) holding 5 icon-only 46dp circular tabs
+        // 1. Long Floating Frosted Glass Pill (height 62dp, fully rounded) holding 5 icon-only 46dp circular tabs
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
-                .height(64.dp)
+                .height(62.dp)
                 .frostedGlassSurface(
                     isDark = isDark,
-                    cornerRadius = 32.dp
+                    accentColor = palette.accent,
+                    surfaceColor = palette.card,
+                    cornerRadius = 31.dp
                 )
                 .padding(horizontal = 6.dp)
                 .testTag("floating_glass_tab_pill"),
@@ -166,30 +168,30 @@ fun AstraFitBottomNavigation(
             // Target X offset centers the 46dp solid circle inside the active tab's slot
             val targetIndicatorX: Dp = (slotWidth * selectedIndex) + ((slotWidth - tabCircleSize) / 2f)
 
-            // ~500ms springy ease-out curve with slight overshoot (never fades on/off)
+            // Smooth 240ms crisp sliding indicator (never fades on/off)
             val animatedIndicatorX by animateDpAsState(
                 targetValue = targetIndicatorX,
                 animationSpec = if (reducedMotion) {
                     snap()
                 } else {
                     spring(
-                        dampingRatio = 0.72f,
-                        stiffness = 240f
+                        dampingRatio = 0.80f,
+                        stiffness = 380f
                     )
                 },
                 label = "slidingCircleIndicatorOffset"
             )
 
-            // Persistent Solid 46dp Circle Indicator behind active icon
+            // Persistent Solid 46dp Theme-Accent Circle Indicator behind active icon
             Box(
                 modifier = Modifier
                     .offset(x = animatedIndicatorX)
                     .size(tabCircleSize)
                     .shadow(
-                        elevation = if (isDark) 6.dp else 4.dp,
+                        elevation = if (isDark) 8.dp else 5.dp,
                         shape = CircleShape,
-                        ambientColor = Color.Black.copy(alpha = 0.22f),
-                        spotColor = Color.Black.copy(alpha = 0.22f)
+                        ambientColor = palette.accent.copy(alpha = 0.36f),
+                        spotColor = palette.accent.copy(alpha = 0.36f)
                     )
                     .clip(CircleShape)
                     .background(activeIndicatorCircleColor)
@@ -262,7 +264,7 @@ fun AstraFitBottomNavigation(
                                 .focusable(interactionSource = interactionSource)
                                 .clickable(
                                     interactionSource = interactionSource,
-                                    indication = null,
+                                    indication = ripple(bounded = true, color = palette.accent),
                                     onClick = { onSelectTab(tab) }
                                 )
                                 .testTag(tab.tag),
@@ -307,20 +309,22 @@ fun AstraFitBottomNavigation(
 
             Box(
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(62.dp)
                     .graphicsLayer {
                         scaleX = plusScale
                         scaleY = plusScale
                     }
                     .frostedGlassSurface(
                         isDark = isDark,
-                        cornerRadius = 32.dp
+                        accentColor = palette.accent,
+                        surfaceColor = palette.card,
+                        cornerRadius = 31.dp
                     )
                     .then(
                         if (isPlusFocused) {
                             Modifier.border(
                                 width = 2.dp,
-                                color = GlassCyanAccent,
+                                color = palette.accent,
                                 shape = CircleShape
                             )
                         } else {
@@ -334,14 +338,14 @@ fun AstraFitBottomNavigation(
                     .focusable(interactionSource = plusInteraction)
                     .clickable(
                         interactionSource = plusInteraction,
-                        indication = null,
+                        indication = ripple(bounded = true, color = palette.accent),
                         onClick = onQuickActionClick
                     )
                     .testTag("homebar_quick_start_fab"),
                 contentAlignment = Alignment.Center
             ) {
                 OutlinePlusVectorIcon(
-                    tint = GlassCyanAccent,
+                    tint = palette.accentText,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -350,49 +354,54 @@ fun AstraFitBottomNavigation(
 }
 
 /**
- * Frosted glass modifier with:
- * - Translucent fill (~52% opacity) that picks up the colors of content scrolling underneath
- * - Saturation & luminance boost sheen
- * - 1px light border
- * - Soft inner top highlight
- * - Soft diffused drop shadow
+ * Theme-harmonized Frosted Liquid Glass modifier with:
+ * - Translucent surface tinted softly with the active theme
+ * - Crisp 1dp diagonal specular rim (white top-left -> theme accent bottom-right)
+ * - Soft inner top glass highlight and diffused drop shadow
  */
 private fun Modifier.frostedGlassSurface(
     isDark: Boolean,
+    accentColor: Color,
+    surfaceColor: Color,
     cornerRadius: Dp
 ): Modifier {
     val baseFill = if (isDark) {
-        Color(0xFF172030).copy(alpha = 0.54f)
+        surfaceColor.copy(alpha = 0.72f)
     } else {
-        Color(0xFFFFFFFF).copy(alpha = 0.56f)
+        Color.White.copy(alpha = 0.76f)
     }
     val topSheen = if (isDark) {
-        Color(0xFF384B6B).copy(alpha = 0.24f)
+        Color.White.copy(alpha = 0.10f)
     } else {
-        Color(0xFFFFFFFF).copy(alpha = 0.42f)
+        Color.White.copy(alpha = 0.45f)
     }
     val bottomSheen = if (isDark) {
-        Color(0xFF0E1420).copy(alpha = 0.22f)
+        accentColor.copy(alpha = 0.08f)
     } else {
-        Color(0xFFEFF6FF).copy(alpha = 0.22f)
+        accentColor.copy(alpha = 0.07f)
     }
-    val outerBorderColor = if (isDark) {
-        Color.White.copy(alpha = 0.22f)
+    val topRimColor = if (isDark) {
+        Color.White.copy(alpha = 0.26f)
     } else {
-        Color.White.copy(alpha = 0.78f)
+        Color.White.copy(alpha = 0.94f)
+    }
+    val bottomRimColor = if (isDark) {
+        accentColor.copy(alpha = 0.32f)
+    } else {
+        accentColor.copy(alpha = 0.24f)
     }
     val innerTopHighlightColor = if (isDark) {
-        Color.White.copy(alpha = 0.28f)
+        Color.White.copy(alpha = 0.26f)
     } else {
         Color.White.copy(alpha = 0.92f)
     }
 
     return this
         .shadow(
-            elevation = 16.dp,
+            elevation = 14.dp,
             shape = CircleShape,
-            ambientColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.16f),
-            spotColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.16f)
+            ambientColor = if (isDark) Color.Black.copy(alpha = 0.48f) else accentColor.copy(alpha = 0.18f),
+            spotColor = if (isDark) Color.Black.copy(alpha = 0.48f) else accentColor.copy(alpha = 0.18f)
         )
         .clip(CircleShape)
         .background(baseFill)
@@ -405,7 +414,6 @@ private fun Modifier.frostedGlassSurface(
             drawContent()
             val radiusPx = cornerRadius.toPx()
             val strokePx = 1.dp.toPx()
-            // Soft inner top specular highlight
             drawRoundRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
@@ -413,7 +421,7 @@ private fun Modifier.frostedGlassSurface(
                         Color.Transparent
                     ),
                     startY = 0f,
-                    endY = size.height * 0.42f
+                    endY = size.height * 0.40f
                 ),
                 topLeft = Offset(strokePx, strokePx),
                 size = Size(
@@ -426,7 +434,7 @@ private fun Modifier.frostedGlassSurface(
         }
         .border(
             width = 1.dp,
-            color = outerBorderColor,
+            brush = Brush.linearGradient(listOf(topRimColor, bottomRimColor)),
             shape = CircleShape
         )
 }

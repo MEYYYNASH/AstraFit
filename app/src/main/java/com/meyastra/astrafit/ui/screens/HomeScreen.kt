@@ -96,17 +96,9 @@ import com.meyastra.astrafit.ui.theme.PastelRoseInkDark
 import com.meyastra.astrafit.ui.theme.PastelRoseInkLight
 import com.meyastra.astrafit.ui.theme.PastelRoseLight
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.ui.graphics.Brush
-import com.meyastra.astrafit.ui.components.AnimalStaggerBlock
-import com.meyastra.astrafit.ui.components.AnimalStyleCard
-import com.meyastra.astrafit.ui.components.AnimalVectorFace
-import com.meyastra.astrafit.ui.components.AppTab
 import com.meyastra.astrafit.ui.components.AstraGlassCard
-import com.meyastra.astrafit.ui.components.AstraIconType
-import com.meyastra.astrafit.ui.components.AstraLineIcon
+import com.meyastra.astrafit.ui.components.FloatingMascotSticker
 import com.meyastra.astrafit.ui.i18n.AstraLanguage
-import com.meyastra.astrafit.ui.theme.GoalCardFill
-import com.meyastra.astrafit.ui.theme.LocalAnimalStyle
 import com.meyastra.astrafit.ui.theme.LocalAstraMascot
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
@@ -156,7 +148,6 @@ fun HomeScreen(
     onOpenSavedRoute: (String) -> Unit = {}
 ) {
     val palette = LocalAstraPalette.current
-    val tokens = LocalAnimalStyle.current
     val strings = LocalAstraStrings.current
     val activeMascot = LocalAstraMascot.current
     val isKhmer = strings.language == AstraLanguage.KHMER
@@ -263,57 +254,49 @@ fun HomeScreen(
             .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag("home_screen_column")
     ) {
-        // 1. Unified Companion Welcome Header + Real 7-Day Rolling Calendar Strip
-        AnimalStaggerBlock(index = 0) {
+        // 1. Clean Liquid Glass Welcome Header + Real 7-Day Rolling Calendar Strip
+        StaggeredSection(delayMillis = 0) {
             Column {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("animal_mascot_banner_home"),
+                        .testTag("home_welcome_header"),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(50.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(tokens.tintColor)
-                            .then(
-                                if (tokens.borderWidth > 0.dp) {
-                                    Modifier.border(
-                                        1.dp,
-                                        tokens.borderColor.copy(alpha = 0.45f),
-                                        RoundedCornerShape(16.dp)
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AnimalVectorFace(
-                            animal = tokens.id,
-                            modifier = Modifier.size(40.dp)
-                        )
+                    if (activeMascot.drawableRes != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(palette.accent.copy(alpha = if (isDark) 0.22f else 0.16f))
+                                .border(
+                                    1.dp,
+                                    palette.accent.copy(alpha = 0.35f),
+                                    RoundedCornerShape(16.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            FloatingMascotSticker(
+                                sticker = activeMascot,
+                                size = 40.dp
+                            )
+                        }
                     }
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
+                            text = "ASTRAFIT",
+                            color = palette.accentText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 2.sp
+                        )
+                        Text(
                             text = "${strings.homeWelcomeBack} $athleteFirstName",
                             color = text,
-                            fontSize = 22.sp,
-                            fontWeight = tokens.headingWeight,
-                            fontFamily = tokens.headingFont,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = tokens.homeSpeechLine,
-                            color = secondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            fontFamily = tokens.bodyFont,
+                            fontSize = 23.sp,
+                            fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -321,10 +304,10 @@ fun HomeScreen(
 
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = if (isLiveRunning) palette.accent else tokens.tintColor
+                        color = if (isLiveRunning) palette.accent else palette.surfaceVariant.copy(alpha = 0.85f)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (isLiveRunning) {
@@ -346,8 +329,7 @@ fun HomeScreen(
                                     text = "$activeDaysInLastSevenCount${strings.homeActiveDaysSuffix}",
                                     color = text,
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = tokens.bodyFont
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }
@@ -448,14 +430,16 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // 2. Hero Performance / Live Session Card (styled per Animal)
-        AnimalStaggerBlock(index = 2) {
-            AnimalStyleCard(
+        // 2. Hero Performance / Live Session Liquid Glass Card
+        StaggeredSection(delayMillis = 45) {
+            AstraGlassCard(
+                cornerRadius = 28.dp,
+                accentTint = palette.accent,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("todays_activity_card")
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
+                Column(modifier = Modifier.padding(20.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -569,7 +553,7 @@ fun HomeScreen(
                                 containerColor = palette.accent,
                                 contentColor = palette.onAccent
                             ),
-                            shape = RoundedCornerShape(tokens.buttonRadius),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(50.dp)
@@ -585,26 +569,28 @@ fun HomeScreen(
                                 fontSize = 14.sp
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            AstraLineIcon(
-                                icon = AstraIconType.ARROW,
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                                contentDescription = null,
                                 tint = palette.onAccent,
-                                size = 18.dp
+                                modifier = Modifier.size(18.dp)
                             )
                         }
 
                         Surface(
                             onClick = onOpenLiveMapClick,
-                            shape = RoundedCornerShape(tokens.buttonRadius),
-                            color = tokens.tintColor,
+                            shape = RoundedCornerShape(18.dp),
+                            color = palette.surfaceVariant.copy(alpha = 0.90f),
                             modifier = Modifier
                                 .size(50.dp)
                                 .testTag("home_open_map_button")
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                AstraLineIcon(
-                                    icon = AstraIconType.MAP,
-                                    tint = text,
-                                    size = 21.dp
+                                Icon(
+                                    imageVector = Icons.Outlined.Map,
+                                    contentDescription = "Open live map",
+                                    tint = palette.accentText,
+                                    modifier = Modifier.size(21.dp)
                                 )
                             }
                         }
@@ -624,7 +610,7 @@ fun HomeScreen(
                 QuickLaunchSport("Gym", strings.sportGym, strings.sportGymSub, Icons.Outlined.FitnessCenter)
             )
         }
-        AnimalStaggerBlock(index = 3) {
+        StaggeredSection(delayMillis = 90) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -632,18 +618,16 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (tokens.uppercaseHeadings) strings.homeQuickStartTitle.uppercase() else strings.homeQuickStartTitle,
+                        text = strings.homeQuickStartTitle,
                         color = text,
                         fontSize = 19.sp,
-                        fontWeight = tokens.headingWeight,
-                        fontFamily = tokens.headingFont
+                        fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = strings.homeQuickStartSubtitle,
                         color = secondary,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontFamily = tokens.bodyFont
+                        fontWeight = FontWeight.Medium
                     )
                 }
 
@@ -674,16 +658,14 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // 4. Compact 2x2 Weekly Goals (uses per-animal goal card fills & gradients)
-        AnimalStaggerBlock(index = 4) {
-            val gf = tokens.goalFills
+        // 4. Compact 2x2 Weekly Goals (Liquid Glass Pastel Tiles)
+        StaggeredSection(delayMillis = 130) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = if (tokens.uppercaseHeadings) strings.homeWeeklyGoalsTitle.uppercase() else strings.homeWeeklyGoalsTitle,
+                    text = strings.homeWeeklyGoalsTitle,
                     color = text,
                     fontSize = 19.sp,
-                    fontWeight = tokens.headingWeight,
-                    fontFamily = tokens.headingFont
+                    fontWeight = FontWeight.Bold
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -691,7 +673,8 @@ fun HomeScreen(
                         percentage = distancePct,
                         title = strings.goalDistance,
                         subtitle = String.format(Locale.US, "%.1f / %.0f km", totalDistanceKm, distanceGoal),
-                        goalFill = gf.getOrElse(0) { GoalCardFill(PastelMintLight, textColor = PastelMintInkLight, trackColor = PastelMintInkLight.copy(alpha = 0.18f)) },
+                        bgColor = if (isDark) PastelMintDark else PastelMintLight,
+                        inkColor = if (isDark) PastelMintInkDark else PastelMintInkLight,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("stat_card_distance_goal")
@@ -700,7 +683,8 @@ fun HomeScreen(
                         percentage = caloriePct,
                         title = strings.goalEnergy,
                         subtitle = "$totalCalories / $calorieGoal kcal",
-                        goalFill = gf.getOrElse(1) { GoalCardFill(PastelPeachLight, textColor = PastelPeachInkLight, trackColor = PastelPeachInkLight.copy(alpha = 0.18f)) },
+                        bgColor = if (isDark) PastelPeachDark else PastelPeachLight,
+                        inkColor = if (isDark) PastelPeachInkDark else PastelPeachInkLight,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("stat_card_calories")
@@ -712,7 +696,8 @@ fun HomeScreen(
                         percentage = durationPct,
                         title = strings.goalActiveTime,
                         subtitle = "$totalDurationMin / $durationGoalMin min",
-                        goalFill = gf.getOrElse(2) { GoalCardFill(PastelLilacLight, textColor = PastelLilacInkLight, trackColor = PastelLilacInkLight.copy(alpha = 0.18f)) },
+                        bgColor = if (isDark) PastelLilacDark else PastelLilacLight,
+                        inkColor = if (isDark) PastelLilacInkDark else PastelLilacInkLight,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("stat_card_steps")
@@ -721,7 +706,8 @@ fun HomeScreen(
                         percentage = sessionsPct,
                         title = strings.goalConsistency,
                         subtitle = "${workouts.size} / $sessionsGoal sessions",
-                        goalFill = gf.getOrElse(3) { GoalCardFill(PastelRoseLight, textColor = PastelRoseInkLight, trackColor = PastelRoseInkLight.copy(alpha = 0.18f)) },
+                        bgColor = if (isDark) PastelRoseDark else PastelRoseLight,
+                        inkColor = if (isDark) PastelRoseInkDark else PastelRoseInkLight,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("stat_card_workouts")
@@ -970,19 +956,14 @@ private fun QuickStartSportCard(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAstraPalette.current
-    val tokens = LocalAnimalStyle.current
     val titleColor = if (isActiveSession) palette.selectedTileLabel else text
     val subtitleColor = if (isActiveSession) palette.selectedTileLabel.copy(alpha = 0.72f) else secondary
     val iconTint = if (isActiveSession) palette.selectedTileIcon else palette.accentText
-    val badgeBg = if (isActiveSession) Color.White.copy(alpha = 0.16f) else tokens.tintColor
-    val lineIcon = when (sport.id) {
-        "Running" -> AstraIconType.RUN
-        "Cycling" -> AstraIconType.BIKE
-        "Walking" -> AstraIconType.WALK
-        else -> AstraIconType.GYM
-    }
+    val badgeBg = if (isActiveSession) Color.White.copy(alpha = 0.16f) else palette.accent.copy(alpha = 0.14f)
 
-    AnimalStyleCard(
+    AstraGlassCard(
+        cornerRadius = 24.dp,
+        accentTint = if (isActiveSession) palette.accent else null,
         backgroundOverride = if (isActiveSession) palette.selectedTileBg else null,
         onClick = onClick,
         modifier = modifier.testTag("home_quick_start_${sport.id.lowercase()}")
@@ -996,14 +977,15 @@ private fun QuickStartSportCard(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(tokens.iconBoxRadius))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(badgeBg),
                 contentAlignment = Alignment.Center
             ) {
-                AstraLineIcon(
-                    icon = lineIcon,
+                Icon(
+                    imageVector = sport.icon,
+                    contentDescription = sport.title,
                     tint = iconTint,
-                    size = 20.dp
+                    modifier = Modifier.size(20.dp)
                 )
             }
             Spacer(modifier = Modifier.width(10.dp))
@@ -1013,7 +995,6 @@ private fun QuickStartSportCard(
                     color = titleColor,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = tokens.headingFont,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1021,7 +1002,6 @@ private fun QuickStartSportCard(
                     text = if (isActiveSession) "Active now" else sport.subtitle,
                     color = subtitleColor,
                     fontSize = 11.sp,
-                    fontFamily = tokens.bodyFont,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1139,13 +1119,10 @@ private fun RecentSessionRowCard(
         else -> Icons.Outlined.DirectionsWalk
     }
 
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = card),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .clickable(onClick = onClick)
+    AstraGlassCard(
+        cornerRadius = 22.dp,
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
@@ -1345,16 +1322,14 @@ private fun PastelGoalRingTile(
     percentage: Int,
     title: String,
     subtitle: String,
-    goalFill: GoalCardFill,
+    bgColor: Color,
+    inkColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val tokens = LocalAnimalStyle.current
-    val inkColor = goalFill.textColor
-    val hasGradient = goalFill.startColor != goalFill.endColor
-
-    AnimalStyleCard(
-        backgroundOverride = if (hasGradient) null else goalFill.startColor,
-        gradientOverride = if (hasGradient) Brush.linearGradient(listOf(goalFill.startColor, goalFill.endColor)) else null,
+    AstraGlassCard(
+        cornerRadius = 26.dp,
+        accentTint = inkColor,
+        backgroundOverride = bgColor,
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -1376,7 +1351,7 @@ private fun PastelGoalRingTile(
                     size = 36.dp,
                     strokeWidth = 4.dp,
                     activeColor = inkColor,
-                    trackColor = goalFill.trackColor
+                    trackColor = inkColor.copy(alpha = 0.20f)
                 )
             }
 
@@ -1386,13 +1361,11 @@ private fun PastelGoalRingTile(
                 text = title,
                 color = inkColor,
                 fontWeight = FontWeight.Bold,
-                fontFamily = tokens.headingFont,
                 fontSize = 14.sp
             )
             Text(
                 text = subtitle,
                 color = inkColor.copy(alpha = 0.78f),
-                fontFamily = tokens.bodyFont,
                 fontSize = 11.sp
             )
         }

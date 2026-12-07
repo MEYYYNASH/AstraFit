@@ -30,7 +30,7 @@ object GitHubReleaseUpdater {
     ): ReleaseInfo? = withContext(Dispatchers.IO) {
         val result = checkForUpdateWithStatus(
             currentVersionCode = currentVersionCode,
-            currentVersionName = "3.0.7",
+            currentVersionName = "3.1.0",
             owner = owner,
             repo = repo,
             channel = "Stable"

@@ -96,34 +96,27 @@ class MainActivityLaunchTest {
         composeRule.onNodeWithTag("nav_tab_progress").performClick()
         composeRule.waitForIdle()
 
-        // Profile screen renders Mascot Banner, 10-Animal Style 5x2 Picker, Custom Nickname, Account Coming Soon, and Full Settings
+        // Verify unified Liquid Glass floating navigation is active (no Animal Style override)
+        composeRule.onNodeWithTag("floating_glass_nav_row").assertExists()
+
+        // Profile screen renders Identity Hero, 27+ Liquid Glass Theme Studio (NO old 10-Animal picker), Nickname, Account Coming Soon & Full Settings
         composeRule.onNodeWithTag("nav_tab_profile").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("sign_out_button").assertDoesNotExist()
-        composeRule.onNodeWithTag("animal_mascot_banner_profile").assertExists()
-        composeRule.onNodeWithTag("profile_mascot_picker_card").performScrollTo()
-        composeRule.onNodeWithTag("animal_picker_cat").performClick()
-        composeRule.waitForIdle()
-        assertEquals(com.meyastra.astrafit.ui.theme.AnimalStyleId.CAT, com.meyastra.astrafit.ui.theme.AnimalStylePrefs.loadAnimalStyle(context))
-        composeRule.onNodeWithTag("animal_nav_cat").assertExists()
+        composeRule.onNodeWithTag("profile_mascot_picker_card").assertDoesNotExist()
+        composeRule.onNodeWithTag("animal_picker_cat").assertDoesNotExist()
+        composeRule.onNodeWithTag("animal_mascot_banner_profile").assertDoesNotExist()
+        composeRule.onNodeWithTag("profile_identity_hero_card").assertExists()
+        composeRule.onNodeWithTag("profile_quick_theme_card").performScrollTo().assertExists()
 
-        // Test Piggy Candy Rose unified 1-tap ergonomic navigation (no 2-tap radial fan needed)
-        composeRule.onNodeWithTag("animal_picker_piggy").performClick()
+        // Switch directly to new Shiba Dog & Swift Fox themes right from Profile Theme Studio
+        composeRule.onNodeWithTag("theme_preset_shiba_sunset").performScrollTo().performClick()
         composeRule.waitForIdle()
-        assertEquals(com.meyastra.astrafit.ui.theme.AnimalStyleId.PIGGY, com.meyastra.astrafit.ui.theme.AnimalStylePrefs.loadAnimalStyle(context))
-        composeRule.onNodeWithTag("animal_nav_piggy").assertExists()
-        composeRule.onNodeWithTag("piggy_radial_nav_toggle").assertDoesNotExist()
-        composeRule.onNodeWithTag("nav_tab_home").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("home_screen_column").assertExists()
+        assertEquals(AstraThemePreset.SHIBA_SUNSET, AstraAppearancePrefs.loadTheme(context))
 
-        // Return to Profile in 1 tap and switch back to Panda
-        composeRule.onNodeWithTag("nav_tab_profile").performClick()
+        composeRule.onNodeWithTag("theme_preset_swift_fox_ember").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("profile_mascot_picker_card").performScrollTo()
-        composeRule.onNodeWithTag("animal_picker_panda").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("animal_nav_panda").assertExists()
+        assertEquals(AstraThemePreset.SWIFT_FOX_EMBER, AstraAppearancePrefs.loadTheme(context))
 
         composeRule.onNodeWithTag("profile_custom_nickname_card").performScrollTo().assertExists()
         composeRule.onNodeWithTag("profile_account_coming_soon_card").performScrollTo().assertExists()
@@ -134,13 +127,14 @@ class MainActivityLaunchTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("full_settings_screen_column").assertExists()
         composeRule.onNodeWithTag("settings_liquid_glass_card").assertExists()
+        composeRule.onNodeWithTag("settings_mascot_stickers_card").assertDoesNotExist()
         composeRule.onNodeWithTag("profile_language_card").assertExists()
         composeRule.onNodeWithTag("release_notes_v230_box").performScrollTo().assertExists()
         composeRule.onNodeWithTag("language_option_km").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals(AstraLanguage.KHMER, AstraAppearancePrefs.loadLanguage(context))
 
-        // Expand theme gallery from compact 4-card mode to show all themes including Panda Bamboo & Calico Cat
+        // Expand theme gallery from compact 4-card mode to show all 28 themes (including Panda, Shiba Dog, Swift Fox & Ember Carbon)
         composeRule.onNodeWithTag("profile_theme_studio_card").assertExists()
         composeRule.onNodeWithTag("toggle_theme_gallery_expand").performScrollTo().performClick()
         composeRule.waitForIdle()

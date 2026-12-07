@@ -106,14 +106,12 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.meyastra.astrafit.data.models.WorkoutSession
 import com.meyastra.astrafit.tracking.RouteCodec
-import com.meyastra.astrafit.ui.components.AnimalVectorFace
 import com.meyastra.astrafit.ui.components.LivePulseDot
 import com.meyastra.astrafit.ui.components.MapAvatarPointer
 import com.meyastra.astrafit.ui.components.MapTileStyle
 import com.meyastra.astrafit.ui.components.NativeInteractiveStreetMap
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
-import com.meyastra.astrafit.ui.theme.LocalAnimalStyle
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
@@ -323,8 +321,6 @@ fun MapScreen(
         )
     }
 
-    val tokens = LocalAnimalStyle.current
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -336,11 +332,11 @@ fun MapScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(RoundedCornerShape(tokens.cardRadius))
+                .clip(RoundedCornerShape(28.dp))
                 .border(
                     width = 1.dp,
                     color = if (isDark) Color(0xFF2B3228) else Color(0xFFD5DCD0),
-                    shape = RoundedCornerShape(tokens.cardRadius)
+                    shape = RoundedCornerShape(28.dp)
                 )
                 .testTag("native_street_map_container")
         ) {
@@ -443,12 +439,6 @@ fun MapScreen(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AnimalVectorFace(
-                                animal = tokens.id,
-                                animateIdle = false,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
                             LivePulseDot(
                                 color = if (!inspectingHistory && liveSession.trackerState == ActiveTrackerState.RUNNING) {
                                     darkOverlayAccent
@@ -847,8 +837,8 @@ fun MapScreen(
                             modifier = Modifier
                                 .size(46.dp)
                                 .clip(CircleShape)
-                                .background(tokens.tintColor)
-                                .border(2.5.dp, Color.White, CircleShape)
+                                .background(palette.accent.copy(alpha = 0.16f))
+                                .border(1.5.dp, palette.accent.copy(alpha = 0.65f), CircleShape)
                                 .clickable {
                                     val entries = MapAvatarPointer.entries
                                     val nextIdx = (entries.indexOf(activeAvatarPointer) + 1) % entries.size
@@ -857,10 +847,11 @@ fun MapScreen(
                                 .testTag("map_cycle_avatar_badge"),
                             contentAlignment = Alignment.Center
                         ) {
-                            AnimalVectorFace(
-                                animal = tokens.id,
-                                modifier = Modifier.size(36.dp),
-                                animateIdle = false
+                            Icon(
+                                imageVector = routeIcon,
+                                contentDescription = activeAvatarPointer.englishLabel,
+                                tint = palette.accentText,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
 

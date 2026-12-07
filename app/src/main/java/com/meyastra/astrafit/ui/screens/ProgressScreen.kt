@@ -80,13 +80,7 @@ import com.meyastra.astrafit.ui.theme.PastelPeachInkDark
 import com.meyastra.astrafit.ui.theme.PastelPeachLight
 import com.meyastra.astrafit.ui.theme.PastelRoseInkDark
 import com.meyastra.astrafit.ui.theme.PastelRoseLight
-import com.meyastra.astrafit.ui.components.AnimalMascotBanner
-import com.meyastra.astrafit.ui.components.AnimalStaggerBlock
-import com.meyastra.astrafit.ui.components.AnimalStyleCard
-import com.meyastra.astrafit.ui.components.AnimalVectorFace
-import com.meyastra.astrafit.ui.components.AppTab
 import com.meyastra.astrafit.ui.components.AstraGlassCard
-import com.meyastra.astrafit.ui.theme.LocalAnimalStyle
 import com.meyastra.astrafit.viewmodel.AiCoachUiState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
 import com.meyastra.astrafit.viewmodel.UiState
@@ -179,8 +173,6 @@ fun ProgressScreen(
     val cyclingMins = workouts.filter { it.activityType.equals("Cycling", true) }.sumOf { it.durationMinutes }
     val maxCategoryMins = maxOf(runningMins, gymMins, walkingMins, cyclingMins, 60L).toFloat()
 
-    val tokens = LocalAnimalStyle.current
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -188,28 +180,20 @@ fun ProgressScreen(
             .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag("progress_screen_column")
     ) {
-        AnimalStaggerBlock(index = 0) {
-            AnimalMascotBanner(tab = AppTab.PROGRESS, compact = true)
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        AnimalStaggerBlock(index = 1) {
+        StaggeredSection(delayMillis = 0) {
             Column {
                 Text(
                     text = strings.progressHeaderTag,
-                    color = secondary,
+                    color = palette.accentText,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp,
-                    fontFamily = tokens.bodyFont
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 2.sp
                 )
                 Text(
-                    text = if (tokens.uppercaseHeadings) strings.progressWeeklyAnalytics.uppercase() else strings.progressWeeklyAnalytics,
+                    text = strings.progressWeeklyAnalytics,
                     color = text,
                     fontSize = 26.sp,
-                    fontWeight = tokens.headingWeight,
-                    fontFamily = tokens.headingFont
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
         }
@@ -217,7 +201,7 @@ fun ProgressScreen(
         Spacer(modifier = Modifier.height(14.dp))
 
         // Interactive 7-Day Weekly Distance (km) & Calories Burned (kcal) Compose Bar Chart
-        AnimalStaggerBlock(index = 2) {
+        StaggeredSection(delayMillis = 45) {
             WeeklyDistanceAndCaloriesBarChartCard(
                 workouts = workouts,
                 savedSpeedWorkouts = savedSpeedWorkouts,
@@ -234,13 +218,14 @@ fun ProgressScreen(
         Spacer(modifier = Modifier.height(14.dp))
 
         // Weekly Goal Bar + Category Bars Card
-        AnimalStaggerBlock(index = 3) {
-            AnimalStyleCard(
+        StaggeredSection(delayMillis = 90) {
+            AstraGlassCard(
+                cornerRadius = 28.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("weekly_activity_card")
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
+                Column(modifier = Modifier.padding(20.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -357,9 +342,11 @@ fun ProgressScreen(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // AI Coach Card with Active Animal Avatar
-        AnimalStaggerBlock(index = 4) {
-            AnimalStyleCard(
+        // AI Coach Card (Liquid Glass)
+        StaggeredSection(delayMillis = 135) {
+            AstraGlassCard(
+                cornerRadius = 28.dp,
+                accentTint = palette.accent,
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(
@@ -370,35 +357,35 @@ fun ProgressScreen(
                     )
                     .testTag("ai_coach_card")
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
+                Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(50.dp)
+                                .size(46.dp)
                                 .clip(CircleShape)
-                                .background(tokens.tintColor)
-                                .border(1.5.dp, palette.accent, CircleShape),
+                                .background(palette.accent.copy(alpha = 0.16f))
+                                .border(1.5.dp, palette.accent.copy(alpha = 0.5f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            AnimalVectorFace(
-                                animal = tokens.id,
-                                modifier = Modifier.size(40.dp)
+                            Icon(
+                                imageVector = Icons.Outlined.AutoAwesome,
+                                contentDescription = "AI Coach",
+                                tint = palette.accentText,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "AI Coach · ${tokens.id.displayName}",
+                                text = "AI Coach",
                                 color = text,
                                 fontWeight = FontWeight.Bold,
-                                fontFamily = tokens.headingFont,
                                 fontSize = 18.sp
                             )
                             Text(
                                 text = "Insights tuned to your ${selectedCategoryIds.size} focus areas",
                                 color = secondary,
-                                fontSize = 12.sp,
-                                fontFamily = tokens.bodyFont
+                                fontSize = 12.sp
                             )
                         }
                     }

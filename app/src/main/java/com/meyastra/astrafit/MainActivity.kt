@@ -65,8 +65,6 @@ import com.meyastra.astrafit.data.AstraFitRepository
 import com.meyastra.astrafit.data.LocalOfflineAstraFitRepository
 import com.meyastra.astrafit.data.repository.WorkoutTelemetryRepository
 import com.meyastra.astrafit.ui.components.AmbientGlassBackground
-import com.meyastra.astrafit.ui.components.AnimalBottomNavigation
-import com.meyastra.astrafit.ui.components.AnimalStyleBackground
 import com.meyastra.astrafit.ui.components.AppTab
 import com.meyastra.astrafit.ui.components.AstraFitBottomNavigation
 import com.meyastra.astrafit.ui.components.AstraFitNavigationRail
@@ -82,8 +80,6 @@ import com.meyastra.astrafit.ui.screens.ProgressScreen
 import com.meyastra.astrafit.ui.screens.SettingsScreen
 import com.meyastra.astrafit.ui.settings.SpeedSettingsScreen
 import com.meyastra.astrafit.ui.summary.WorkoutSummaryScreen
-import com.meyastra.astrafit.ui.theme.AnimalStyleId
-import com.meyastra.astrafit.ui.theme.AnimalStylePrefs
 import com.meyastra.astrafit.ui.theme.AstraAppearancePrefs
 import com.meyastra.astrafit.ui.theme.AstraFitTheme
 import com.meyastra.astrafit.ui.theme.AstraMascotSticker
@@ -133,27 +129,20 @@ fun AstraFitRootApp(
     var customNickname by remember(context) {
         mutableStateOf(AstraAppearancePrefs.loadCustomNickname(context))
     }
-    var selectedAnimalStyle by remember(context) {
-        mutableStateOf(AnimalStylePrefs.loadAnimalStyle(context))
-    }
-    var useAnimalStyleTheme by remember(context) {
-        mutableStateOf(AnimalStylePrefs.isAnimalStyleActive(context))
-    }
-    var animalReplayTrigger by remember { mutableStateOf(0) }
 
     val onSelectTheme: (AstraThemePreset) -> Unit = { preset ->
         selectedTheme = preset
-        useAnimalStyleTheme = false
         AstraAppearancePrefs.saveTheme(context, preset)
-        AnimalStylePrefs.setAnimalStyleActive(context, false)
+        preset.suggestedSticker?.let { suggested ->
+            selectedMascot = suggested
+            AstraAppearancePrefs.saveMascotSticker(context, suggested)
+        }
     }
     val onApplyCustomTheme: (CustomAstraThemeConfig) -> Unit = { updatedConfig ->
         customThemeConfig = updatedConfig
         selectedTheme = AstraThemePreset.CUSTOM_STUDIO
-        useAnimalStyleTheme = false
         AstraAppearancePrefs.saveCustomThemeConfig(context, updatedConfig)
         AstraAppearancePrefs.saveTheme(context, AstraThemePreset.CUSTOM_STUDIO)
-        AnimalStylePrefs.setAnimalStyleActive(context, false)
     }
     val onSelectLanguage: (AstraLanguage) -> Unit = { language ->
         selectedLanguage = language
@@ -162,17 +151,6 @@ fun AstraFitRootApp(
     val onSelectMascot: (AstraMascotSticker) -> Unit = { mascot ->
         selectedMascot = mascot
         AstraAppearancePrefs.saveMascotSticker(context, mascot)
-        val mapped = AnimalStyleId.fromLegacyMascot(mascot)
-        selectedAnimalStyle = mapped
-        useAnimalStyleTheme = true
-        animalReplayTrigger += 1
-        AnimalStylePrefs.saveAnimalStyle(context, mapped)
-    }
-    val onSelectAnimalStyle: (AnimalStyleId) -> Unit = { animal ->
-        selectedAnimalStyle = animal
-        useAnimalStyleTheme = true
-        animalReplayTrigger += 1
-        AnimalStylePrefs.saveAnimalStyle(context, animal)
     }
     val onToggleGlassUi: (Boolean) -> Unit = { enabled ->
         isGlassUiEnabled = enabled
@@ -183,9 +161,7 @@ fun AstraFitRootApp(
         AstraAppearancePrefs.saveCustomNickname(context, customNickname)
     }
 
-    val isDark = if (useAnimalStyleTheme) {
-        selectedAnimalStyle.tokens.isDark
-    } else if (selectedTheme == AstraThemePreset.CUSTOM_STUDIO) {
+    val isDark = if (selectedTheme == AstraThemePreset.CUSTOM_STUDIO) {
         customThemeConfig.isDark
     } else {
         selectedTheme.isDark
@@ -231,10 +207,7 @@ fun AstraFitRootApp(
         customConfig = customThemeConfig,
         language = selectedLanguage,
         mascotSticker = selectedMascot,
-        isGlassUiEnabled = isGlassUiEnabled,
-        animalStyle = selectedAnimalStyle,
-        useAnimalStyleTheme = useAnimalStyleTheme,
-        animalReplayTrigger = animalReplayTrigger
+        isGlassUiEnabled = isGlassUiEnabled
     ) {
         val activeUser = currentUser
         if (!firebaseReady || activeUser == null) {
@@ -245,8 +218,6 @@ fun AstraFitRootApp(
                 customThemeConfig = customThemeConfig,
                 selectedLanguage = selectedLanguage,
                 selectedMascot = selectedMascot,
-                selectedAnimalStyle = selectedAnimalStyle,
-                useAnimalStyleTheme = useAnimalStyleTheme,
                 isGlassUiEnabled = isGlassUiEnabled,
                 customNickname = customNickname,
                 useCloudBackend = false,
@@ -255,7 +226,6 @@ fun AstraFitRootApp(
                 onApplyCustomTheme = onApplyCustomTheme,
                 onSelectLanguage = onSelectLanguage,
                 onSelectMascot = onSelectMascot,
-                onSelectAnimalStyle = onSelectAnimalStyle,
                 onToggleGlassUi = onToggleGlassUi,
                 onSaveNickname = onSaveNickname,
                 onThemeChange = { wantDark ->
@@ -277,8 +247,6 @@ fun AstraFitRootApp(
                     customThemeConfig = customThemeConfig,
                     selectedLanguage = selectedLanguage,
                     selectedMascot = selectedMascot,
-                    selectedAnimalStyle = selectedAnimalStyle,
-                    useAnimalStyleTheme = useAnimalStyleTheme,
                     isGlassUiEnabled = isGlassUiEnabled,
                     customNickname = customNickname,
                     useCloudBackend = true,
@@ -287,7 +255,6 @@ fun AstraFitRootApp(
                     onApplyCustomTheme = onApplyCustomTheme,
                     onSelectLanguage = onSelectLanguage,
                     onSelectMascot = onSelectMascot,
-                    onSelectAnimalStyle = onSelectAnimalStyle,
                     onToggleGlassUi = onToggleGlassUi,
                     onSaveNickname = onSaveNickname,
                     onThemeChange = { wantDark ->
@@ -312,8 +279,6 @@ fun AstraFitAuthenticatedApp(
     customThemeConfig: CustomAstraThemeConfig = CustomAstraThemeConfig(),
     selectedLanguage: AstraLanguage = AstraLanguage.ENGLISH,
     selectedMascot: AstraMascotSticker = AstraMascotSticker.PANDA,
-    selectedAnimalStyle: AnimalStyleId = AnimalStyleId.PANDA,
-    useAnimalStyleTheme: Boolean = true,
     isGlassUiEnabled: Boolean = true,
     customNickname: String = "",
     useCloudBackend: Boolean = true,
@@ -322,7 +287,6 @@ fun AstraFitAuthenticatedApp(
     onApplyCustomTheme: (CustomAstraThemeConfig) -> Unit = {},
     onSelectLanguage: (AstraLanguage) -> Unit = {},
     onSelectMascot: (AstraMascotSticker) -> Unit = {},
-    onSelectAnimalStyle: (AnimalStyleId) -> Unit = {},
     onToggleGlassUi: (Boolean) -> Unit = {},
     onSaveNickname: (String) -> Unit = {},
     onThemeChange: (Boolean) -> Unit,
@@ -520,8 +484,9 @@ fun AstraFitAuthenticatedApp(
                             val workoutsList = (workoutsState as? UiState.Success)?.data.orEmpty()
                             val userProfile = (profileState as? UiState.Success)?.data
 
-                            AnimatedContent(
-                                targetState = selectedTab,
+                            if (!showFullSettings && !showSpeedSettings && activeWorkoutSummary == null) {
+                                AnimatedContent(
+                                    targetState = selectedTab,
                                 transitionSpec = {
                                     if (reducedMotion) {
                                         fadeIn(snap()) togetherWith fadeOut(snap())
@@ -734,10 +699,11 @@ fun AstraFitAuthenticatedApp(
                                 customThemeConfig = customThemeConfig,
                                 selectedLanguage = selectedLanguage,
                                 selectedMascot = selectedMascot,
-                                selectedAnimalStyle = selectedAnimalStyle,
                                 customNickname = customNickname,
                                 userEmail = userEmail,
                                 profile = userProfile,
+                                onSelectTheme = onSelectTheme,
+                                onApplyCustomTheme = onApplyCustomTheme,
                                 onSaveNickname = { newNickname ->
                                     onSaveNickname(newNickname)
                                     viewModel.saveUserProfileSettings(
@@ -749,8 +715,6 @@ fun AstraFitAuthenticatedApp(
                                         releaseChannel = userProfile?.releaseChannel ?: "Stable"
                                     )
                                 },
-                                onSelectMascot = onSelectMascot,
-                                onSelectAnimalStyle = onSelectAnimalStyle,
                                 onOpenFullSettings = { showFullSettings = true },
                                 onSignOut = if (useCloudBackend) {
                                     {
@@ -766,41 +730,34 @@ fun AstraFitAuthenticatedApp(
                             )
                         }
                     }
+                            }
 
-                            // 10 Unique Animal Bottom Navigations (or classic glass nav when using Theme Studio)
+                            // Floating Liquid Glass Bottom Navigation harmonized to active theme
                             if (!isWideScreen && !showSpeedSettings && !showFullSettings && activeWorkoutSummary == null) {
                                 Box(
                                     modifier = Modifier.align(Alignment.BottomCenter)
                                 ) {
-                                    if (useAnimalStyleTheme) {
-                                        AnimalBottomNavigation(
-                                            selectedTab = selectedTab,
-                                            onSelectTab = { selectedTab = it },
-                                            onQuickActionClick = { showQuickLogSheet = true }
-                                        )
-                                    } else {
-                                        AstraFitBottomNavigation(
-                                            selectedTab = selectedTab,
-                                            isDark = isDark,
-                                            cardColor = card,
-                                            textColor = textColor,
-                                            secondaryColor = secondary,
-                                            onSelectTab = { selectedTab = it },
-                                            onQuickActionClick = { showQuickLogSheet = true },
-                                            liveSession = liveSession,
-                                            speedUnit = speedSettings.speedUnit,
-                                            onTogglePauseResume = {
-                                                if (liveSession.trackerState == com.meyastra.astrafit.viewmodel.ActiveTrackerState.RUNNING) {
-                                                    viewModel.pauseGpsWorkout(context)
-                                                } else if (liveSession.trackerState == com.meyastra.astrafit.viewmodel.ActiveTrackerState.PAUSED) {
-                                                    viewModel.resumeGpsWorkout(context, true)
-                                                }
-                                            },
-                                            onOpenLiveWorkout = {
-                                                selectedTab = AppTab.ACTIVITY
+                                    AstraFitBottomNavigation(
+                                        selectedTab = selectedTab,
+                                        isDark = isDark,
+                                        cardColor = card,
+                                        textColor = textColor,
+                                        secondaryColor = secondary,
+                                        onSelectTab = { selectedTab = it },
+                                        onQuickActionClick = { showQuickLogSheet = true },
+                                        liveSession = liveSession,
+                                        speedUnit = speedSettings.speedUnit,
+                                        onTogglePauseResume = {
+                                            if (liveSession.trackerState == com.meyastra.astrafit.viewmodel.ActiveTrackerState.RUNNING) {
+                                                viewModel.pauseGpsWorkout(context)
+                                            } else if (liveSession.trackerState == com.meyastra.astrafit.viewmodel.ActiveTrackerState.PAUSED) {
+                                                viewModel.resumeGpsWorkout(context, true)
                                             }
-                                        )
-                                    }
+                                        },
+                                        onOpenLiveWorkout = {
+                                            selectedTab = AppTab.ACTIVITY
+                                        }
+                                    )
                                 }
                             }
 
@@ -813,7 +770,6 @@ fun AstraFitAuthenticatedApp(
                                     customThemeConfig = customThemeConfig,
                                     selectedLanguage = selectedLanguage,
                                     selectedMascot = selectedMascot,
-                                    selectedAnimalStyle = selectedAnimalStyle,
                                     isGlassUiEnabled = isGlassUiEnabled,
                                     customNickname = customNickname,
                                     profile = userProfile,
@@ -823,7 +779,6 @@ fun AstraFitAuthenticatedApp(
                                     onApplyCustomTheme = onApplyCustomTheme,
                                     onSelectLanguage = onSelectLanguage,
                                     onSelectMascot = onSelectMascot,
-                                    onSelectAnimalStyle = onSelectAnimalStyle,
                                     onToggleGlassUi = onToggleGlassUi,
                                     onThemeChange = onThemeChange,
                                     onOpenSpeedSettings = { showSpeedSettings = true },
@@ -895,11 +850,7 @@ fun AstraFitAuthenticatedApp(
         }
             }
             }
-            if (useAnimalStyleTheme) {
-                AnimalStyleBackground { renderMainShell() }
-            } else {
-                AmbientGlassBackground { renderMainShell() }
-            }
+            AmbientGlassBackground { renderMainShell() }
         }
     }
 }

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -43,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -51,19 +53,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.meyastra.astrafit.data.models.UserProfile
-import com.meyastra.astrafit.ui.components.AnimalStaggerBlock
-import com.meyastra.astrafit.ui.components.AnimalStyleCard
-import com.meyastra.astrafit.ui.components.AnimalStylePickerGrid
-import com.meyastra.astrafit.ui.components.AnimalVectorFace
-import com.meyastra.astrafit.ui.components.AstraIconType
-import com.meyastra.astrafit.ui.components.AstraLineIcon
+import com.meyastra.astrafit.ui.components.AstraGlassCard
+import com.meyastra.astrafit.ui.components.CustomThemeStudioBuilder
+import com.meyastra.astrafit.ui.components.FloatingMascotSticker
+import com.meyastra.astrafit.ui.components.StaggeredSection
+import com.meyastra.astrafit.ui.components.ThemePresetGalleryGrid
 import com.meyastra.astrafit.ui.i18n.AstraLanguage
 import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
-import com.meyastra.astrafit.ui.theme.AnimalStyleId
 import com.meyastra.astrafit.ui.theme.AstraMascotSticker
 import com.meyastra.astrafit.ui.theme.AstraThemePreset
 import com.meyastra.astrafit.ui.theme.CustomAstraThemeConfig
-import com.meyastra.astrafit.ui.theme.LocalAnimalStyle
 import com.meyastra.astrafit.ui.theme.LocalAstraGlassEnabled
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import kotlinx.coroutines.delay
@@ -78,18 +77,16 @@ fun ProfileScreen(
     customThemeConfig: CustomAstraThemeConfig = CustomAstraThemeConfig(),
     selectedLanguage: AstraLanguage = AstraLanguage.ENGLISH,
     selectedMascot: AstraMascotSticker = AstraMascotSticker.PANDA,
-    selectedAnimalStyle: AnimalStyleId = AnimalStyleId.PANDA,
     customNickname: String = "",
     userEmail: String?,
     profile: UserProfile?,
+    onSelectTheme: (AstraThemePreset) -> Unit = {},
+    onApplyCustomTheme: (CustomAstraThemeConfig) -> Unit = {},
     onSaveNickname: (String) -> Unit = {},
-    onSelectMascot: (AstraMascotSticker) -> Unit = {},
-    onSelectAnimalStyle: (AnimalStyleId) -> Unit = {},
     onOpenFullSettings: () -> Unit = {},
     onSignOut: (() -> Unit)? = null
 ) {
     val palette = LocalAstraPalette.current
-    val tokens = LocalAnimalStyle.current
     val strings = LocalAstraStrings.current
     val isGlassEnabled = LocalAstraGlassEnabled.current
     val isKhmer = selectedLanguage == AstraLanguage.KHMER
@@ -109,6 +106,12 @@ fun ProfileScreen(
         }
     }
 
+    val activeThemeName = if (selectedTheme == AstraThemePreset.CUSTOM_STUDIO) {
+        customThemeConfig.name.ifBlank { "Custom Studio" }
+    } else {
+        selectedTheme.displayName
+    }
+
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
@@ -116,147 +119,134 @@ fun ProfileScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 440.dp)
+                .widthIn(max = 520.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 18.dp, vertical = 14.dp)
                 .testTag("profile_screen_column")
         ) {
-            // 1. Unified Athlete Identity & Companion Hero Card (no duplicate animal face)
-            AnimalStaggerBlock(index = 0) {
-                AnimalStyleCard(
+            // 1. Clean Liquid Glass Athlete Identity Hero Card
+            StaggeredSection(delayMillis = 0) {
+                AstraGlassCard(
+                    cornerRadius = 30.dp,
+                    accentTint = palette.accent,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("profile_identity_hero_card")
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(18.dp)
+                            .padding(20.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                        Box(
+                            modifier = Modifier
+                                .size(78.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(
+                                            palette.accent.copy(alpha = if (isDark) 0.28f else 0.20f),
+                                            palette.surfaceVariant.copy(alpha = 0.85f)
+                                        )
+                                    )
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = palette.accent.copy(alpha = 0.45f),
+                                    shape = RoundedCornerShape(24.dp)
+                                )
+                                .testTag("profile_mascot_avatar"),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(80.dp)
-                                    .clip(RoundedCornerShape(tokens.mascotFrameRadius))
-                                    .background(tokens.tintColor)
-                                    .then(
-                                        if (tokens.borderWidth > 0.dp) {
-                                            Modifier.border(
-                                                1.dp,
-                                                tokens.borderColor.copy(alpha = 0.45f),
-                                                RoundedCornerShape(tokens.mascotFrameRadius)
-                                            )
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
-                                    .testTag("profile_mascot_avatar"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                AnimalVectorFace(
-                                    animal = selectedAnimalStyle,
-                                    modifier = Modifier.size(66.dp)
+                            if (selectedMascot.drawableRes != null) {
+                                FloatingMascotSticker(
+                                    sticker = selectedMascot,
+                                    size = 64.dp
                                 )
-                            }
-
-                            Spacer(modifier = Modifier.width(14.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = currentResolvedNickname,
-                                        color = text,
-                                        fontWeight = tokens.headingWeight,
-                                        fontFamily = tokens.headingFont,
-                                        fontSize = 21.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("profile_display_nickname_text")
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = palette.accent.copy(alpha = 0.16f)
-                                    ) {
-                                        Text(
-                                            text = "v${BuildConfig.VERSION_NAME}",
-                                            color = palette.accentText,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(3.dp))
+                            } else {
                                 Text(
-                                    text = userEmail ?: if (isKhmer) "ឧបករណ៍ផ្ទាល់ខ្លួន (Local Mode)" else "Local Device Mode",
-                                    color = secondary,
-                                    fontSize = 12.sp,
-                                    fontFamily = tokens.bodyFont,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = currentResolvedNickname.firstOrNull()?.uppercase() ?: "A",
+                                    color = palette.accentText,
+                                    fontSize = 30.sp,
+                                    fontWeight = FontWeight.ExtraBold
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = palette.accent.copy(alpha = 0.16f)
-                                    ) {
-                                        Text(
-                                            text = tokens.styleName,
-                                            color = palette.accentText,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            fontFamily = tokens.bodyFont,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = tokens.tintColor
-                                    ) {
-                                        Text(
-                                            text = if (isGlassEnabled) tokens.chipTagLabel else "Minimal UI",
-                                            color = text,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontFamily = tokens.bodyFont,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.width(16.dp))
 
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = tokens.tintColor.copy(alpha = 0.55f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("animal_mascot_banner_profile")
-                        ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = currentResolvedNickname,
+                                    color = text,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 21.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("profile_display_nickname_text")
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = palette.accent.copy(alpha = 0.18f)
+                                ) {
+                                    Text(
+                                        text = "v${BuildConfig.VERSION_NAME}",
+                                        color = palette.accentText,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(3.dp))
                             Text(
-                                text = "${tokens.id.displayName}: Pick your buddy — the whole app adapts cleanly with it.",
-                                color = text,
+                                text = userEmail ?: if (isKhmer) "ឧបករណ៍ផ្ទាល់ខ្លួន (Local Mode)" else "Local Device Mode",
+                                color = secondary,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                fontFamily = tokens.bodyFont,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = palette.accent.copy(alpha = 0.16f)
+                                ) {
+                                    Text(
+                                        text = activeThemeName,
+                                        color = palette.accentText,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = palette.surfaceVariant.copy(alpha = 0.85f)
+                                ) {
+                                    Text(
+                                        text = if (isGlassEnabled) "Liquid Glass" else "Minimal UI",
+                                        color = text,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -264,50 +254,74 @@ fun ProfileScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 2. Cute Companion Stickers — 5x2 Animal Style Picker Grid (Transforms whole app!)
-            AnimalStaggerBlock(index = 2) {
-                AnimalStyleCard(
+            // 2. Full Liquid Glass Theme Studio (27+ Themes: Panda, Shiba Dog, Swift Fox, Cat, Bunny + Custom Studio)
+            StaggeredSection(delayMillis = 45) {
+                AstraGlassCard(
+                    cornerRadius = 28.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("profile_mascot_picker_card")
+                        .testTag("profile_quick_theme_card")
                 ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
+                    Column(modifier = Modifier.padding(20.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (isKhmer) "ស្ទីគ័រសត្វទាំង ១០ រចនាប័ទ្ម" else "Cute Companion Stickers",
-                                    color = text,
-                                    fontWeight = tokens.headingWeight,
-                                    fontFamily = tokens.headingFont,
-                                    fontSize = 18.sp
-                                )
-                                Text(
-                                    text = if (isKhmer) {
-                                        "ជ្រើសសត្វមួយដើម្បីផ្លាស់ប្តូរពណ៌ ពុម្ពអក្សរ និងចលនាកម្មវិធីទាំងមូល"
-                                    } else {
-                                        "10 distinct styles · Re-themes colors, font, cards, motion & nav"
-                                    },
-                                    color = secondary,
-                                    fontSize = 12.sp,
-                                    fontFamily = tokens.bodyFont
-                                )
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.accent.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Palette,
+                                        contentDescription = "Theme Studio",
+                                        tint = palette.accentText,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = if (isKhmer) "ស្ទូឌីយោធីម · 27+ ធីម" else "Theme Studio · 27+ Styles",
+                                        color = text,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 16.5.sp
+                                    )
+                                    Text(
+                                        text = if (isKhmer) {
+                                            "ខ្លាឃ្មុំផេនដា ឆ្កែស៊ីបា កញ្ជ្រោង ឆ្មា & បង្កើតធីមផ្ទាល់ខ្លួន"
+                                        } else {
+                                            "Panda, Shiba Dog, Swift Fox, Cat, Bunny & Custom Glass"
+                                        },
+                                        color = secondary,
+                                        fontSize = 12.sp
+                                    )
+                                }
                             }
-                            AstraLineIcon(
-                                icon = AstraIconType.SPARK,
-                                tint = palette.accent,
-                                size = 20.dp
-                            )
                         }
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        AnimalStylePickerGrid(
-                            selectedAnimal = selectedAnimalStyle,
-                            onSelectAnimal = onSelectAnimalStyle
+                        ThemePresetGalleryGrid(
+                            selectedPreset = selectedTheme,
+                            customConfig = customThemeConfig,
+                            initiallyExpanded = false,
+                            onSelectPreset = onSelectTheme
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        CustomThemeStudioBuilder(
+                            customConfig = customThemeConfig,
+                            isCustomSelected = selectedTheme == AstraThemePreset.CUSTOM_STUDIO,
+                            onApplyCustomTheme = onApplyCustomTheme
                         )
                     }
                 }
@@ -316,13 +330,14 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             // 3. Custom Nickname Card
-            AnimalStaggerBlock(index = 3) {
-                AnimalStyleCard(
+            StaggeredSection(delayMillis = 90) {
+                AstraGlassCard(
+                    cornerRadius = 28.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("profile_custom_nickname_card")
                 ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
+                    Column(modifier = Modifier.padding(20.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -331,7 +346,7 @@ fun ProfileScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
-                                        .size(38.dp)
+                                        .size(40.dp)
                                         .clip(CircleShape)
                                         .background(palette.accent.copy(alpha = 0.16f)),
                                     contentAlignment = Alignment.Center
@@ -340,16 +355,15 @@ fun ProfileScreen(
                                         imageVector = Icons.Outlined.Badge,
                                         contentDescription = "Custom Nickname",
                                         tint = palette.accentText,
-                                        modifier = Modifier.size(19.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(10.dp))
+                                Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Text(
                                         text = if (isKhmer) "ឈ្មោះហៅក្រៅ (Custom Nickname)" else "Custom Nickname",
                                         color = text,
                                         fontWeight = FontWeight.Bold,
-                                        fontFamily = tokens.headingFont,
                                         fontSize = 16.sp
                                     )
                                     Text(
@@ -359,8 +373,7 @@ fun ProfileScreen(
                                             "Personalize your greeting across AstraFit right now"
                                         },
                                         color = secondary,
-                                        fontSize = 12.sp,
-                                        fontFamily = tokens.bodyFont
+                                        fontSize = 12.sp
                                     )
                                 }
                             }
@@ -401,7 +414,7 @@ fun ProfileScreen(
                                 Text(if (isKhmer) "បញ្ចូលឈ្មោះហៅក្រៅរបស់អ្នក" else "Enter your nickname")
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(tokens.buttonRadius.coerceAtMost(20.dp)),
+                            shape = RoundedCornerShape(18.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("profile_nickname_input")
@@ -420,7 +433,7 @@ fun ProfileScreen(
                                 containerColor = palette.accent,
                                 contentColor = palette.onAccent
                             ),
-                            shape = RoundedCornerShape(tokens.buttonRadius),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
@@ -439,13 +452,14 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             // 4. Account Login & Sign Up — Coming Soon Card
-            AnimalStaggerBlock(index = 4) {
-                AnimalStyleCard(
+            StaggeredSection(delayMillis = 135) {
+                AstraGlassCard(
+                    cornerRadius = 28.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("profile_account_coming_soon_card")
                 ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
+                    Column(modifier = Modifier.padding(20.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -459,7 +473,7 @@ fun ProfileScreen(
                                     modifier = Modifier
                                         .size(42.dp)
                                         .clip(CircleShape)
-                                        .background(tokens.tintColor),
+                                        .background(palette.surfaceVariant),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -475,14 +489,12 @@ fun ProfileScreen(
                                         text = if (isKhmer) "ចូលគណនី & បង្កើតគណនី" else "Login & Sign Up Account",
                                         color = text,
                                         fontWeight = FontWeight.Bold,
-                                        fontFamily = tokens.headingFont,
                                         fontSize = 15.5.sp
                                     )
                                     Text(
                                         text = if (isKhmer) "រក្សាទុកលើ Cloud ឆ្លងឧបករណ៍" else "Cloud backup & multi-device sync",
                                         color = secondary,
-                                        fontSize = 12.sp,
-                                        fontFamily = tokens.bodyFont
+                                        fontSize = 12.sp
                                     )
                                 }
                             }
@@ -519,18 +531,19 @@ fun ProfileScreen(
                             },
                             color = secondary,
                             fontSize = 12.5.sp,
-                            fontFamily = tokens.bodyFont,
                             lineHeight = 18.sp
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             // 5. Dedicated Full Settings Button
-            AnimalStaggerBlock(index = 5) {
-                AnimalStyleCard(
+            StaggeredSection(delayMillis = 175) {
+                AstraGlassCard(
+                    cornerRadius = 26.dp,
+                    accentTint = palette.accent,
                     onClick = onOpenFullSettings,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -539,13 +552,13 @@ fun ProfileScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(46.dp)
-                                .clip(RoundedCornerShape(tokens.iconBoxRadius))
+                                .clip(RoundedCornerShape(16.dp))
                                 .background(palette.accent),
                             contentAlignment = Alignment.Center
                         ) {
@@ -564,18 +577,16 @@ fun ProfileScreen(
                                 text = if (isKhmer) "ការកំណត់ពេញលេញ (Settings)" else "Full Settings",
                                 color = text,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontFamily = tokens.headingFont,
                                 fontSize = 16.sp
                             )
                             Text(
                                 text = if (isKhmer) {
-                                    "10 Animal Styles, 21+ Themes, ភាសា, GPS, គោលដៅ & អាប់ដេត"
+                                    "27+ ធីម Liquid Glass, ភាសា, GPS, គោលដៅ & អាប់ដេត"
                                 } else {
-                                    "10 Animal Styles, 21+ Themes, Language, GPS, Goals & Updates"
+                                    "27+ Liquid Glass Themes, Language, GPS, Goals & Updates"
                                 },
                                 color = secondary,
-                                fontSize = 12.sp,
-                                fontFamily = tokens.bodyFont
+                                fontSize = 12.sp
                             )
                         }
 
@@ -594,7 +605,7 @@ fun ProfileScreen(
 
                 OutlinedButton(
                     onClick = onSignOut,
-                    shape = RoundedCornerShape(tokens.buttonRadius),
+                    shape = RoundedCornerShape(50),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)

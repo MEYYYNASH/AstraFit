@@ -75,6 +75,11 @@ import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 
 private val CustomAccentSwatches = listOf(
     0xFFC6F24EL to "Electric Lime",
+    0xFF22A06BL to "Panda Mint",
+    0xFFEA7C24L to "Shiba Gold",
+    0xFFFF6D28L to "Fox Ember",
+    0xFFFF6B57L to "Calico Coral",
+    0xFFD96BC6L to "Bunny Rose",
     0xFF2563EBL to "Velocity Blue",
     0xFF10B981L to "Khmer Emerald",
     0xFFFACC15L to "Angkor Gold",
@@ -83,21 +88,20 @@ private val CustomAccentSwatches = listOf(
     0xFFEC4899L to "Laser Pink",
     0xFFA78BFAL to "Ultraviolet",
     0xFF38E8D0L to "Aqua Cyan",
-    0xFF38BDF8L to "Arctic Sky",
-    0xFF84CC16L to "Matcha Volt",
+    0xFF0284C7L to "Penguin Ice",
     0xFFE2E8F0L to "Titanium Mono"
 )
 
 private enum class ThemeFilterTab {
     ALL,
+    CUTE_NATURE,
     LIGHT,
     DARK
 }
 
 /**
- * Interactive 2-column gallery of all 18 curated AstraFit themes + user's Custom Studio card.
- * Supports collapsible Compact mode (shows top 4 themes by default) and "Show All / Hide Themes"
- * toggle with All / Light / Dark filters so the screen never feels cluttered.
+ * Interactive 2-column gallery of all 27 curated AstraFit themes (including Panda, Shiba Dog,
+ * Swift Fox, Calico Cat, Cloud Bunny, Polar Penguin, Lucky Frog) + Custom Studio card.
  */
 @Composable
 fun ThemePresetGalleryGrid(
@@ -118,6 +122,7 @@ fun ThemePresetGalleryGrid(
     val filteredEntries = remember(activeFilter, customConfig.isDark) {
         when (activeFilter) {
             ThemeFilterTab.ALL -> allEntries
+            ThemeFilterTab.CUTE_NATURE -> allEntries.filter { it.isCuteNatureTheme }
             ThemeFilterTab.LIGHT -> allEntries.filter { preset ->
                 if (preset == AstraThemePreset.CUSTOM_STUDIO) !customConfig.isDark else !preset.isDark
             }
@@ -127,7 +132,7 @@ fun ThemePresetGalleryGrid(
         }
     }
 
-    // In compact mode, show 4 featured presets (always keeping the currently selected preset + Panda & Cat visible)
+    // In compact mode, show 4 featured presets (keeping selected + Panda, Shiba Dog, Swift Fox & Cat front and center)
     val visiblePresets = remember(isExpanded, filteredEntries, selectedPreset) {
         if (isExpanded) {
             filteredEntries
@@ -135,10 +140,11 @@ fun ThemePresetGalleryGrid(
             val defaultFeatured = listOf(
                 selectedPreset,
                 AstraThemePreset.PANDA_BAMBOO,
+                AstraThemePreset.SHIBA_SUNSET,
+                AstraThemePreset.SWIFT_FOX_EMBER,
                 AstraThemePreset.CALICO_CAT,
-                AstraThemePreset.MIDNIGHT_NEKO,
+                AstraThemePreset.CLOUD_BUNNY_PASTEL,
                 AstraThemePreset.LIME_STUDIO,
-                AstraThemePreset.OBSIDIAN_LIME,
                 AstraThemePreset.CUSTOM_STUDIO
             ).distinct().take(4)
             defaultFeatured
@@ -208,10 +214,12 @@ fun ThemePresetGalleryGrid(
             }
         }
 
-        // Category Filter Tabs when expanded (All / Light / Dark)
+        // Category Filter Tabs when expanded (All / Cute & Nature / Light / Dark)
         AnimatedVisibility(visible = isExpanded) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChip(
@@ -230,11 +238,26 @@ fun ThemePresetGalleryGrid(
                     modifier = Modifier.testTag("theme_filter_all")
                 )
                 FilterChip(
+                    selected = activeFilter == ThemeFilterTab.CUTE_NATURE,
+                    onClick = { activeFilter = ThemeFilterTab.CUTE_NATURE },
+                    label = {
+                        Text(
+                            text = if (isKhmer) "Panda · ឆ្កែ · កញ្ជ្រោង" else "Panda, Dog & Fox",
+                            fontSize = 12.sp
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = palette.accent,
+                        selectedLabelColor = palette.onAccent
+                    ),
+                    modifier = Modifier.testTag("theme_filter_cute_nature")
+                )
+                FilterChip(
                     selected = activeFilter == ThemeFilterTab.LIGHT,
                     onClick = { activeFilter = ThemeFilterTab.LIGHT },
                     label = {
                         Text(
-                            text = if (isKhmer) "ផ្ទៃភ្លឺ (Light)" else "Light Themes",
+                            text = if (isKhmer) "ផ្ទៃភ្លឺ (Light)" else "Light",
                             fontSize = 12.sp
                         )
                     },
@@ -249,7 +272,7 @@ fun ThemePresetGalleryGrid(
                     onClick = { activeFilter = ThemeFilterTab.DARK },
                     label = {
                         Text(
-                            text = if (isKhmer) "ផ្ទៃងងឹត (Dark)" else "Dark Themes",
+                            text = if (isKhmer) "ផ្ទៃងងឹត (Dark)" else "Dark",
                             fontSize = 12.sp
                         )
                     },
@@ -339,6 +362,7 @@ fun CustomThemeStudioBuilder(
     var accentHex by remember(customConfig.accentHex) { mutableLongStateOf(customConfig.accentHex) }
     var isDark by remember(customConfig.isDark) { mutableStateOf(customConfig.isDark) }
     var isOled by remember(customConfig.isPureOled) { mutableStateOf(customConfig.isPureOled) }
+    var tintedGlass by remember(customConfig.tintedGlass) { mutableStateOf(customConfig.tintedGlass) }
     var customHexInput by remember(customConfig.accentHex) {
         mutableStateOf(String.format("#%06X", (customConfig.accentHex and 0xFFFFFF)))
     }
@@ -436,16 +460,78 @@ fun CustomThemeStudioBuilder(
             }
 
             AnimatedVisibility(visible = isBuilderExpanded) {
+                val draftConfig = CustomAstraThemeConfig(
+                    name = themeName.trim().ifBlank { "My Astra Studio" },
+                    accentHex = accentHex,
+                    isDark = isDark,
+                    isPureOled = isOled,
+                    tintedGlass = tintedGlass
+                )
+                val draftPreview = draftConfig.toPalette()
+
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // Surface Mode: Light / Dark / True OLED Black
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Live Liquid Glass Mini-Preview of user's custom theme
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(draftPreview.background)
+                            .border(
+                                1.dp,
+                                draftPreview.accent.copy(alpha = 0.35f),
+                                RoundedCornerShape(20.dp)
+                            )
+                            .padding(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = draftConfig.name,
+                                    color = draftPreview.text,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${if (isDark) if (isOled) "OLED" else "Carbon Dark" else "Light"} · ${if (tintedGlass) "Tinted Glass" else "Clean Glass"}",
+                                    color = draftPreview.secondary,
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = draftPreview.accent
+                            ) {
+                                Text(
+                                    text = "LIVE PREVIEW",
+                                    color = draftPreview.onAccent,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Surface Mode: Light / Carbon Dark / True OLED Black + Tinted Glass
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         FilterChip(
                             selected = !isDark,
                             onClick = {
                                 isDark = false
                                 isOled = false
                             },
-                            label = { Text("Light Surface", fontSize = 12.sp) },
+                            label = { Text("Light Glass", fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = palette.accent,
                                 selectedLabelColor = palette.onAccent
@@ -475,9 +561,18 @@ fun CustomThemeStudioBuilder(
                                 selectedLabelColor = palette.onAccent
                             )
                         )
+                        FilterChip(
+                            selected = tintedGlass,
+                            onClick = { tintedGlass = !tintedGlass },
+                            label = { Text(if (tintedGlass) "Glass Tint: On" else "Glass Tint: Off", fontSize = 12.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = palette.accent,
+                                selectedLabelColor = palette.onAccent
+                            )
+                        )
                     }
 
-                    // 12 Curated Accent Color Swatches
+                    // 16 Curated Accent Color Swatches (including Panda Mint, Shiba Gold, Fox Ember, Bunny Rose)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -506,7 +601,7 @@ fun CustomThemeStudioBuilder(
                                     Icon(
                                         imageVector = Icons.Outlined.Check,
                                         contentDescription = label,
-                                        tint = if (hex == 0xFFC6F24EL || hex == 0xFFFACC15L || hex == 0xFFE2E8F0L) {
+                                        tint = if (swatchColor.luminance() > 0.48f) {
                                             Color(0xFF10120F)
                                         } else {
                                             Color.White
@@ -549,15 +644,7 @@ fun CustomThemeStudioBuilder(
 
                     val applyAccentColor = Color(accentHex.toInt() or (0xFF shl 24))
                     Button(
-                        onClick = {
-                            val updated = CustomAstraThemeConfig(
-                                name = themeName.trim().ifBlank { "My Astra Studio" },
-                                accentHex = accentHex,
-                                isDark = isDark,
-                                isPureOled = isOled
-                            )
-                            onApplyCustomTheme(updated)
-                        },
+                        onClick = { onApplyCustomTheme(draftConfig) },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = applyAccentColor,
                             contentColor = if (applyAccentColor.luminance() > 0.42f) {

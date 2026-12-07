@@ -58,8 +58,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.meyastra.astrafit.ui.theme.AstraMascotSticker
@@ -109,7 +111,7 @@ fun Modifier.bouncyClickable(
         }
         .clickable(
             interactionSource = interactionSource,
-            indication = null,
+            indication = ripple(),
             onClick = onClick
         )
 }
@@ -431,61 +433,62 @@ fun AmbientGlassBackground(
     ) {
         if (glassEnabled) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val accentAlphaTop = if (palette.isDark) 0.16f else 0.13f
-                val accentAlphaMid = if (palette.isDark) 0.10f else 0.08f
+                val accentAlphaTop = if (palette.isDark) 0.22f else 0.18f
+                val accentAlphaMid = if (palette.isDark) 0.13f else 0.11f
 
-                // Top-right soft accent orb
+                // Top-right luminous theme accent aurora orb
                 val orb1Center = Offset(
-                    x = size.width * (0.82f + 0.08f * effectiveDrift),
-                    y = size.height * (0.09f + 0.03f * effectiveDrift)
+                    x = size.width * (0.82f + 0.06f * effectiveDrift),
+                    y = size.height * (0.08f + 0.03f * effectiveDrift)
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
                             palette.accent.copy(alpha = accentAlphaTop),
+                            palette.highlightCard.copy(alpha = accentAlphaMid * 0.6f),
                             Color.Transparent
                         ),
                         center = orb1Center,
-                        radius = size.width * 0.65f
+                        radius = size.width * 0.72f
                     ),
-                    radius = size.width * 0.65f,
+                    radius = size.width * 0.72f,
                     center = orb1Center
                 )
 
-                // Mid-left cool refraction orb
+                // Mid-left soft frosted refraction wash
                 val orb2Center = Offset(
-                    x = size.width * (0.14f - 0.06f * effectiveDrift),
-                    y = size.height * (0.42f + 0.05f * (1f - effectiveDrift))
+                    x = size.width * (0.12f - 0.05f * effectiveDrift),
+                    y = size.height * (0.42f + 0.04f * (1f - effectiveDrift))
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            palette.highlightCard.copy(alpha = if (palette.isDark) 0.28f else 0.42f),
-                            palette.accent.copy(alpha = accentAlphaMid * 0.55f),
+                            palette.highlightCard.copy(alpha = if (palette.isDark) 0.34f else 0.52f),
+                            palette.accent.copy(alpha = accentAlphaMid * 0.65f),
                             Color.Transparent
                         ),
                         center = orb2Center,
-                        radius = size.width * 0.62f
+                        radius = size.width * 0.68f
                     ),
-                    radius = size.width * 0.62f,
+                    radius = size.width * 0.68f,
                     center = orb2Center
                 )
 
-                // Bottom-right subtle tint glow
+                // Bottom-right ambient prism glow behind floating glass dock
                 val orb3Center = Offset(
-                    x = size.width * (0.76f - 0.07f * effectiveDrift),
-                    y = size.height * 0.86f
+                    x = size.width * (0.78f - 0.06f * effectiveDrift),
+                    y = size.height * 0.88f
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            palette.accent.copy(alpha = accentAlphaMid),
+                            palette.accent.copy(alpha = accentAlphaMid * 1.1f),
                             Color.Transparent
                         ),
                         center = orb3Center,
-                        radius = size.width * 0.58f
+                        radius = size.width * 0.62f
                     ),
-                    radius = size.width * 0.58f,
+                    radius = size.width * 0.62f,
                     center = orb3Center
                 )
             }
@@ -495,45 +498,78 @@ fun AmbientGlassBackground(
 }
 
 /**
- * Refined Tinted Liquid Glass card surface with top specular refraction edge, crisp 1dp frost rim,
- * and automatic contrast-preserving fallback when Glass Mode is turned off.
+ * Full Clean Liquid Glass card surface with frosted translucent depth, diagonal specular rim,
+ * subtle top light sweep, soft floating shadow, and automatic crisp fallback when Glass UI is off.
  */
 @Composable
 fun AstraGlassCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 28.dp,
+    cornerRadius: Dp = 26.dp,
     accentTint: Color? = null,
+    backgroundOverride: Color? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val palette = LocalAstraPalette.current
     val glassEnabled = LocalAstraGlassEnabled.current
     val shape = RoundedCornerShape(cornerRadius)
+    val tintColor = accentTint ?: palette.accent
 
-    val glassSurfaceModifier = if (glassEnabled) {
+    val glassSurfaceModifier = if (backgroundOverride != null) {
+        Modifier
+            .shadow(
+                elevation = if (glassEnabled) 6.dp else 2.dp,
+                shape = shape,
+                ambientColor = tintColor.copy(alpha = 0.22f),
+                spotColor = tintColor.copy(alpha = 0.22f)
+            )
+            .clip(shape)
+            .background(backgroundOverride)
+            .then(
+                if (glassEnabled) {
+                    Modifier.border(
+                        width = 1.dp,
+                        color = Color.White.copy(alpha = if (palette.isDark) 0.16f else 0.55f),
+                        shape = shape
+                    )
+                } else {
+                    Modifier
+                }
+            )
+    } else if (glassEnabled) {
         val topFill = if (palette.isDark) {
-            palette.card.copy(alpha = 0.80f)
+            palette.card.copy(alpha = 0.78f)
         } else {
-            Color.White.copy(alpha = 0.86f)
+            Color.White.copy(alpha = 0.84f)
         }
         val bottomFill = if (palette.isDark) {
-            palette.card.copy(alpha = 0.68f)
+            palette.card.copy(alpha = 0.62f)
         } else {
-            palette.card.copy(alpha = 0.76f)
+            palette.card.copy(alpha = 0.70f)
         }
-        val tintColor = accentTint ?: palette.accent
         val topRim = if (palette.isDark) {
-            Color.White.copy(alpha = 0.22f)
+            Color.White.copy(alpha = 0.24f)
         } else {
-            Color.White.copy(alpha = 0.92f)
+            Color.White.copy(alpha = 0.96f)
         }
         val bottomRim = if (palette.isDark) {
+            tintColor.copy(alpha = 0.28f)
+        } else {
             tintColor.copy(alpha = 0.22f)
+        }
+        val shadowTint = if (palette.isDark) {
+            Color.Black.copy(alpha = 0.42f)
         } else {
             tintColor.copy(alpha = 0.16f)
         }
 
         Modifier
+            .shadow(
+                elevation = if (palette.isDark) 8.dp else 6.dp,
+                shape = shape,
+                ambientColor = shadowTint,
+                spotColor = shadowTint
+            )
             .clip(shape)
             .background(
                 brush = Brush.verticalGradient(
@@ -542,15 +578,15 @@ fun AstraGlassCard(
             )
             .drawWithContent {
                 drawContent()
-                // Subtle top specular highlight band inside glass surface
+                // Crisp inner top specular refraction band
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = if (palette.isDark) 0.08f else 0.36f),
+                            Color.White.copy(alpha = if (palette.isDark) 0.10f else 0.42f),
                             Color.Transparent
                         ),
                         startY = 0f,
-                        endY = size.height * 0.34f
+                        endY = size.height * 0.30f
                     )
                 )
             }
@@ -565,10 +601,15 @@ fun AstraGlassCard(
         Modifier
             .clip(shape)
             .background(palette.card)
+            .border(
+                width = 1.dp,
+                color = palette.secondary.copy(alpha = 0.14f),
+                shape = shape
+            )
     }
 
     val interactiveModifier = if (onClick != null) {
-        Modifier.bouncyClickable(onClick = onClick)
+        Modifier.bouncyClickable(pressedScale = 0.98f, onClick = onClick)
     } else {
         Modifier
     }

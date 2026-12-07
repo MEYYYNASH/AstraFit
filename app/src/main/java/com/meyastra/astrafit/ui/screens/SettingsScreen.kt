@@ -76,8 +76,6 @@ import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.meyastra.astrafit.data.models.UserProfile
 import com.meyastra.astrafit.ui.components.AmbientGlassBackground
-import com.meyastra.astrafit.ui.components.AnimalStylePickerGrid
-import com.meyastra.astrafit.ui.components.AnimalVectorFace
 import com.meyastra.astrafit.ui.components.AnimatedProgressRing
 import com.meyastra.astrafit.ui.components.AstraGlassCard
 import com.meyastra.astrafit.ui.components.CustomThemeStudioBuilder
@@ -86,7 +84,6 @@ import com.meyastra.astrafit.ui.components.ThemePresetGalleryGrid
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.i18n.AstraLanguage
 import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
-import com.meyastra.astrafit.ui.theme.AnimalStyleId
 import com.meyastra.astrafit.ui.theme.AstraMascotSticker
 import com.meyastra.astrafit.ui.theme.AstraThemePreset
 import com.meyastra.astrafit.ui.theme.CustomAstraThemeConfig
@@ -107,7 +104,6 @@ fun SettingsScreen(
     customThemeConfig: CustomAstraThemeConfig,
     selectedLanguage: AstraLanguage,
     selectedMascot: AstraMascotSticker,
-    selectedAnimalStyle: AnimalStyleId = AnimalStyleId.PANDA,
     isGlassUiEnabled: Boolean,
     customNickname: String,
     profile: UserProfile?,
@@ -117,7 +113,6 @@ fun SettingsScreen(
     onApplyCustomTheme: (CustomAstraThemeConfig) -> Unit,
     onSelectLanguage: (AstraLanguage) -> Unit,
     onSelectMascot: (AstraMascotSticker) -> Unit,
-    onSelectAnimalStyle: (AnimalStyleId) -> Unit = {},
     onToggleGlassUi: (Boolean) -> Unit,
     onThemeChange: (Boolean) -> Unit,
     onOpenSpeedSettings: () -> Unit,
@@ -282,68 +277,8 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 2. 10-Animal Style Companion System Card
-            StaggeredSection(delayMillis = 35) {
-                AstraGlassCard(
-                    cornerRadius = 28.dp,
-                    accentTint = selectedAnimalStyle.tokens.accentColor,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("settings_mascot_stickers_card")
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (isKhmer) "រចនាប័ទ្មសត្វទាំង ១០ (Animal Style System)" else "10 Animal Companion Styles",
-                                    color = text,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
-                                )
-                                Text(
-                                    text = if (isKhmer) {
-                                        "ជ្រើសសត្វមួយដើម្បីផ្លាស់ប្តូររូបរាង ពណ៌ និងចលនាកម្មវិធីទាំងមូល"
-                                    } else {
-                                        "Each companion re-themes colors, typography, cards, motion & nav"
-                                    },
-                                    color = secondary,
-                                    fontSize = 12.sp
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .clip(CircleShape)
-                                    .background(selectedAnimalStyle.tokens.tintColor),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                AnimalVectorFace(
-                                    animal = selectedAnimalStyle,
-                                    modifier = Modifier.size(44.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        AnimalStylePickerGrid(
-                            selectedAnimal = selectedAnimalStyle,
-                            onSelectAnimal = onSelectAnimalStyle
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // 3. System Language Card (English / ភាសាខ្មែរ)
-            StaggeredSection(delayMillis = 65) {
+            // 2. System Language Card (English / ភាសាខ្មែរ)
+            StaggeredSection(delayMillis = 45) {
                 AstraGlassCard(
                     cornerRadius = 28.dp,
                     modifier = Modifier
@@ -1258,7 +1193,7 @@ private fun BuiltInV300ReleaseNotesBox(
                     color = accentColor.copy(alpha = 0.18f)
                 ) {
                     Text(
-                        text = "v3.0.0",
+                        text = "v${BuildConfig.VERSION_NAME}",
                         color = accentColor,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,

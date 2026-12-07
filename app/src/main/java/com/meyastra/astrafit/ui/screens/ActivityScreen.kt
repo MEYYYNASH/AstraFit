@@ -71,9 +71,6 @@ import com.meyastra.astrafit.data.database.WorkoutEntity
 import com.meyastra.astrafit.data.models.GymExerciseSet
 import com.meyastra.astrafit.domain.model.GpsSignalStatus
 import com.meyastra.astrafit.domain.model.SpeedSettings
-import com.meyastra.astrafit.ui.components.AnimalMascotBanner
-import com.meyastra.astrafit.ui.components.AnimalStaggerBlock
-import com.meyastra.astrafit.ui.components.AppTab
 import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.components.WorkoutMusicHubCard
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
@@ -172,13 +169,7 @@ fun ActivityScreen(
             .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag("activity_screen_column")
     ) {
-        AnimalStaggerBlock(index = 0) {
-            AnimalMascotBanner(tab = AppTab.ACTIVITY, compact = true)
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        AnimalStaggerBlock(index = 1) {
+        StaggeredSection(delayMillis = 0) {
             SpeedDashboardTopHeader(
                 gpsStatus = displayGpsStatus,
                 accuracyMeters = liveSession.gpsAccuracyMeters,
@@ -192,7 +183,7 @@ fun ActivityScreen(
 
         // Activity Selector Grid (Running, Walking, Cycling, Gym)
         if (liveSession.trackerState == ActiveTrackerState.IDLE) {
-            AnimalStaggerBlock(index = 2) {
+            StaggeredSection(delayMillis = 45) {
                 StartWorkoutActivityGrid(
                     selectedActivity = selectedActivityType,
                     card = card,
@@ -204,7 +195,7 @@ fun ActivityScreen(
             Spacer(modifier = Modifier.height(14.dp))
         }
 
-        AnimalStaggerBlock(index = 3) {
+        StaggeredSection(delayMillis = 90) {
             AnimatedContent(
                 targetState = selectedActivityType.equals("Gym", ignoreCase = true),
                 transitionSpec = {
