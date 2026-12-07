@@ -106,10 +106,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.meyastra.astrafit.data.models.WorkoutSession
 import com.meyastra.astrafit.tracking.RouteCodec
-import com.meyastra.astrafit.ui.components.AnimalMascotBanner
-import com.meyastra.astrafit.ui.components.AnimalStaggerBlock
 import com.meyastra.astrafit.ui.components.AnimalVectorFace
-import com.meyastra.astrafit.ui.components.AppTab
 import com.meyastra.astrafit.ui.components.LivePulseDot
 import com.meyastra.astrafit.ui.components.MapAvatarPointer
 import com.meyastra.astrafit.ui.components.MapTileStyle
@@ -332,15 +329,9 @@ fun MapScreen(
         modifier = Modifier
             .fillMaxSize()
             .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp)
+            .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 84.dp)
             .testTag("map_screen_column")
     ) {
-        AnimalStaggerBlock(index = 0) {
-            AnimalMascotBanner(tab = AppTab.MAP, compact = true)
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -349,7 +340,7 @@ fun MapScreen(
                 .border(
                     width = 1.dp,
                     color = if (isDark) Color(0xFF2B3228) else Color(0xFFD5DCD0),
-                    shape = RoundedCornerShape(28.dp)
+                    shape = RoundedCornerShape(tokens.cardRadius)
                 )
                 .testTag("native_street_map_container")
         ) {
@@ -449,9 +440,15 @@ fun MapScreen(
                         shadowElevation = 6.dp
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            AnimalVectorFace(
+                                animal = tokens.id,
+                                animateIdle = false,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
                             LivePulseDot(
                                 color = if (!inspectingHistory && liveSession.trackerState == ActiveTrackerState.RUNNING) {
                                     darkOverlayAccent

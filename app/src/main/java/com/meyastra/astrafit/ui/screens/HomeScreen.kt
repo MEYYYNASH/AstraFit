@@ -97,9 +97,9 @@ import com.meyastra.astrafit.ui.theme.PastelRoseInkLight
 import com.meyastra.astrafit.ui.theme.PastelRoseLight
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.ui.graphics.Brush
-import com.meyastra.astrafit.ui.components.AnimalMascotBanner
 import com.meyastra.astrafit.ui.components.AnimalStaggerBlock
 import com.meyastra.astrafit.ui.components.AnimalStyleCard
+import com.meyastra.astrafit.ui.components.AnimalVectorFace
 import com.meyastra.astrafit.ui.components.AppTab
 import com.meyastra.astrafit.ui.components.AstraGlassCard
 import com.meyastra.astrafit.ui.components.AstraIconType
@@ -263,53 +263,68 @@ fun HomeScreen(
             .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag("home_screen_column")
     ) {
-        // 0. Top Animal Companion Mascot Banner
+        // 1. Unified Companion Welcome Header + Real 7-Day Rolling Calendar Strip
         AnimalStaggerBlock(index = 0) {
-            AnimalMascotBanner(tab = AppTab.HOME)
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // 1. Header + Real 7-Day Rolling Calendar Strip
-        AnimalStaggerBlock(index = 1) {
             Column {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("animal_mascot_banner_home"),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(tokens.tintColor)
+                            .then(
+                                if (tokens.borderWidth > 0.dp) {
+                                    Modifier.border(
+                                        1.dp,
+                                        tokens.borderColor.copy(alpha = 0.45f),
+                                        RoundedCornerShape(16.dp)
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AnimalVectorFace(
+                            animal = tokens.id,
+                            modifier = Modifier.size(40.dp)
+                        )
+                    }
+
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "ASTRAFIT",
-                            color = secondary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp,
-                            fontFamily = tokens.bodyFont
-                        )
-                        Text(
-                            text = if (tokens.uppercaseHeadings) {
-                                "${strings.homeWelcomeBack} $athleteFirstName".uppercase()
-                            } else {
-                                "${strings.homeWelcomeBack} $athleteFirstName"
-                            },
+                            text = "${strings.homeWelcomeBack} $athleteFirstName",
                             color = text,
-                            fontSize = 24.sp,
+                            fontSize = 22.sp,
                             fontWeight = tokens.headingWeight,
                             fontFamily = tokens.headingFont,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = tokens.homeSpeechLine,
+                            color = secondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFamily = tokens.bodyFont,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-
-                    Spacer(modifier = Modifier.width(8.dp))
 
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = if (isLiveRunning) palette.accent else tokens.tintColor
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (isLiveRunning) {
@@ -318,19 +333,19 @@ fun HomeScreen(
                                     isPulsing = true,
                                     dotSize = 7.dp
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = strings.homeLiveBadge,
                                     color = palette.onAccent,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.8.sp
+                                    letterSpacing = 0.6.sp
                                 )
                             } else {
                                 Text(
                                     text = "$activeDaysInLastSevenCount${strings.homeActiveDaysSuffix}",
                                     color = text,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = tokens.bodyFont
                                 )
@@ -339,7 +354,7 @@ fun HomeScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 // Selected Day Indicator + "> 7 Days (ក្រោយ 7 ថ្ងៃ)" PRO History Archive Switcher
                 Row(

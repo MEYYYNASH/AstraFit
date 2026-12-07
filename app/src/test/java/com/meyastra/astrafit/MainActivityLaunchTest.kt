@@ -107,23 +107,21 @@ class MainActivityLaunchTest {
         assertEquals(com.meyastra.astrafit.ui.theme.AnimalStyleId.CAT, com.meyastra.astrafit.ui.theme.AnimalStylePrefs.loadAnimalStyle(context))
         composeRule.onNodeWithTag("animal_nav_cat").assertExists()
 
-        // Test Piggy Candy Pop radial fan navigation
+        // Test Piggy Candy Rose unified 1-tap ergonomic navigation (no 2-tap radial fan needed)
         composeRule.onNodeWithTag("animal_picker_piggy").performClick()
         composeRule.waitForIdle()
         assertEquals(com.meyastra.astrafit.ui.theme.AnimalStyleId.PIGGY, com.meyastra.astrafit.ui.theme.AnimalStylePrefs.loadAnimalStyle(context))
         composeRule.onNodeWithTag("animal_nav_piggy").assertExists()
-        composeRule.onNodeWithTag("piggy_radial_nav_toggle").performClick()
-        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("piggy_radial_nav_toggle").assertDoesNotExist()
         composeRule.onNodeWithTag("nav_tab_home").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_screen_column").assertExists()
 
-        // Open Piggy radial fan again to go back to Profile and switch to Panda
-        composeRule.onNodeWithTag("piggy_radial_nav_toggle").performClick()
-        composeRule.waitForIdle()
+        // Return to Profile in 1 tap and switch back to Panda
         composeRule.onNodeWithTag("nav_tab_profile").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("animal_picker_panda").performScrollTo().performClick()
+        composeRule.onNodeWithTag("profile_mascot_picker_card").performScrollTo()
+        composeRule.onNodeWithTag("animal_picker_panda").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("animal_nav_panda").assertExists()
 

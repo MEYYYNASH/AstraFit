@@ -247,10 +247,10 @@ val EnglishAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "Weekly Goals",
     profileSaveGoalsBtn = "Save Goals",
     profileSignOutBtn = "Sign Out",
-    releaseNotesV230Title = "What's New in AstraFit v3.0.5",
-    releaseNotesV230Bullet1 = "10-Animal Style System: Pick Panda, Calico Cat, Cloud Bunny, Happy Shiba, Swift Fox, Sleepy Koala, Polar Penguin, Little Tiger, Lucky Frog, or Rosy Piggy on Profile to re-theme the whole app — palette, typography, cards, borders, shadows, mascot banner, and page animations.",
-    releaseNotesV230Bullet2 = "10 Unique Animated Bottom Navigations: Every animal transforms navigation too — Zen Mint pill, Lavender Glass sliding blob, Bunny floating orb, Shiba paper tabs, Fox neon ember dock, Koala [ MONO ] brackets, Penguin flex pill, Tiger slanted stripe, Frog bouncing badge, and Piggy radial fan wheel.",
-    releaseNotesV230Bullet3 = "10 Original Vector Faces + 16 Crisp Line Icons: Smooth 60fps idle animations and reduced-motion support with zero emojis and full offline & GPS workout features 100% free."
+    releaseNotesV230Title = "What's New in AstraFit v3.0.7",
+    releaseNotesV230Bullet1 = "Unified 1-Tap Ergonomic Navigation: Replaced the fragmented multi-pattern dock (including Piggy's 2-tap radial fan) with one ultra-clean floating 1-tap navigation architecture that preserves thumb muscle memory while expressing all 10 Animal Styles through glass, ink, ember, and Candy Rose gradients.",
+    releaseNotesV230Bullet2 = "Full-Bleed Map & Single-Header Clarity: Removed repetitive double headers on Home and Profile and cleared the top banner off Map so live GPS street maps and daily training metrics fit comfortably above the fold.",
+    releaseNotesV230Bullet3 = "Precision Typography & <250ms Motion: Standardized crisp Outfit + tabular numerals (tnum) for fitness metrics, refined 1dp-1.5dp card borders with Material ripples, and tightened page transitions to crisp 230ms micro-lifts."
 )
 
 val KhmerAstraStrings = AstraStrings(
@@ -352,10 +352,10 @@ val KhmerAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "គោលដៅប្រចាំសប្តាហ៍",
     profileSaveGoalsBtn = "រក្សាទុកគោលដៅ",
     profileSignOutBtn = "ចាកចេញពីគណនី",
-    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v3.0.5",
-    releaseNotesV230Bullet1 = "ប្រព័ន្ធរចនាប័ទ្មសត្វទាំង ១០ (Animal Style System): ជ្រើសរើស Panda, Cat, Bunny, Shiba, Fox, Koala, Penguin, Tiger, Frog ឬ Piggy ដើម្បីផ្លាស់ប្តូរពណ៌ ពុម្ពអក្សរ កាត ចលនា និងបដាសត្វពេញកម្មវិធី។",
-    releaseNotesV230Bullet2 = "របារបញ្ជាខាងក្រោម ១០ ម៉ូដប្លែកៗពីគ្នា: រួមមាន Lavender Glass, Bunny Orb, Shiba Paper, Fox Neon Dock, Koala Mono, Penguin Flex Pill, Tiger Stripe, Frog Sticker និងកង់រង្វង់ Piggy Radial Fan។",
-    releaseNotesV230Bullet3 = "រូបវ៉ិចទ័រសត្វ ១០ មុខ + រូបតំណាងបន្ទាត់ ១៦ ប្រភេទ: រលូន 60fps និងប្រើប្រាស់មុខងារទាំងអស់ដោយឥតគិតថ្លៃ 100%។"
+    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v3.0.7",
+    releaseNotesV230Bullet1 = "របារបញ្ជា ១-ចុច ដ៏ស្អាត និងងាយស្រួលប្រើ: ប្តូររបារបញ្ជាគ្រប់រចនាប័ទ្មសត្វទាំង ១០ (រួមទាំង Piggy) ទៅជាទម្រង់ ១-ចុចតែមួយដែលរក្សាទីតាំងម្រាមដៃដូចគ្នា ជាមួយពណ៌កញ្ចក់ និងក្រាឌីយ៉ង់ដ៏ស្រស់ស្អាត។",
+    releaseNotesV230Bullet2 = "ផែនទីពេញអេក្រង់ និងក្បាលទំព័រស្អាតជាងមុន: ដកចេញក្បាលទំព័រស្ទួននៅលើទំព័រដើម និងគណនី ព្រមទាំងផ្តល់ទំហំពេញសម្រាប់ផែនទី GPS ផ្ទាល់។",
+    releaseNotesV230Bullet3 = "ពុម្ពអក្សរលេខស្មើគ្នា (Tabular) និងចលនារហ័ស <250ms: លេខហាត់ប្រាណច្បាស់ងាយអាន ស៊ុមកាតស្តើងទំនើប និងចលនាបើកទំព័ររលូនរហ័ស។"
 )
 
 fun stringsForLanguage(language: AstraLanguage): AstraStrings {

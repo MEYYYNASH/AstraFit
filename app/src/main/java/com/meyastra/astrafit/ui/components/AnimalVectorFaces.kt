@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -991,7 +992,7 @@ fun AnimalStyleBackground(
 ) {
     val tokens = LocalAnimalStyle.current
     val reducedMotion = rememberReducedMotion()
-    val fadeMs = if (reducedMotion) 200 else 500
+    val fadeMs = if (reducedMotion) 150 else 320
 
     val startColor by animateColorAsState(
         targetValue = tokens.bgColors.first(),
@@ -1032,7 +1033,7 @@ fun AnimalStyleBackground(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 4. AnimalStaggerBlock (10 distinct page entrance animations, 60ms stagger)
+// 4. AnimalStaggerBlock (Disciplined <250ms micro-lift entrance, 30ms stagger)
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
@@ -1051,120 +1052,24 @@ fun AnimalStaggerBlock(
     LaunchedEffect(tokens.id, replayTrigger) {
         progress.snapTo(0f)
         if (!reducedMotion) {
-            delay((index.coerceIn(0, 8)) * 60L)
+            delay((index.coerceIn(0, 6)) * 30L)
         }
-        val duration = when {
-            reducedMotion -> 200
-            tokens.entranceType == AnimalPageEntranceType.FADE_UP_14 -> 600
-            tokens.entranceType == AnimalPageEntranceType.SLIDE_RIGHT_BLUR -> 500
-            tokens.entranceType == AnimalPageEntranceType.POP_SCALE -> 550
-            tokens.entranceType == AnimalPageEntranceType.STEPPED_SNAP -> 400
-            tokens.entranceType == AnimalPageEntranceType.FAST_DASH_SKEW -> 350
-            tokens.entranceType == AnimalPageEntranceType.TOP_DOWN_REVEAL -> 680
-            tokens.entranceType == AnimalPageEntranceType.RISE_TILT -> 600
-            tokens.entranceType == AnimalPageEntranceType.SLAM_SCALE -> 400
-            tokens.entranceType == AnimalPageEntranceType.BOUNCING_DROP -> 600
-            tokens.entranceType == AnimalPageEntranceType.SWIRL_IN -> 550
-            else -> 500
-        }
-        val easing = when (tokens.entranceType) {
-            AnimalPageEntranceType.POP_SCALE -> CubicBezierEasing(0.34f, 1.42f, 0.64f, 1f)
-            AnimalPageEntranceType.FAST_DASH_SKEW -> CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
-            AnimalPageEntranceType.SLAM_SCALE -> CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
-            else -> FastOutSlowInEasing
-        }
-        progress.animateTo(1f, animationSpec = tween(durationMillis = duration, easing = easing))
+        val duration = if (reducedMotion) 140 else 230
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = duration, easing = FastOutSlowInEasing)
+        )
     }
 
     val t = progress.value
-    val clipRevealModifier = if (!reducedMotion && tokens.entranceType == AnimalPageEntranceType.TOP_DOWN_REVEAL && t < 0.999f) {
-        Modifier.drawWithContent {
-            clipRect(bottom = size.height * t.coerceIn(0f, 1f)) {
-                this@drawWithContent.drawContent()
-            }
-        }
-    } else {
-        Modifier
-    }
 
     Box(
         modifier = modifier
-            .then(clipRevealModifier)
             .graphicsLayer {
-                if (reducedMotion) {
-                    alpha = t.coerceIn(0f, 1f)
-                    return@graphicsLayer
-                }
-                val inv = 1f - t
-                when (tokens.entranceType) {
-                    AnimalPageEntranceType.FADE_UP_14 -> {
-                        alpha = t.coerceIn(0f, 1f)
-                        translationY = with(density) { (14f * inv).dp.toPx() }
-                    }
-
-                    AnimalPageEntranceType.SLIDE_RIGHT_BLUR -> {
-                        alpha = t.coerceIn(0f, 1f)
-                        translationX = with(density) { (36f * inv).dp.toPx() }
-                    }
-
-                    AnimalPageEntranceType.POP_SCALE -> {
-                        alpha = (t * 1.4f).coerceIn(0f, 1f)
-                        val s = 0.85f + 0.15f * t
-                        scaleX = s
-                        scaleY = s
-                    }
-
-                    AnimalPageEntranceType.STEPPED_SNAP -> {
-                        // Quantize to 4 discrete steps
-                        val stepped = kotlin.math.floor(t * 4f) / 4f
-                        val effective = if (t >= 0.99f) 1f else stepped
-                        alpha = if (t > 0.02f) 1f else 0f
-                        translationX = with(density) { (-24f * (1f - effective)).dp.toPx() }
-                    }
-
-                    AnimalPageEntranceType.FAST_DASH_SKEW -> {
-                        alpha = t.coerceIn(0f, 1f)
-                        translationX = with(density) { (-50f * inv).dp.toPx() }
-                        rotationZ = -2.2f * inv
-                    }
-
-                    AnimalPageEntranceType.TOP_DOWN_REVEAL -> {
-                        alpha = (0.35f + 0.65f * t).coerceIn(0f, 1f)
-                    }
-
-                    AnimalPageEntranceType.RISE_TILT -> {
-                        alpha = t.coerceIn(0f, 1f)
-                        translationY = with(density) { (38f * inv).dp.toPx() }
-                        rotationZ = 2.0f * inv
-                    }
-
-                    AnimalPageEntranceType.SLAM_SCALE -> {
-                        alpha = (t * 2f).coerceIn(0f, 1f)
-                        val s = when {
-                            t < 0.7f -> 1.16f - (t / 0.7f) * 0.19f
-                            else -> 0.97f + ((t - 0.7f) / 0.3f) * 0.03f
-                        }
-                        scaleX = s
-                        scaleY = s
-                    }
-
-                    AnimalPageEntranceType.BOUNCING_DROP -> {
-                        alpha = (t * 2f).coerceIn(0f, 1f)
-                        val dyDp = when {
-                            t < 0.55f -> -36f + (t / 0.55f) * 44f
-                            t < 0.80f -> 8f - ((t - 0.55f) / 0.25f) * 12f
-                            else -> -4f + ((t - 0.80f) / 0.20f) * 4f
-                        }
-                        translationY = with(density) { dyDp.dp.toPx() }
-                    }
-
-                    AnimalPageEntranceType.SWIRL_IN -> {
-                        alpha = t.coerceIn(0f, 1f)
-                        rotationZ = -4f * inv
-                        val s = 0.88f + 0.12f * t
-                        scaleX = s
-                        scaleY = s
-                    }
+                alpha = t.coerceIn(0f, 1f)
+                if (!reducedMotion) {
+                    val inv = 1f - t
+                    translationY = with(density) { (8f * inv).dp.toPx() }
                 }
             }
     ) {
@@ -1193,54 +1098,37 @@ fun AnimalStyleCard(
     val shape = RoundedCornerShape(tokens.cardRadius)
     val animatedCardBg by animateColorAsState(
         targetValue = backgroundOverride ?: tokens.cardColor,
-        animationSpec = tween(if (reducedMotion) 200 else 500),
+        animationSpec = tween(if (reducedMotion) 150 else 300),
         label = "animalCardBg"
     )
     val animatedBorder by animateColorAsState(
         targetValue = tokens.borderColor,
-        animationSpec = tween(if (reducedMotion) 200 else 500),
+        animationSpec = tween(if (reducedMotion) 150 else 300),
         label = "animalCardBorder"
     )
 
     val pressAmount by animateFloatAsState(
         targetValue = if (isPressed && onClick != null && !reducedMotion) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = if (reducedMotion) snap() else spring(stiffness = Spring.StiffnessMedium),
         label = "animalCardPress"
     )
 
     val tapTransform = Modifier.graphicsLayer {
         if (pressAmount <= 0.001f) return@graphicsLayer
         when (tokens.tapFeedbackType) {
-            AnimalTapFeedbackType.SCALE_97 -> {
-                val s = 1f - 0.03f * pressAmount
-                scaleX = s; scaleY = s
-            }
-            AnimalTapFeedbackType.SCALE_93 -> {
-                val s = 1f - 0.07f * pressAmount
-                scaleX = s; scaleY = s
-            }
-            AnimalTapFeedbackType.SCALE_96 -> {
-                val s = 1f - 0.04f * pressAmount
-                scaleX = s; scaleY = s
-            }
-            AnimalTapFeedbackType.SCALE_99 -> {
-                val s = 1f - 0.01f * pressAmount
-                scaleX = s; scaleY = s
-            }
-            AnimalTapFeedbackType.SCALE_94 -> {
-                val s = 1f - 0.06f * pressAmount
-                scaleX = s; scaleY = s
-            }
-            AnimalTapFeedbackType.PRESS_SHADOW_3 -> {
-                val px = with(density) { (3f * pressAmount).dp.toPx() }
-                translationX = px; translationY = px
-            }
+            AnimalTapFeedbackType.PRESS_SHADOW_3,
             AnimalTapFeedbackType.PRESS_SHADOW_4 -> {
-                val px = with(density) { (4f * pressAmount).dp.toPx() }
-                translationX = px; translationY = px
+                val px = with(density) { (2f * pressAmount).dp.toPx() }
+                translationX = px
+                translationY = px
             }
             AnimalTapFeedbackType.DROP_Y_4 -> {
-                translationY = with(density) { (4f * pressAmount).dp.toPx() }
+                translationY = with(density) { (2f * pressAmount).dp.toPx() }
+            }
+            else -> {
+                val s = 1f - 0.02f * pressAmount
+                scaleX = s
+                scaleY = s
             }
         }
     }
@@ -1261,7 +1149,7 @@ fun AnimalStyleCard(
         }
         AnimalShadowType.SOFT_GLOW -> {
             Modifier.shadow(
-                elevation = 10.dp,
+                elevation = 6.dp,
                 shape = shape,
                 ambientColor = tokens.shadowColor,
                 spotColor = tokens.shadowColor
@@ -1298,8 +1186,8 @@ fun AnimalStyleCard(
                         Modifier.background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = 0.34f),
-                                    Color.White.copy(alpha = 0.06f)
+                                    Color.White.copy(alpha = 0.28f),
+                                    Color.White.copy(alpha = 0.04f)
                                 )
                             )
                         )
@@ -1318,7 +1206,7 @@ fun AnimalStyleCard(
                     if (onClick != null) {
                         Modifier.clickable(
                             interactionSource = interactionSource,
-                            indication = null,
+                            indication = ripple(color = tokens.accentColor),
                             onClick = onClick
                         )
                     } else {
@@ -1331,7 +1219,7 @@ fun AnimalStyleCard(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 6. AnimalMascotBanner (Top of all 5 screens; Bubble / Flat / Hero variants)
+// 6. AnimalMascotBanner (Sleek compact Companion Strip — preserves viewport)
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
@@ -1348,209 +1236,71 @@ fun AnimalMascotBanner(
         AppTab.PROGRESS -> "Look how far we came together!"
         AppTab.PROFILE -> "Pick your buddy. The whole app changes with it."
     }
-    val frameSize = if (compact) 74.dp else 96.dp
-    val faceSize = if (compact) 60.dp else 80.dp
+    val isHero = tokens.bannerType == AnimalBannerType.HERO
+    val frameSize = if (compact) 40.dp else 46.dp
+    val faceSize = if (compact) 32.dp else 36.dp
 
-    when (tokens.bannerType) {
-        AnimalBannerType.BUBBLE, AnimalBannerType.BUBBLE_GLASS -> {
-            val isGlass = tokens.bannerType == AnimalBannerType.BUBBLE_GLASS
-            Row(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .testTag("animal_mascot_banner_${tab.name.lowercase()}"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(frameSize)
-                        .clip(RoundedCornerShape(tokens.mascotFrameRadius))
-                        .background(tokens.tintColor)
-                        .then(
-                            if (tokens.borderWidth > 0.dp) {
-                                Modifier.border(
-                                    tokens.borderWidth,
-                                    tokens.borderColor,
-                                    RoundedCornerShape(tokens.mascotFrameRadius)
-                                )
-                            } else {
-                                Modifier
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AnimalVectorFace(
-                        animal = tokens.id,
-                        modifier = Modifier.size(faceSize)
-                    )
-                }
-
-                // Speech bubble with small tail pointing left
-                Box(
-                    modifier = Modifier.weight(1f)
-                ) {
-                    val bubbleBg = if (isGlass) Color.White.copy(alpha = 0.62f) else tokens.cardColor
-                    val bubbleShape = RoundedCornerShape(
-                        topStart = 18.dp,
-                        topEnd = 18.dp,
-                        bottomEnd = 18.dp,
-                        bottomStart = 6.dp
-                    )
-                    Surface(
-                        shape = bubbleShape,
-                        color = bubbleBg,
-                        border = if (tokens.borderWidth > 0.dp) {
-                            BorderStroke(tokens.borderWidth, tokens.borderColor)
+    AnimalStyleCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("animal_mascot_banner_${tab.name.lowercase()}"),
+        backgroundOverride = if (isHero) tokens.accentColor else null
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = if (compact) 8.dp else 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(frameSize)
+                    .clip(if (isHero) CircleShape else RoundedCornerShape(14.dp))
+                    .background(if (isHero) Color.White.copy(alpha = 0.22f) else tokens.tintColor)
+                    .then(
+                        if (isHero) {
+                            Modifier.border(1.dp, Color.White.copy(alpha = 0.42f), CircleShape)
+                        } else if (tokens.borderWidth > 0.dp) {
+                            Modifier.border(
+                                1.dp,
+                                tokens.borderColor.copy(alpha = 0.45f),
+                                RoundedCornerShape(14.dp)
+                            )
                         } else {
-                            BorderStroke(1.dp, tokens.accentColor.copy(alpha = 0.18f))
-                        },
-                        shadowElevation = if (tokens.shadowType == AnimalShadowType.SOFT_GLOW) 4.dp else 0.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = if (compact) 10.dp else 13.dp)
-                        ) {
-                            Text(
-                                text = "${tokens.id.displayName}  ·  ${tokens.styleName}".uppercase(),
-                                color = tokens.accentColor,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.6.sp,
-                                fontFamily = tokens.bodyFont,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = speechLine,
-                                color = tokens.textColor,
-                                fontSize = if (compact) 13.sp else 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                fontFamily = tokens.headingFont,
-                                lineHeight = if (compact) 18.sp else 21.sp,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Modifier
                         }
-                    }
-                }
-            }
-        }
-
-        AnimalBannerType.FLAT -> {
-            AnimalStyleCard(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .testTag("animal_mascot_banner_${tab.name.lowercase()}")
+                    ),
+                contentAlignment = Alignment.Center
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = if (compact) 10.dp else 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(frameSize - 10.dp)
-                            .clip(RoundedCornerShape(tokens.mascotFrameRadius))
-                            .background(tokens.tintColor)
-                            .then(
-                                if (tokens.borderWidth > 0.dp) {
-                                    Modifier.border(
-                                        tokens.borderWidth,
-                                        tokens.borderColor,
-                                        RoundedCornerShape(tokens.mascotFrameRadius)
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AnimalVectorFace(
-                            animal = tokens.id,
-                            modifier = Modifier.size(faceSize - 8.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "${tokens.id.displayName}  ·  ${tokens.styleName}".uppercase(),
-                            color = tokens.accentColor,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.6.sp,
-                            fontFamily = tokens.bodyFont,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = if (tokens.uppercaseHeadings) speechLine.uppercase() else speechLine,
-                            color = tokens.textColor,
-                            fontSize = if (compact) 13.sp else 15.sp,
-                            fontWeight = tokens.headingWeight,
-                            fontFamily = tokens.headingFont,
-                            lineHeight = if (compact) 18.sp else 21.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                AnimalVectorFace(
+                    animal = tokens.id,
+                    modifier = Modifier.size(faceSize)
+                )
             }
-        }
 
-        AnimalBannerType.HERO -> {
-            AnimalStyleCard(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .testTag("animal_mascot_banner_${tab.name.lowercase()}"),
-                backgroundOverride = tokens.accentColor
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = if (compact) 10.dp else 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "${tokens.id.displayName}  ·  ${tokens.styleName}".uppercase(),
-                            color = Color.White.copy(alpha = 0.84f),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.8.sp,
-                            fontFamily = tokens.bodyFont,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = if (tokens.uppercaseHeadings) speechLine.uppercase() else speechLine,
-                            color = Color.White,
-                            fontSize = if (compact) 14.sp else 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = tokens.headingFont,
-                            lineHeight = if (compact) 19.sp else 22.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(frameSize - 8.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.22f))
-                            .border(1.5.dp, Color.White.copy(alpha = 0.45f), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AnimalVectorFace(
-                            animal = tokens.id,
-                            modifier = Modifier.size(faceSize - 10.dp)
-                        )
-                    }
-                }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${tokens.id.displayName}  ·  ${tokens.styleName}".uppercase(),
+                    color = if (isHero) Color.White.copy(alpha = 0.82f) else tokens.accentColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                    fontFamily = tokens.bodyFont,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(1.dp))
+                Text(
+                    text = speechLine,
+                    color = if (isHero) Color.White else tokens.textColor,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = tokens.bodyFont,
+                    lineHeight = 17.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

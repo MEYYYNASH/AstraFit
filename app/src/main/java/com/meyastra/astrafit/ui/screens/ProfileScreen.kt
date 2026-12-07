@@ -51,12 +51,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.meyastra.astrafit.data.models.UserProfile
-import com.meyastra.astrafit.ui.components.AnimalMascotBanner
 import com.meyastra.astrafit.ui.components.AnimalStaggerBlock
 import com.meyastra.astrafit.ui.components.AnimalStyleCard
 import com.meyastra.astrafit.ui.components.AnimalStylePickerGrid
 import com.meyastra.astrafit.ui.components.AnimalVectorFace
-import com.meyastra.astrafit.ui.components.AppTab
 import com.meyastra.astrafit.ui.components.AstraIconType
 import com.meyastra.astrafit.ui.components.AstraLineIcon
 import com.meyastra.astrafit.ui.i18n.AstraLanguage
@@ -123,126 +121,142 @@ fun ProfileScreen(
                 .padding(horizontal = 16.dp, vertical = 14.dp)
                 .testTag("profile_screen_column")
         ) {
-            // 0. Mascot Speech Banner (top of every screen)
+            // 1. Unified Athlete Identity & Companion Hero Card (no duplicate animal face)
             AnimalStaggerBlock(index = 0) {
-                AnimalMascotBanner(tab = AppTab.PROFILE)
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // 1. Athlete Identity Hero Card (96dp animal vector face, style chips)
-            AnimalStaggerBlock(index = 1) {
                 AnimalStyleCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("profile_identity_hero_card")
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(18.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(92.dp)
-                                .clip(RoundedCornerShape(tokens.mascotFrameRadius))
-                                .background(tokens.tintColor)
-                                .then(
-                                    if (tokens.borderWidth > 0.dp) {
-                                        Modifier.border(
-                                            tokens.borderWidth,
-                                            tokens.borderColor,
-                                            RoundedCornerShape(tokens.mascotFrameRadius)
-                                        )
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .testTag("profile_mascot_avatar"),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AnimalVectorFace(
-                                animal = selectedAnimalStyle,
-                                modifier = Modifier.size(76.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(80.dp)
+                                    .clip(RoundedCornerShape(tokens.mascotFrameRadius))
+                                    .background(tokens.tintColor)
+                                    .then(
+                                        if (tokens.borderWidth > 0.dp) {
+                                            Modifier.border(
+                                                1.dp,
+                                                tokens.borderColor.copy(alpha = 0.45f),
+                                                RoundedCornerShape(tokens.mascotFrameRadius)
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .testTag("profile_mascot_avatar"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AnimalVectorFace(
+                                    animal = selectedAnimalStyle,
+                                    modifier = Modifier.size(66.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(14.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = currentResolvedNickname,
+                                        color = text,
+                                        fontWeight = tokens.headingWeight,
+                                        fontFamily = tokens.headingFont,
+                                        fontSize = 21.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("profile_display_nickname_text")
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = palette.accent.copy(alpha = 0.16f)
+                                    ) {
+                                        Text(
+                                            text = "v${BuildConfig.VERSION_NAME}",
+                                            color = palette.accentText,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = userEmail ?: if (isKhmer) "ឧបករណ៍ផ្ទាល់ខ្លួន (Local Mode)" else "Local Device Mode",
+                                    color = secondary,
+                                    fontSize = 12.sp,
+                                    fontFamily = tokens.bodyFont,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = palette.accent.copy(alpha = 0.16f)
+                                    ) {
+                                        Text(
+                                            text = tokens.styleName,
+                                            color = palette.accentText,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = tokens.bodyFont,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = tokens.tintColor
+                                    ) {
+                                        Text(
+                                            text = if (isGlassEnabled) tokens.chipTagLabel else "Minimal UI",
+                                            color = text,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFamily = tokens.bodyFont,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
 
-                        Spacer(modifier = Modifier.width(14.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = currentResolvedNickname,
-                                    color = text,
-                                    fontWeight = tokens.headingWeight,
-                                    fontFamily = tokens.headingFont,
-                                    fontSize = 21.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("profile_display_nickname_text")
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = palette.accent.copy(alpha = 0.16f)
-                                ) {
-                                    Text(
-                                        text = "v${BuildConfig.VERSION_NAME}",
-                                        color = palette.accentText,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(3.dp))
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = tokens.tintColor.copy(alpha = 0.55f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("animal_mascot_banner_profile")
+                        ) {
                             Text(
-                                text = userEmail ?: if (isKhmer) "ឧបករណ៍ផ្ទាល់ខ្លួន (Local Mode)" else "Local Device Mode",
-                                color = secondary,
+                                text = "${tokens.id.displayName}: Pick your buddy — the whole app adapts cleanly with it.",
+                                color = text,
                                 fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
                                 fontFamily = tokens.bodyFont,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                             )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = palette.accent.copy(alpha = 0.16f)
-                                ) {
-                                    Text(
-                                        text = tokens.styleName,
-                                        color = palette.accentText,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFamily = tokens.bodyFont,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = tokens.tintColor
-                                ) {
-                                    Text(
-                                        text = if (isGlassEnabled) tokens.chipTagLabel else "Minimal UI",
-                                        color = text,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontFamily = tokens.bodyFont,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
                         }
                     }
                 }

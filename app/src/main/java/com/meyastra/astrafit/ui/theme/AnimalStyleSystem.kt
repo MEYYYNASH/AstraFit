@@ -177,64 +177,69 @@ data class AnimalStyleTokens(
             displayLarge = TextStyle(
                 fontFamily = headingFont,
                 fontWeight = headingWeight,
-                fontSize = 36.sp,
-                lineHeight = 42.sp,
-                letterSpacing = (-0.4).sp
+                fontSize = 34.sp,
+                lineHeight = 40.sp,
+                letterSpacing = (-0.5).sp,
+                fontFeatureSettings = "tnum"
             ),
             headlineLarge = TextStyle(
                 fontFamily = headingFont,
                 fontWeight = headingWeight,
-                fontSize = 30.sp,
-                lineHeight = 36.sp,
-                letterSpacing = (-0.2).sp
+                fontSize = 28.sp,
+                lineHeight = 34.sp,
+                letterSpacing = (-0.3).sp
             ),
             headlineMedium = TextStyle(
                 fontFamily = headingFont,
                 fontWeight = headingWeight,
-                fontSize = 21.sp,
-                lineHeight = 27.sp
+                fontSize = 20.sp,
+                lineHeight = 26.sp
             ),
             titleLarge = TextStyle(
                 fontFamily = headingFont,
                 fontWeight = headingWeight,
-                fontSize = 19.sp,
-                lineHeight = 25.sp
+                fontSize = 18.sp,
+                lineHeight = 24.sp
             ),
             titleMedium = TextStyle(
                 fontFamily = headingFont,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp,
-                lineHeight = 22.sp
+                fontSize = 15.sp,
+                lineHeight = 21.sp
             ),
             bodyLarge = TextStyle(
                 fontFamily = bodyFont,
                 fontWeight = FontWeight.Normal,
-                fontSize = 16.sp,
-                lineHeight = 23.sp
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
+                fontFeatureSettings = "tnum"
             ),
             bodyMedium = TextStyle(
                 fontFamily = bodyFont,
                 fontWeight = FontWeight.Normal,
-                fontSize = 14.sp,
-                lineHeight = 20.sp
+                fontSize = 13.5.sp,
+                lineHeight = 19.sp,
+                fontFeatureSettings = "tnum"
             ),
             labelLarge = TextStyle(
                 fontFamily = bodyFont,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
-                lineHeight = 20.sp
+                lineHeight = 19.sp,
+                fontFeatureSettings = "tnum"
             ),
             labelMedium = TextStyle(
                 fontFamily = bodyFont,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp,
-                lineHeight = 16.sp
+                lineHeight = 16.sp,
+                fontFeatureSettings = "tnum"
             ),
             labelSmall = TextStyle(
                 fontFamily = bodyFont,
                 fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
-                letterSpacing = 2.4.sp
+                fontSize = 11.sp,
+                letterSpacing = 1.6.sp
             )
         )
     }
@@ -307,19 +312,19 @@ enum class AnimalStyleId(
                 onAccentColor = Color(0xFFFFFFFF),
                 tintColor = Color(0xFFD8F0E0),
                 cardRadius = 22.dp,
-                buttonRadius = 50.dp,
-                iconBoxRadius = 50.dp,
-                mascotFrameRadius = 22.dp,
-                borderWidth = 1.5.dp,
-                borderColor = Color(0xFF2A2233),
-                shadowType = AnimalShadowType.NONE,
-                shadowColor = Color.Transparent,
+                buttonRadius = 26.dp,
+                iconBoxRadius = 16.dp,
+                mascotFrameRadius = 18.dp,
+                borderWidth = 1.dp,
+                borderColor = Color(0xFF2A2233).copy(alpha = 0.14f),
+                shadowType = AnimalShadowType.SOFT_GLOW,
+                shadowColor = Color(0xFF2F9E6B).copy(alpha = 0.08f),
                 shadowOffsetX = 0.dp,
-                shadowOffsetY = 0.dp,
-                shadowBlurRadius = 0.dp,
+                shadowOffsetY = 4.dp,
+                shadowBlurRadius = 14.dp,
                 headingFont = FrauncesFontFamily,
                 bodyFont = OutfitFontFamily,
-                headingWeight = FontWeight.Normal,
+                headingWeight = FontWeight.SemiBold,
                 uppercaseHeadings = false,
                 bannerType = AnimalBannerType.BUBBLE,
                 entranceType = AnimalPageEntranceType.FADE_UP_14,
@@ -330,7 +335,7 @@ enum class AnimalStyleId(
                     GoalCardFill(Color(0xFFFFFFFF), textColor = Color(0xFF1D1630), trackColor = Color(0xFF2F9E6B).copy(alpha = 0.18f)),
                     GoalCardFill(Color(0xFFD8F0E0), textColor = Color(0xFF1D1630), trackColor = Color(0xFF2F9E6B).copy(alpha = 0.18f))
                 ),
-                navPillRadius = 32.dp,
+                navPillRadius = 30.dp,
                 chipTagLabel = "Zen Serif"
             )
 
@@ -438,20 +443,20 @@ enum class AnimalStyleId(
                 accentColor = Color(0xFFE07B1A),
                 onAccentColor = Color(0xFFFFFFFF),
                 tintColor = Color(0xFFFDEBD0),
-                cardRadius = 14.dp,
-                buttonRadius = 12.dp,
+                cardRadius = 18.dp,
+                buttonRadius = 14.dp,
                 iconBoxRadius = 12.dp,
                 mascotFrameRadius = 16.dp,
-                borderWidth = 2.5.dp,
-                borderColor = Color(0xFF2B2118),
+                borderWidth = 1.5.dp,
+                borderColor = Color(0xFF2B2118).copy(alpha = 0.72f),
                 shadowType = AnimalShadowType.HARD_OFFSET,
-                shadowColor = Color(0xFF2B2118),
-                shadowOffsetX = 4.dp,
-                shadowOffsetY = 4.dp,
+                shadowColor = Color(0xFF2B2118).copy(alpha = 0.22f),
+                shadowOffsetX = 2.dp,
+                shadowOffsetY = 3.dp,
                 shadowBlurRadius = 0.dp,
                 headingFont = SpaceGroteskFontFamily,
-                bodyFont = SpaceGroteskFontFamily,
-                headingWeight = FontWeight.SemiBold,
+                bodyFont = OutfitFontFamily,
+                headingWeight = FontWeight.Bold,
                 uppercaseHeadings = false,
                 bannerType = AnimalBannerType.FLAT,
                 entranceType = AnimalPageEntranceType.STEPPED_SNAP,
@@ -462,7 +467,7 @@ enum class AnimalStyleId(
                     GoalCardFill(Color(0xFFFFE9B0), textColor = Color(0xFF1D1630), trackColor = Color(0xFF2B2118).copy(alpha = 0.16f)),
                     GoalCardFill(Color(0xFFF6D3A2), textColor = Color(0xFF1D1630), trackColor = Color(0xFF2B2118).copy(alpha = 0.16f))
                 ),
-                navPillRadius = 0.dp,
+                navPillRadius = 20.dp,
                 chipTagLabel = "Paper Ink"
             )
 
@@ -526,10 +531,10 @@ enum class AnimalStyleId(
                 accentColor = Color(0xFF4C6FBF),
                 onAccentColor = Color(0xFFFFFFFF),
                 tintColor = Color(0xFFDFE6EF),
-                cardRadius = 10.dp,
-                buttonRadius = 10.dp,
-                iconBoxRadius = 8.dp,
-                mascotFrameRadius = 12.dp,
+                cardRadius = 16.dp,
+                buttonRadius = 14.dp,
+                iconBoxRadius = 12.dp,
+                mascotFrameRadius = 14.dp,
                 borderWidth = 1.dp,
                 borderColor = Color(0xFFD3DAE5),
                 shadowType = AnimalShadowType.NONE,
@@ -538,7 +543,7 @@ enum class AnimalStyleId(
                 shadowOffsetY = 0.dp,
                 shadowBlurRadius = 0.dp,
                 headingFont = JetBrainsMonoFontFamily,
-                bodyFont = JetBrainsMonoFontFamily,
+                bodyFont = OutfitFontFamily,
                 headingWeight = FontWeight.Bold,
                 uppercaseHeadings = false,
                 bannerType = AnimalBannerType.FLAT,
@@ -550,7 +555,7 @@ enum class AnimalStyleId(
                     GoalCardFill(Color(0xFFDDE5F1), textColor = Color(0xFF1A2233), trackColor = Color(0xFF4C6FBF).copy(alpha = 0.20f)),
                     GoalCardFill(Color(0xFFEEF2F8), textColor = Color(0xFF1A2233), trackColor = Color(0xFF4C6FBF).copy(alpha = 0.20f))
                 ),
-                navPillRadius = 0.dp,
+                navPillRadius = 18.dp,
                 chipTagLabel = "Mono Spec"
             )
 
@@ -614,21 +619,21 @@ enum class AnimalStyleId(
                 accentColor = Color(0xFFD98200),
                 onAccentColor = Color(0xFF1C1408),
                 tintColor = Color(0xFFFFF0C2),
-                cardRadius = 8.dp,
-                buttonRadius = 8.dp,
-                iconBoxRadius = 8.dp,
-                mascotFrameRadius = 10.dp,
-                borderWidth = 3.dp,
-                borderColor = Color(0xFF1C1408),
+                cardRadius = 16.dp,
+                buttonRadius = 14.dp,
+                iconBoxRadius = 12.dp,
+                mascotFrameRadius = 14.dp,
+                borderWidth = 1.5.dp,
+                borderColor = Color(0xFF1C1408).copy(alpha = 0.85f),
                 shadowType = AnimalShadowType.HARD_OFFSET,
-                shadowColor = Color(0xFF1C1408),
-                shadowOffsetX = 5.dp,
-                shadowOffsetY = 5.dp,
+                shadowColor = Color(0xFF1C1408).copy(alpha = 0.22f),
+                shadowOffsetX = 2.dp,
+                shadowOffsetY = 3.dp,
                 shadowBlurRadius = 0.dp,
-                headingFont = ArchivoBlackFontFamily,
-                bodyFont = SpaceGroteskFontFamily,
-                headingWeight = FontWeight.Normal,
-                uppercaseHeadings = true,
+                headingFont = SpaceGroteskFontFamily,
+                bodyFont = OutfitFontFamily,
+                headingWeight = FontWeight.ExtraBold,
+                uppercaseHeadings = false,
                 bannerType = AnimalBannerType.FLAT,
                 entranceType = AnimalPageEntranceType.SLAM_SCALE,
                 tapFeedbackType = AnimalTapFeedbackType.PRESS_SHADOW_4,
@@ -638,18 +643,18 @@ enum class AnimalStyleId(
                     GoalCardFill(Color(0xFFFFE29A), textColor = Color(0xFF1C1408), trackColor = Color(0xFF1C1408).copy(alpha = 0.16f)),
                     GoalCardFill(Color(0xFFFFFFFF), textColor = Color(0xFF1C1408), trackColor = Color(0xFF1C1408).copy(alpha = 0.16f))
                 ),
-                navPillRadius = 0.dp,
-                chipTagLabel = "Bold Poster"
+                navPillRadius = 18.dp,
+                chipTagLabel = "Bold Stripe"
             )
 
             FROG -> AnimalStyleTokens(
                 id = FROG,
                 styleName = "Fresh Sticker",
                 shortName = "Frog",
-                traitLine = "Chunky 3px green vinyl sticker cards with bouncing drops and leaping nav badge.",
+                traitLine = "Crisp botanical green cards with subtle tactile rim and bright metric rings.",
                 homeSpeechLine = "Ribbit! Jump into your workout.",
                 isDark = false,
-                bgColors = listOf(Color(0xFFE8F8E2), Color(0xFFE8F8E2)),
+                bgColors = listOf(Color(0xFFE8F8E2), Color(0xFFF3FBF0)),
                 bgAngleDegrees = 180f,
                 cardColor = Color(0xFFFFFFFF),
                 cardUsesGlassSheen = false,
@@ -658,19 +663,19 @@ enum class AnimalStyleId(
                 accentColor = Color(0xFF2E9E44),
                 onAccentColor = Color(0xFFFFFFFF),
                 tintColor = Color(0xFFDFF5DC),
-                cardRadius = 26.dp,
-                buttonRadius = 26.dp,
-                iconBoxRadius = 50.dp,
-                mascotFrameRadius = 24.dp,
-                borderWidth = 3.dp,
-                borderColor = Color(0xFF2E9E44),
+                cardRadius = 24.dp,
+                buttonRadius = 24.dp,
+                iconBoxRadius = 16.dp,
+                mascotFrameRadius = 20.dp,
+                borderWidth = 1.5.dp,
+                borderColor = Color(0xFF2E9E44).copy(alpha = 0.55f),
                 shadowType = AnimalShadowType.STICKER_BOTTOM,
-                shadowColor = Color(0xFF2E9E44),
+                shadowColor = Color(0xFF2E9E44).copy(alpha = 0.28f),
                 shadowOffsetX = 0.dp,
-                shadowOffsetY = 5.dp,
+                shadowOffsetY = 3.dp,
                 shadowBlurRadius = 0.dp,
                 headingFont = NunitoFontFamily,
-                bodyFont = NunitoFontFamily,
+                bodyFont = OutfitFontFamily,
                 headingWeight = FontWeight.Bold,
                 uppercaseHeadings = false,
                 bannerType = AnimalBannerType.BUBBLE,
@@ -682,18 +687,18 @@ enum class AnimalStyleId(
                     GoalCardFill(Color(0xFFBFE9FF), textColor = Color(0xFF16321C), trackColor = Color(0xFF2E9E44).copy(alpha = 0.22f)),
                     GoalCardFill(Color(0xFFFFC9D9), textColor = Color(0xFF16321C), trackColor = Color(0xFF2E9E44).copy(alpha = 0.22f))
                 ),
-                navPillRadius = 32.dp,
-                chipTagLabel = "Sticker Pop"
+                navPillRadius = 30.dp,
+                chipTagLabel = "Fresh Leaf"
             )
 
             PIGGY -> AnimalStyleTokens(
                 id = PIGGY,
                 styleName = "Candy Pop",
                 shortName = "Piggy",
-                traitLine = "Rosy pastel gradients with a radial fan-out mascot navigation wheel.",
+                traitLine = "Rosy pastel gradients with smooth ergonomic 1-tap gradient pill navigation.",
                 homeSpeechLine = "Oink! Gentle walk and happy steps.",
                 isDark = false,
-                bgColors = listOf(Color(0xFFFFD6E6), Color(0xFFFFF3F7)),
+                bgColors = listOf(Color(0xFFFFDCEB), Color(0xFFFFF5F9)),
                 bgAngleDegrees = 180f,
                 cardColor = Color(0xFFFFFFFF),
                 cardUsesGlassSheen = false,
@@ -702,19 +707,19 @@ enum class AnimalStyleId(
                 accentColor = Color(0xFFD6336C),
                 onAccentColor = Color(0xFFFFFFFF),
                 tintColor = Color(0xFFFDE3EA),
-                cardRadius = 34.dp,
-                buttonRadius = 34.dp,
-                iconBoxRadius = 50.dp,
-                mascotFrameRadius = 30.dp,
-                borderWidth = 0.dp,
-                borderColor = Color.Transparent,
+                cardRadius = 26.dp,
+                buttonRadius = 26.dp,
+                iconBoxRadius = 16.dp,
+                mascotFrameRadius = 20.dp,
+                borderWidth = 1.dp,
+                borderColor = Color(0xFFD6336C).copy(alpha = 0.14f),
                 shadowType = AnimalShadowType.SOFT_GLOW,
-                shadowColor = Color(0xFFD6336C).copy(alpha = 0.14f),
+                shadowColor = Color(0xFFD6336C).copy(alpha = 0.12f),
                 shadowOffsetX = 0.dp,
-                shadowOffsetY = 10.dp,
-                shadowBlurRadius = 24.dp,
+                shadowOffsetY = 6.dp,
+                shadowBlurRadius = 18.dp,
                 headingFont = NunitoFontFamily,
-                bodyFont = NunitoFontFamily,
+                bodyFont = OutfitFontFamily,
                 headingWeight = FontWeight.Bold,
                 uppercaseHeadings = false,
                 bannerType = AnimalBannerType.BUBBLE,
@@ -726,8 +731,8 @@ enum class AnimalStyleId(
                     GoalCardFill(Color(0xFFE6C3FF), Color(0xFFF3E2FF), Color(0xFF331424), Color(0xFFD6336C).copy(alpha = 0.20f)),
                     GoalCardFill(Color(0xFFFFD0E8), Color(0xFFFFE9F4), Color(0xFF331424), Color(0xFFD6336C).copy(alpha = 0.20f))
                 ),
-                navPillRadius = 36.dp,
-                chipTagLabel = "Candy Fan"
+                navPillRadius = 30.dp,
+                chipTagLabel = "Candy Rose"
             )
         }
 

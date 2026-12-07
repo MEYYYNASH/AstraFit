@@ -189,10 +189,10 @@ fun ProgressScreen(
             .testTag("progress_screen_column")
     ) {
         AnimalStaggerBlock(index = 0) {
-            AnimalMascotBanner(tab = AppTab.PROGRESS)
+            AnimalMascotBanner(tab = AppTab.PROGRESS, compact = true)
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         AnimalStaggerBlock(index = 1) {
             Column {

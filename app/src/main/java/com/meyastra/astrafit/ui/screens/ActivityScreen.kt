@@ -173,10 +173,10 @@ fun ActivityScreen(
             .testTag("activity_screen_column")
     ) {
         AnimalStaggerBlock(index = 0) {
-            AnimalMascotBanner(tab = AppTab.ACTIVITY)
+            AnimalMascotBanner(tab = AppTab.ACTIVITY, compact = true)
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         AnimalStaggerBlock(index = 1) {
             SpeedDashboardTopHeader(
