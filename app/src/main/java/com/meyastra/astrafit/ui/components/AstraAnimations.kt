@@ -53,6 +53,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.meyastra.astrafit.ui.theme.AstraMascotSticker
+import com.meyastra.astrafit.ui.theme.LocalAstraGlassEnabled
+import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import kotlinx.coroutines.delay
 
 /**
@@ -383,6 +395,299 @@ fun LivePulseDot(
                 .size(dotSize)
                 .clip(CircleShape)
                 .background(color)
+        )
+    }
+}
+
+/**
+ * Lightweight, 60fps ambient aurora glow backdrop behind screens so Liquid Glass cards
+ * visibly catch subtle color refractions without expensive RenderEffect blur overdraw.
+ */
+@Composable
+fun AmbientGlassBackground(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val palette = LocalAstraPalette.current
+    val glassEnabled = LocalAstraGlassEnabled.current
+    val reducedMotion = rememberReducedMotion()
+
+    val infiniteTransition = rememberInfiniteTransition(label = "ambientGlassOrbs")
+    val drift by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 8500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "ambientDrift"
+    )
+    val effectiveDrift = if (reducedMotion || !glassEnabled) 0.5f else drift
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(palette.background)
+    ) {
+        if (glassEnabled) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val accentAlphaTop = if (palette.isDark) 0.16f else 0.13f
+                val accentAlphaMid = if (palette.isDark) 0.10f else 0.08f
+
+                // Top-right soft accent orb
+                val orb1Center = Offset(
+                    x = size.width * (0.82f + 0.08f * effectiveDrift),
+                    y = size.height * (0.09f + 0.03f * effectiveDrift)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            palette.accent.copy(alpha = accentAlphaTop),
+                            Color.Transparent
+                        ),
+                        center = orb1Center,
+                        radius = size.width * 0.65f
+                    ),
+                    radius = size.width * 0.65f,
+                    center = orb1Center
+                )
+
+                // Mid-left cool refraction orb
+                val orb2Center = Offset(
+                    x = size.width * (0.14f - 0.06f * effectiveDrift),
+                    y = size.height * (0.42f + 0.05f * (1f - effectiveDrift))
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            palette.highlightCard.copy(alpha = if (palette.isDark) 0.28f else 0.42f),
+                            palette.accent.copy(alpha = accentAlphaMid * 0.55f),
+                            Color.Transparent
+                        ),
+                        center = orb2Center,
+                        radius = size.width * 0.62f
+                    ),
+                    radius = size.width * 0.62f,
+                    center = orb2Center
+                )
+
+                // Bottom-right subtle tint glow
+                val orb3Center = Offset(
+                    x = size.width * (0.76f - 0.07f * effectiveDrift),
+                    y = size.height * 0.86f
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            palette.accent.copy(alpha = accentAlphaMid),
+                            Color.Transparent
+                        ),
+                        center = orb3Center,
+                        radius = size.width * 0.58f
+                    ),
+                    radius = size.width * 0.58f,
+                    center = orb3Center
+                )
+            }
+        }
+        content()
+    }
+}
+
+/**
+ * Refined Tinted Liquid Glass card surface with top specular refraction edge, crisp 1dp frost rim,
+ * and automatic contrast-preserving fallback when Glass Mode is turned off.
+ */
+@Composable
+fun AstraGlassCard(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 28.dp,
+    accentTint: Color? = null,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val palette = LocalAstraPalette.current
+    val glassEnabled = LocalAstraGlassEnabled.current
+    val shape = RoundedCornerShape(cornerRadius)
+
+    val glassSurfaceModifier = if (glassEnabled) {
+        val topFill = if (palette.isDark) {
+            palette.card.copy(alpha = 0.80f)
+        } else {
+            Color.White.copy(alpha = 0.86f)
+        }
+        val bottomFill = if (palette.isDark) {
+            palette.card.copy(alpha = 0.68f)
+        } else {
+            palette.card.copy(alpha = 0.76f)
+        }
+        val tintColor = accentTint ?: palette.accent
+        val topRim = if (palette.isDark) {
+            Color.White.copy(alpha = 0.22f)
+        } else {
+            Color.White.copy(alpha = 0.92f)
+        }
+        val bottomRim = if (palette.isDark) {
+            tintColor.copy(alpha = 0.22f)
+        } else {
+            tintColor.copy(alpha = 0.16f)
+        }
+
+        Modifier
+            .clip(shape)
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(topFill, bottomFill)
+                )
+            )
+            .drawWithContent {
+                drawContent()
+                // Subtle top specular highlight band inside glass surface
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (palette.isDark) 0.08f else 0.36f),
+                            Color.Transparent
+                        ),
+                        startY = 0f,
+                        endY = size.height * 0.34f
+                    )
+                )
+            }
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(topRim, bottomRim)
+                ),
+                shape = shape
+            )
+    } else {
+        Modifier
+            .clip(shape)
+            .background(palette.card)
+    }
+
+    val interactiveModifier = if (onClick != null) {
+        Modifier.bouncyClickable(onClick = onClick)
+    } else {
+        Modifier
+    }
+
+    Column(
+        modifier = modifier
+            .then(glassSurfaceModifier)
+            .then(interactiveModifier),
+        content = content
+    )
+}
+
+/**
+ * Playful floating cute mascot sticker (Panda, Cat, Bunny, Shiba, Fox) with gentle vertical
+ * levitation and a joyful bouncy wiggle pop whenever the user taps it.
+ */
+@Composable
+fun FloatingMascotSticker(
+    sticker: AstraMascotSticker,
+    modifier: Modifier = Modifier,
+    size: Dp = 64.dp,
+    showGlassRing: Boolean = true,
+    onTap: (() -> Unit)? = null
+) {
+    val drawableRes = sticker.drawableRes ?: return
+    val palette = LocalAstraPalette.current
+    val reducedMotion = rememberReducedMotion()
+    var bounceTrigger by remember { mutableIntStateOf(0) }
+    var isPopping by remember { mutableStateOf(false) }
+
+    LaunchedEffect(bounceTrigger) {
+        if (bounceTrigger > 0) {
+            isPopping = true
+            delay(260)
+            isPopping = false
+        }
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "mascotFloat")
+    val floatOffset by infiniteTransition.animateFloat(
+        initialValue = -2.5f,
+        targetValue = 2.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "mascotBob"
+    )
+    val tapScale by animateFloatAsState(
+        targetValue = if (isPopping) 1.16f else 1f,
+        animationSpec = if (reducedMotion) snap() else spring(
+            dampingRatio = 0.42f,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "mascotPopScale"
+    )
+    val tapTilt by animateFloatAsState(
+        targetValue = if (isPopping) {
+            if (bounceTrigger % 2 == 0) 9f else -9f
+        } else {
+            0f
+        },
+        animationSpec = if (reducedMotion) snap() else spring(
+            dampingRatio = 0.38f,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "mascotPopTilt"
+    )
+
+    val ringBg = if (palette.isDark) {
+        sticker.tintAccent.copy(alpha = 0.22f)
+    } else {
+        sticker.tintAccent.copy(alpha = 0.16f)
+    }
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .graphicsLayer {
+                translationY = if (reducedMotion) 0f else floatOffset
+                scaleX = tapScale
+                scaleY = tapScale
+                rotationZ = tapTilt
+            }
+            .clip(CircleShape)
+            .then(
+                if (showGlassRing) {
+                    Modifier
+                        .background(ringBg)
+                        .border(
+                            width = 1.5.dp,
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = if (palette.isDark) 0.45f else 0.95f),
+                                    sticker.tintAccent.copy(alpha = 0.55f)
+                                )
+                            ),
+                            shape = CircleShape
+                        )
+                } else {
+                    Modifier
+                }
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
+                bounceTrigger += 1
+                onTap?.invoke()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(id = drawableRes),
+            contentDescription = sticker.labelEn,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
         )
     }
 }

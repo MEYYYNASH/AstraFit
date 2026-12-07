@@ -82,6 +82,81 @@ data class AstraPalette(
 )
 
 /**
+ * Cute decoupled mascot sticker companions that can pair with ANY theme or Custom Studio.
+ * Each sticker uses a pre-bundled die-cut 3D vinyl illustration in res/drawable/.
+ */
+enum class AstraMascotSticker(
+    val id: String,
+    val labelEn: String,
+    val labelKm: String,
+    val taglineEn: String,
+    val taglineKm: String,
+    val drawableRes: Int?,
+    val tintAccent: Color
+) {
+    PANDA(
+        id = "panda",
+        labelEn = "Bamboo Panda",
+        labelKm = "ខ្លាឃ្មុំផេនដា",
+        taglineEn = "Calm pace & fresh bamboo energy",
+        taglineKm = "ថាមពលស្ងប់ស្ងាត់ និងរឹងមាំ",
+        drawableRes = R.drawable.img_sticker_panda_1796607319093,
+        tintAccent = Color(0xFF4CAF50)
+    ),
+    CAT(
+        id = "cat",
+        labelEn = "Calico Cat",
+        labelKm = "ឆ្មា Calico",
+        taglineEn = "Agile sprinter with playful energy",
+        taglineKm = "រហ័សរហួន និងរីករាយរាល់ជំហាន",
+        drawableRes = R.drawable.img_sticker_cat_1796607317869,
+        tintAccent = Color(0xFFFF7A6B)
+    ),
+    BUNNY(
+        id = "bunny",
+        labelEn = "Cloud Bunny",
+        labelKm = "ទន្សាយគួរឱ្យស្រលាញ់",
+        taglineEn = "Light bouncy cadence all week",
+        taglineKm = "លោតរត់ស្រាលខ្លួនប្រចាំថ្ងៃ",
+        drawableRes = R.drawable.img_sticker_bunny_1796607318177,
+        tintAccent = Color(0xFFA78BFA)
+    ),
+    SHIBA(
+        id = "shiba",
+        labelEn = "Happy Shiba",
+        labelKm = "ឆ្កែ Shiba រីករាយ",
+        taglineEn = "Loyal buddy for daily streaks",
+        taglineKm = "មិត្តស្មោះត្រង់សម្រាប់ការហាត់ប្រចាំថ្ងៃ",
+        drawableRes = R.drawable.img_sticker_shiba_1796607318402,
+        tintAccent = Color(0xFFF59E0B)
+    ),
+    FOX(
+        id = "fox",
+        labelEn = "Swift Fox",
+        labelKm = "កញ្ជ្រោងរត់លឿន",
+        taglineEn = "Fast trail runner & PR chaser",
+        taglineKm = "រត់លឿនដូចខ្យល់ និងបំបែកកំណត់ត្រា",
+        drawableRes = R.drawable.img_sticker_fox_1796607316981,
+        tintAccent = Color(0xFF38BDF8)
+    ),
+    NONE(
+        id = "none",
+        labelEn = "Minimal",
+        labelKm = "គ្មានស្ទីគ័រ",
+        taglineEn = "Pure distraction-free telemetry",
+        taglineKm = "រចនាប័ទ្មស្អាតសាមញ្ញ",
+        drawableRes = null,
+        tintAccent = Color(0xFF94A3B8)
+    );
+
+    companion object {
+        fun fromId(id: String?): AstraMascotSticker {
+            return entries.firstOrNull { it.id == id } ?: PANDA
+        }
+    }
+}
+
+/**
  * Custom user-created theme config. Automatically computes WCAG-compliant contrast tokens
  * for any user-selected accent hex color and surface style.
  */
@@ -571,6 +646,76 @@ enum class AstraThemePreset(
         )
     ),
 
+    PANDA_BAMBOO(
+        id = "panda_bamboo",
+        displayName = "Panda Bamboo",
+        subtitle = "Cute ink & fresh bamboo mint",
+        isDark = false,
+        palette = AstraPalette(
+            isDark = false,
+            background = Color(0xFFF3F8F5),
+            card = Color(0xFFFFFFFF),
+            highlightCard = Color(0xFFD9F3E4),
+            surfaceVariant = Color(0xFFE4EFE8),
+            text = Color(0xFF141917),
+            secondary = Color(0xFF5D6B64),
+            accent = Color(0xFF22A06B),
+            onAccent = Color(0xFFFFFFFF),
+            accentText = Color(0xFF157A50),
+            capsuleBg = Color(0xFF141A17),
+            capsuleUnselectedIcon = Color(0xFFA7B8B0),
+            selectedTileBg = Color(0xFF161C19),
+            selectedTileIcon = Color(0xFF6EE7B7),
+            selectedTileLabel = Color(0xFFFFFFFF)
+        )
+    ),
+    CALICO_CAT(
+        id = "calico_cat",
+        displayName = "Calico Cat",
+        subtitle = "Warm cream & playful coral paw",
+        isDark = false,
+        palette = AstraPalette(
+            isDark = false,
+            background = Color(0xFFFFF7F4),
+            card = Color(0xFFFFFFFF),
+            highlightCard = Color(0xFFFFE4DC),
+            surfaceVariant = Color(0xFFF8EAE4),
+            text = Color(0xFF241714),
+            secondary = Color(0xFF7D655F),
+            accent = Color(0xFFFF6B57),
+            onAccent = Color(0xFFFFFFFF),
+            accentText = Color(0xFFD94835),
+            capsuleBg = Color(0xFF261917),
+            capsuleUnselectedIcon = Color(0xFFCBB5AF),
+            selectedTileBg = Color(0xFFFF6B57),
+            selectedTileIcon = Color(0xFFFFFFFF),
+            selectedTileLabel = Color(0xFFFFFFFF)
+        )
+    ),
+    MIDNIGHT_NEKO(
+        id = "midnight_neko",
+        displayName = "Midnight Neko",
+        subtitle = "Velvet night & neon cat blush",
+        isDark = true,
+        palette = AstraPalette(
+            isDark = true,
+            background = Color(0xFF0E0B14),
+            card = Color(0xFF181322),
+            highlightCard = Color(0xFF2B1F3A),
+            surfaceVariant = Color(0xFF231B30),
+            text = Color(0xFFFDF6FA),
+            secondary = Color(0xFFB1A2BE),
+            accent = Color(0xFFFF7AA2),
+            onAccent = Color(0xFF190B12),
+            accentText = Color(0xFFFF98B8),
+            capsuleBg = Color(0xFF171221),
+            capsuleUnselectedIcon = Color(0xFFC0B1CD),
+            selectedTileBg = Color(0xFFFF7AA2),
+            selectedTileIcon = Color(0xFF190B12),
+            selectedTileLabel = Color(0xFF190B12)
+        )
+    ),
+
     // --- USER-CUSTOMIZABLE THEME ---
     CUSTOM_STUDIO(
         id = "custom_studio",
@@ -579,6 +724,16 @@ enum class AstraThemePreset(
         isDark = true,
         palette = CustomAstraThemeConfig().toPalette()
     );
+
+    val suggestedSticker: AstraMascotSticker?
+        get() = when (this) {
+            PANDA_BAMBOO, MATCHA_CALM -> AstraMascotSticker.PANDA
+            CALICO_CAT, MIDNIGHT_NEKO, SAKURA_SPRINT -> AstraMascotSticker.CAT
+            LAVENDER_PULSE, ULTRAVIOLET -> AstraMascotSticker.BUNNY
+            ANGKOR_GOLD, SOLAR_CITRUS -> AstraMascotSticker.SHIBA
+            ARCTIC_SKY, MIDNIGHT_CYAN -> AstraMascotSticker.FOX
+            else -> null
+        }
 
     companion object {
         val curatedEntries: List<AstraThemePreset>
@@ -610,6 +765,9 @@ enum class AstraThemePreset(
                 NEON_MAGENTA -> SAKURA_SPRINT
                 LAVENDER_PULSE -> ULTRAVIOLET
                 CRIMSON_NITRO -> SAKURA_SPRINT
+                PANDA_BAMBOO -> KHMER_EMERALD_NIGHT
+                CALICO_CAT -> MIDNIGHT_NEKO
+                MIDNIGHT_NEKO -> CALICO_CAT
                 CUSTOM_STUDIO -> CUSTOM_STUDIO
             }
         }
@@ -625,6 +783,9 @@ object AstraAppearancePrefs {
     private const val KEY_CUSTOM_ACCENT_HEX = "custom_theme_accent_hex"
     private const val KEY_CUSTOM_IS_DARK = "custom_theme_is_dark"
     private const val KEY_CUSTOM_IS_OLED = "custom_theme_is_oled"
+    private const val KEY_MASCOT_STICKER_ID = "selected_mascot_sticker_id_v3"
+    private const val KEY_GLASS_UI_ENABLED = "liquid_glass_ui_enabled_v3"
+    private const val KEY_CUSTOM_NICKNAME = "custom_athlete_nickname_v3"
 
     fun loadTheme(context: Context): AstraThemePreset {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -666,6 +827,36 @@ object AstraAppearancePrefs {
         prefs.edit().putString(KEY_LANGUAGE_CODE, language.code).apply()
     }
 
+    fun loadMascotSticker(context: Context): AstraMascotSticker {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return AstraMascotSticker.fromId(prefs.getString(KEY_MASCOT_STICKER_ID, AstraMascotSticker.PANDA.id))
+    }
+
+    fun saveMascotSticker(context: Context, sticker: AstraMascotSticker) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_MASCOT_STICKER_ID, sticker.id).apply()
+    }
+
+    fun loadGlassUiEnabled(context: Context): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_GLASS_UI_ENABLED, true)
+    }
+
+    fun saveGlassUiEnabled(context: Context, enabled: Boolean) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_GLASS_UI_ENABLED, enabled).apply()
+    }
+
+    fun loadCustomNickname(context: Context): String {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_CUSTOM_NICKNAME, "").orEmpty().trim()
+    }
+
+    fun saveCustomNickname(context: Context, nickname: String) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_CUSTOM_NICKNAME, nickname.trim()).apply()
+    }
+
     fun isOnboardingCompleted(context: Context): Boolean {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return prefs.getBoolean(KEY_ONBOARDING_DONE, false)
@@ -678,6 +869,8 @@ object AstraAppearancePrefs {
 }
 
 val LocalAstraPalette = staticCompositionLocalOf { AstraThemePreset.LIME_STUDIO.palette }
+val LocalAstraMascot = staticCompositionLocalOf { AstraMascotSticker.PANDA }
+val LocalAstraGlassEnabled = staticCompositionLocalOf { true }
 
 // Single clean geometric humanist font family across the entire app
 val AstraFontFamily = FontFamily(
@@ -757,6 +950,8 @@ fun AstraFitTheme(
     preset: AstraThemePreset = AstraThemePreset.LIME_STUDIO,
     customConfig: CustomAstraThemeConfig = CustomAstraThemeConfig(),
     language: AstraLanguage = AstraLanguage.ENGLISH,
+    mascotSticker: AstraMascotSticker = AstraMascotSticker.PANDA,
+    isGlassUiEnabled: Boolean = true,
     isDark: Boolean = if (preset == AstraThemePreset.CUSTOM_STUDIO) customConfig.isDark else preset.isDark,
     content: @Composable () -> Unit
 ) {
@@ -827,7 +1022,9 @@ fun AstraFitTheme(
 
     CompositionLocalProvider(
         LocalAstraPalette provides animatedPalette,
-        LocalAstraStrings provides localizedStrings
+        LocalAstraStrings provides localizedStrings,
+        LocalAstraMascot provides mascotSticker,
+        LocalAstraGlassEnabled provides isGlassUiEnabled
     ) {
         MaterialTheme(
             colorScheme = scheme,

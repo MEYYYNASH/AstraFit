@@ -95,15 +95,11 @@ import com.meyastra.astrafit.ui.theme.PastelRoseDark
 import com.meyastra.astrafit.ui.theme.PastelRoseInkDark
 import com.meyastra.astrafit.ui.theme.PastelRoseInkLight
 import com.meyastra.astrafit.ui.theme.PastelRoseLight
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Redeem
-import androidx.compose.material.icons.outlined.WorkspacePremium
-import com.meyastra.astrafit.domain.model.PremiumFeature
-import com.meyastra.astrafit.domain.model.PremiumRedeemManager
-import com.meyastra.astrafit.ui.components.PremiumFeatureGateCard
-import com.meyastra.astrafit.ui.components.PremiumRedeemDialog
-import com.meyastra.astrafit.ui.components.rememberPremiumEntitlementState
+import androidx.compose.material.icons.outlined.History
+import com.meyastra.astrafit.ui.components.AstraGlassCard
+import com.meyastra.astrafit.ui.components.FloatingMascotSticker
 import com.meyastra.astrafit.ui.i18n.AstraLanguage
+import com.meyastra.astrafit.ui.theme.LocalAstraMascot
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
 import java.text.SimpleDateFormat
@@ -137,6 +133,7 @@ fun HomeScreen(
     speedSettings: SpeedSettings = SpeedSettings(),
     isWorkoutsLoading: Boolean = false,
     profile: UserProfile?,
+    customNickname: String = "",
     liveSession: LiveGpsSessionState,
     categoryTiles: List<CustomCategoryTile>,
     selectedCategoryIds: Set<String>,
@@ -152,16 +149,11 @@ fun HomeScreen(
 ) {
     val palette = LocalAstraPalette.current
     val strings = LocalAstraStrings.current
+    val activeMascot = LocalAstraMascot.current
     val isKhmer = strings.language == AstraLanguage.KHMER
-    val entitlementState = rememberPremiumEntitlementState()
     var showFocusSheet by remember { mutableStateOf(false) }
-    var showRedeemDialog by remember { mutableStateOf(false) }
-    var highlightedProFeature by remember { mutableStateOf<PremiumFeature?>(null) }
 
-    val hasExtendedCalendarPro = entitlementState.hasFeature(PremiumFeature.EXTENDED_CALENDAR_ARCHIVE)
-    val hasUnlimitedHistoryPro = entitlementState.hasFeature(PremiumFeature.UNLIMITED_HISTORY)
-
-    // 0 = Last 7 days ending Today; 1 = Older days (8..14 days ago, requires EXTENDED_CALENDAR_ARCHIVE)
+    // 0 = Last 7 days ending Today; 1 = Previous 7 days (100% free)
     var calendarWindowOffset by remember { mutableIntStateOf(0) }
     val sevenDaySlots = remember(calendarWindowOffset) {
         buildRollingSevenDaySlots(windowOffsetWeeks = calendarWindowOffset)
@@ -236,19 +228,10 @@ fun HomeScreen(
 
     val isLiveActive = liveSession.trackerState != ActiveTrackerState.IDLE
     val isLiveRunning = liveSession.trackerState == ActiveTrackerState.RUNNING
-    val athleteFirstName = (profile?.displayName ?: "Athlete").substringBefore(" ")
-
-    if (showRedeemDialog) {
-        PremiumRedeemDialog(
-            isKhmer = isKhmer,
-            isDark = isDark,
-            highlightedFeature = highlightedProFeature,
-            onDismiss = {
-                showRedeemDialog = false
-                highlightedProFeature = null
-            }
-        )
+    val resolvedName = customNickname.trim().ifBlank {
+        profile?.displayName?.trim().orEmpty().ifBlank { "Athlete" }
     }
+    val athleteFirstName = resolvedName.substringBefore(" ")
 
     if (showFocusSheet) {
         TrainingFocusEditSheet(
@@ -271,7 +254,7 @@ fun HomeScreen(
             .padding(horizontal = 20.dp, vertical = 14.dp)
             .testTag("home_screen_column")
     ) {
-        // 1. Header + Real 7-Day Rolling Calendar Strip + >7 Days PRO Gate
+        // 1. Header + Cute Mascot Companion + Real 7-Day Rolling Calendar Strip
         StaggeredSection(delayMillis = 0) {
             Column {
                 Row(
@@ -279,8 +262,20 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (activeMascot.drawableRes != null) {
+                            FloatingMascotSticker(
+                                sticker = activeMascot,
+                                size = 48.dp,
+                                showGlassRing = true,
+                                modifier = Modifier.testTag("home_mascot_sticker")
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "ASTRAFIT",
                                 color = secondary,
@@ -288,49 +283,22 @@ fun HomeScreen(
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 2.sp
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Surface(
-                                onClick = {
-                                    highlightedProFeature = null
-                                    showRedeemDialog = true
-                                },
-                                shape = RoundedCornerShape(50),
-                                color = Color(0xFFF59E0B).copy(alpha = 0.18f),
-                                modifier = Modifier.testTag("home_pro_redeem_badge")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.WorkspacePremium,
-                                        contentDescription = "PRO Redeem",
-                                        tint = Color(0xFFF59E0B),
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    Text(
-                                        text = if (entitlementState.isFullVipUnlocked) "VIP PRO" else "REDEEM PRO",
-                                        color = Color(0xFFF59E0B),
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                            }
+                            Text(
+                                text = "${strings.homeWelcomeBack} $athleteFirstName",
+                                color = text,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        Text(
-                            text = "${strings.homeWelcomeBack} $athleteFirstName",
-                            color = text,
-                            fontSize = 23.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                     }
+
+                    Spacer(modifier = Modifier.width(8.dp))
 
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = if (isLiveRunning) palette.accent else card
+                        color = if (isLiveRunning) palette.accent else card.copy(alpha = 0.85f)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
@@ -406,18 +374,13 @@ fun HomeScreen(
 
                     Surface(
                         onClick = {
-                            if (hasExtendedCalendarPro) {
-                                calendarWindowOffset = if (calendarWindowOffset == 0) 1 else 0
-                            } else {
-                                highlightedProFeature = PremiumFeature.EXTENDED_CALENDAR_ARCHIVE
-                                showRedeemDialog = true
-                            }
+                            calendarWindowOffset = if (calendarWindowOffset == 0) 1 else 0
                         },
                         shape = RoundedCornerShape(50),
                         color = if (calendarWindowOffset > 0) {
                             palette.accent
                         } else {
-                            Color(0xFFF59E0B).copy(alpha = 0.16f)
+                            palette.surfaceVariant
                         },
                         modifier = Modifier.testTag("home_older_than_7_days_button")
                     ) {
@@ -426,25 +389,20 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = if (hasExtendedCalendarPro) {
-                                    Icons.Outlined.WorkspacePremium
-                                } else {
-                                    Icons.Outlined.Lock
-                                },
-                                contentDescription = "Older than 7 days",
-                                tint = if (calendarWindowOffset > 0) palette.onAccent else Color(0xFFF59E0B),
-                                modifier = Modifier.size(12.dp)
+                                imageVector = Icons.Outlined.History,
+                                contentDescription = "Previous 7 days",
+                                tint = if (calendarWindowOffset > 0) palette.onAccent else palette.accentText,
+                                modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = when {
-                                    calendarWindowOffset > 0 -> if (isKhmer) "កំពុងមើល > 7 ថ្ងៃមុន" else "Viewing >7d Archive"
-                                    hasExtendedCalendarPro -> if (isKhmer) "មើលក្រោយ 7 ថ្ងៃ (PRO)" else "Older >7d (PRO)"
-                                    else -> if (isKhmer) "ក្រោយ 7 ថ្ងៃ 🔒 PRO" else "> 7 Days 🔒 PRO"
+                                    calendarWindowOffset > 0 -> if (isKhmer) "សប្តាហ៍មុន" else "Previous 7d"
+                                    else -> if (isKhmer) "មើលថ្ងៃចាស់ៗ" else "Earlier 7d"
                                 },
-                                color = if (calendarWindowOffset > 0) palette.onAccent else Color(0xFFF59E0B),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                color = if (calendarWindowOffset > 0) palette.onAccent else text,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
@@ -466,15 +424,13 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // 2. Hero Performance / Live Session Card
+        // 2. Hero Performance / Live Session Liquid Glass Card
         StaggeredSection(delayMillis = 50) {
-            Card(
+            AstraGlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("todays_activity_card"),
-                shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = card),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                cornerRadius = 28.dp
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(
@@ -754,16 +710,8 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(22.dp))
 
-        // 5. Recent Sessions (Filtered by Selected Calendar Day & gated to 3 sessions on Free Tier)
+        // 5. Recent Sessions (Filtered by Selected Calendar Day — Unlimited & Free)
         StaggeredSection(delayMillis = 170) {
-            val maxFreeSessions = PremiumRedeemManager.FREE_MAX_VISIBLE_SESSIONS
-            val visibleDaySessions = if (hasUnlimitedHistoryPro) {
-                selectedDayWorkouts
-            } else {
-                selectedDayWorkouts.take(maxFreeSessions)
-            }
-            val hiddenTotalSessionsCount = (workouts.size - maxFreeSessions).coerceAtLeast(0)
-
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -781,10 +729,10 @@ fun HomeScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = when {
-                            selectedDayWorkouts.isEmpty() -> strings.homeNoLogsYet
-                            hasUnlimitedHistoryPro -> "${selectedDayWorkouts.size} ${strings.homeSessionsSuffix}"
-                            else -> "${visibleDaySessions.size}/${ maxFreeSessions } Free"
+                        text = if (selectedDayWorkouts.isEmpty()) {
+                            strings.homeNoLogsYet
+                        } else {
+                            "${selectedDayWorkouts.size} ${strings.homeSessionsSuffix}"
                         },
                         color = secondary,
                         fontSize = 12.sp,
@@ -806,9 +754,8 @@ fun HomeScreen(
                     }
 
                     selectedDayWorkouts.isEmpty() -> {
-                        Card(
-                            shape = RoundedCornerShape(24.dp),
-                            colors = CardDefaults.cardColors(containerColor = card),
+                        AstraGlassCard(
+                            cornerRadius = 24.dp,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -866,7 +813,7 @@ fun HomeScreen(
                     }
 
                     else -> {
-                        visibleDaySessions.forEach { session ->
+                        selectedDayWorkouts.forEach { session ->
                             RecentSessionRowCard(
                                 session = session,
                                 card = card,
@@ -883,27 +830,6 @@ fun HomeScreen(
                             )
                         }
                     }
-                }
-
-                // Show 3-Session Free Limit / PRO History Vault gate if user is on Free tier and has >= 3 total sessions
-                if (!hasUnlimitedHistoryPro && workouts.size >= maxFreeSessions) {
-                    PremiumFeatureGateCard(
-                        feature = PremiumFeature.UNLIMITED_HISTORY,
-                        isKhmer = isKhmer,
-                        hiddenCountBadge = if (hiddenTotalSessionsCount > 0) {
-                            if (isKhmer) "+$hiddenTotalSessionsCount វគ្គទៀតក្នុង PRO" else "+$hiddenTotalSessionsCount older sessions locked"
-                        } else {
-                            if (isKhmer) "ឥតគិតថ្លៃរក្សាទុក 3 វគ្គ" else "Free limit: 3 sessions"
-                        },
-                        cardColor = card,
-                        textColor = text,
-                        secondaryColor = secondary,
-                        tag = "home_unlimited_history_pro_gate",
-                        onOpenRedeemDialog = {
-                            highlightedProFeature = PremiumFeature.UNLIMITED_HISTORY
-                            showRedeemDialog = true
-                        }
-                    )
                 }
             }
         }

@@ -237,7 +237,7 @@ val EnglishAstraStrings = AstraStrings(
     profileSettingsAndUpdates = "Settings & Updates",
     profileLanguageTitle = "App Language · ភាសា",
     profileLanguageSub = "Switch instantly between English and Khmer",
-    profileThemeStudioTitle = "Theme Studio · 18 Themes + Custom",
+    profileThemeStudioTitle = "Theme Studio · 21 Themes + Custom",
     profileCustomThemeBuilderTitle = "Custom Theme Builder",
     profileCustomThemeBuilderSub = "Create your own accent color and surface mode",
     profileApplyCustomThemeBtn = "Apply Custom Theme",
@@ -247,10 +247,10 @@ val EnglishAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "Weekly Goals",
     profileSaveGoalsBtn = "Save Goals",
     profileSignOutBtn = "Sign Out",
-    releaseNotesV230Title = "What's New in AstraFit v2.9.5",
-    releaseNotesV230Bullet1 = "Real 7-Day Rolling Calendar & Day-Filtered Sessions: Tapping any day in the 7-day strip filters Home stats & sessions to that exact date, with a '> 7 Days' PRO archive and 3-session free vault.",
-    releaseNotesV230Bullet2 = "10 Official Redeem Codes & 6 PRO Perks: 9 single-use mystery codes (ASTRA-GIFT-01..09) each randomly unlock 1 PRO feature (1-use limit), plus 1 unlimited master code (ASTRA-VIP-UNLIMITED) that unlocks all PRO features.",
-    releaseNotesV230Bullet3 = "Clean Map Card Corners, Zero Pin Overlap & Always-Visible Self-Pointers: Eliminated translucent bottom-corner shadow artifacts, separated 1km/⚡ MAX pins from the avatar puck, and kept Walking/Bicycle/Motorbike/Car pointers 1-tap accessible."
+    releaseNotesV230Title = "What's New in AstraFit v3.0.0",
+    releaseNotesV230Bullet1 = "100% Free & Unlimited: Removed all Premium paywalls and redeem codes — full calendar history, unlimited saved sessions, and every feature are completely free.",
+    releaseNotesV230Bullet2 = "Cute Mascot Stickers & Panda/Cat Themes: Choose Bamboo Panda, Calico Cat, Cloud Bunny, Happy Shiba, or Swift Fox stickers to pair freely with 21 curated themes (including Panda Bamboo, Calico Cat & Midnight Neko) and Liquid Glass UI.",
+    releaseNotesV230Bullet3 = "Clean Profile & Dedicated Full Settings: Customize your Nickname right away on Profile, preview Login & Sign Up (Coming Soon), and tap Full Settings below Profile for all themes, glass mode, language, GPS, goals, and updates."
 )
 
 val KhmerAstraStrings = AstraStrings(
@@ -342,7 +342,7 @@ val KhmerAstraStrings = AstraStrings(
     profileSettingsAndUpdates = "ការកំណត់ និងអាប់ដេត",
     profileLanguageTitle = "ភាសាកម្មវិធី · Language",
     profileLanguageSub = "ប្តូរភ្លាមៗរវាង ភាសាខ្មែរ និង English",
-    profileThemeStudioTitle = "ស្ទូឌីយោពណ៌ · 18 ពណ៌ + កំណត់ផ្ទាល់",
+    profileThemeStudioTitle = "ស្ទូឌីយោពណ៌ · 21 ពណ៌ + កំណត់ផ្ទាល់",
     profileCustomThemeBuilderTitle = "បង្កើតពណ៌ផ្ទាល់ខ្លួន (Custom Theme)",
     profileCustomThemeBuilderSub = "ជ្រើសរើសពណ៌ Accent និងផ្ទៃភ្លឺ/ងងឹតតាមចិត្ត",
     profileApplyCustomThemeBtn = "ប្រើពណ៌ផ្ទាល់ខ្លួន",
@@ -352,10 +352,10 @@ val KhmerAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "គោលដៅប្រចាំសប្តាហ៍",
     profileSaveGoalsBtn = "រក្សាទុកគោលដៅ",
     profileSignOutBtn = "ចាកចេញពីគណនី",
-    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v2.9.5",
-    releaseNotesV230Bullet1 = "ប្រតិទិន 7 ថ្ងៃពិតប្រាកដ & ត្រងទិន្នន័យតាមថ្ងៃ: ពេលចុចលើថ្ងៃផ្សេង ទិន្នន័យបង្ហាញតែថ្ងៃដែលបានជ្រើសរើសប៉ុណ្ណោះ ជាមួយមុខងារមើលក្រោយ 7 ថ្ងៃ (PRO) និងរក្សាទុក 3 វគ្គឥតគិតថ្លៃ។",
-    releaseNotesV230Bullet2 = "កូដ Redeem ផ្លូវការចំនួន 10 & មុខងារ PRO ទាំង 6: កូដចាប់រង្វាន់ 9 កូដ (ASTRA-GIFT-01..09) បើកមុខងារ PRO ចៃដន្យ 1 (ប្រើបាន 1 ដង) និងកូដ VIP 1 កូដ (ASTRA-VIP-UNLIMITED) បើកមុខងារ PRO ទាំងអស់ដោយឥតកំណត់។",
-    releaseNotesV230Bullet3 = "កាតផែនទីស្អាតគ្មានស្រមោលខ្មៅនៅគែម & បង្គោលគីឡូម៉ែត្រមិនជាន់លើរូបសញ្ញា: កែស្រមោលខ្មៅនៅគែមក្រោមកាតផែនទី បំបែកបង្គោល 1km/⚡ MAX ចេញពីរូបសញ្ញា និងបង្ហាញរបារជ្រើសរើស អ្នកដើរ/កង់/ម៉ូតូ/ឡាន ជានិច្ច។"
+    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v3.0.0",
+    releaseNotesV230Bullet1 = "ឥតគិតថ្លៃ 100% ទាំងអស់: បានដកប្រព័ន្ធ Premium និងកូដ Redeem ចេញទាំងស្រុង — មើលប្រតិទិនចាស់ៗ និងរក្សាទុកប្រវត្តិហាត់ប្រាណដោយឥតកំណត់។",
+    releaseNotesV230Bullet2 = "ស្ទីគ័រសត្វគួរឱ្យស្រលាញ់ & Theme Panda/Cat + Liquid Glass: ជ្រើសរើសស្ទីគ័រ Panda, Cat, Bunny, Shiba ឬ Fox ផ្គូផ្គងជាមួយ Theme 21 ពណ៌ និងរចនាប័ទ្មកញ្ចក់ Liquid Glass រលូនស្អាត។",
+    releaseNotesV230Bullet3 = "ប្រវត្តិរូបស្អាត & ទំព័រការកំណត់ពេញលេញ (Full Settings): កំណត់ឈ្មោះហៅក្រៅ (Nickname) ភ្លាមៗ, Login & Sign Up (មកដល់ឆាប់ៗនេះ) និងប៊ូតុងចូលទៅការកំណត់ពេញលេញនៅខាងក្រោម។"
 )
 
 fun stringsForLanguage(language: AstraLanguage): AstraStrings {

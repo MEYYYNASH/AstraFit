@@ -58,8 +58,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.DoNotDisturbOn
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import com.meyastra.astrafit.ui.i18n.AstraLanguage
 import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
+import com.meyastra.astrafit.ui.theme.AstraMascotSticker
 import com.meyastra.astrafit.ui.theme.AstraPalette
 import com.meyastra.astrafit.ui.theme.AstraThemePreset
 import com.meyastra.astrafit.ui.theme.CustomAstraThemeConfig
@@ -119,17 +127,18 @@ fun ThemePresetGalleryGrid(
         }
     }
 
-    // In compact mode, show 4 featured presets (always keeping the currently selected preset visible first)
+    // In compact mode, show 4 featured presets (always keeping the currently selected preset + Panda & Cat visible)
     val visiblePresets = remember(isExpanded, filteredEntries, selectedPreset) {
         if (isExpanded) {
             filteredEntries
         } else {
             val defaultFeatured = listOf(
                 selectedPreset,
+                AstraThemePreset.PANDA_BAMBOO,
+                AstraThemePreset.CALICO_CAT,
+                AstraThemePreset.MIDNIGHT_NEKO,
                 AstraThemePreset.LIME_STUDIO,
                 AstraThemePreset.OBSIDIAN_LIME,
-                AstraThemePreset.ANGKOR_GOLD,
-                AstraThemePreset.KHMER_EMERALD_NIGHT,
                 AstraThemePreset.CUSTOM_STUDIO
             ).distinct().take(4)
             defaultFeatured
@@ -727,6 +736,21 @@ private fun ThemePreviewCard(
                     }
                 }
 
+                // Mini cute mascot sticker badge on themed presets (Panda, Cat, Bunny, Shiba, Fox)
+                val themeStickerRes = preset.suggestedSticker?.drawableRes
+                if (themeStickerRes != null) {
+                    Image(
+                        painter = painterResource(id = themeStickerRes),
+                        contentDescription = preset.suggestedSticker?.labelEn,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .border(1.5.dp, Color.White, CircleShape)
+                    )
+                }
+
                 // Selected check badge
                 if (isSelected) {
                     Box(
@@ -786,6 +810,167 @@ private fun ThemePreviewCard(
                         .border(1.5.dp, preview.background, CircleShape)
                 )
             }
+        }
+    }
+}
+
+/**
+ * Independent Cute Mascot Sticker picker (Panda, Cat, Bunny, Shiba, Fox, Minimal) so users
+ * can mix & match any cute sticker with any of the 21+ themes or Custom Studio.
+ */
+@Composable
+fun MascotStickerPickerBar(
+    selectedSticker: AstraMascotSticker,
+    onSelectSticker: (AstraMascotSticker) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalAstraPalette.current
+    val strings = LocalAstraStrings.current
+    val isKhmer = strings.language == AstraLanguage.KHMER
+    val reducedMotion = rememberReducedMotion()
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("mascot_sticker_picker_bar"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            AstraMascotSticker.entries.forEach { sticker ->
+                val isSelected = sticker == selectedSticker
+                val scale by animateFloatAsState(
+                    targetValue = if (isSelected) 1.04f else 0.96f,
+                    animationSpec = if (reducedMotion) snap() else spring(
+                        dampingRatio = 0.65f,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "stickerScale_${sticker.id}"
+                )
+                val borderColor by animateColorAsState(
+                    targetValue = if (isSelected) palette.accent else palette.secondary.copy(alpha = 0.2f),
+                    animationSpec = if (reducedMotion) snap() else tween(200),
+                    label = "stickerBorder_${sticker.id}"
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = if (isSelected) {
+                        sticker.tintAccent.copy(alpha = if (palette.isDark) 0.24f else 0.14f)
+                    } else {
+                        palette.surfaceVariant.copy(alpha = 0.72f)
+                    },
+                    modifier = Modifier
+                        .width(86.dp)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                        .border(
+                            width = if (isSelected) 2.dp else 1.dp,
+                            color = borderColor,
+                            shape = RoundedCornerShape(22.dp)
+                        )
+                        .clip(RoundedCornerShape(22.dp))
+                        .clickable { onSelectSticker(sticker) }
+                        .testTag("mascot_sticker_${sticker.id}")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.size(52.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (sticker.drawableRes != null) {
+                                Image(
+                                    painter = painterResource(id = sticker.drawableRes),
+                                    contentDescription = sticker.labelEn,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(50.dp)
+                                        .clip(CircleShape)
+                                        .border(
+                                            1.5.dp,
+                                            if (isSelected) Color.White else Color.White.copy(alpha = 0.5f),
+                                            CircleShape
+                                        )
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.card),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DoNotDisturbOn,
+                                        contentDescription = "Minimal no sticker",
+                                        tint = palette.secondary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                            if (isSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.accent),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = "Selected sticker",
+                                        tint = palette.onAccent,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = if (isKhmer) sticker.labelKm else sticker.labelEn,
+                            color = palette.text,
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        // Live companion tagline pill
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.AutoAwesome,
+                contentDescription = null,
+                tint = palette.accentText,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = if (isKhmer) {
+                    "${selectedSticker.labelKm} · ${selectedSticker.taglineKm}"
+                } else {
+                    "${selectedSticker.labelEn} · ${selectedSticker.taglineEn}"
+                },
+                color = palette.secondary,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium
+            )
         }
     }
 }

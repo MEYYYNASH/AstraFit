@@ -64,6 +64,7 @@ import com.meyastra.astrafit.auth.signOutUser
 import com.meyastra.astrafit.data.AstraFitRepository
 import com.meyastra.astrafit.data.LocalOfflineAstraFitRepository
 import com.meyastra.astrafit.data.repository.WorkoutTelemetryRepository
+import com.meyastra.astrafit.ui.components.AmbientGlassBackground
 import com.meyastra.astrafit.ui.components.AppTab
 import com.meyastra.astrafit.ui.components.AstraFitBottomNavigation
 import com.meyastra.astrafit.ui.components.AstraFitNavigationRail
@@ -76,10 +77,12 @@ import com.meyastra.astrafit.ui.screens.HomeScreen
 import com.meyastra.astrafit.ui.screens.MapScreen
 import com.meyastra.astrafit.ui.screens.ProfileScreen
 import com.meyastra.astrafit.ui.screens.ProgressScreen
+import com.meyastra.astrafit.ui.screens.SettingsScreen
 import com.meyastra.astrafit.ui.settings.SpeedSettingsScreen
 import com.meyastra.astrafit.ui.summary.WorkoutSummaryScreen
 import com.meyastra.astrafit.ui.theme.AstraAppearancePrefs
 import com.meyastra.astrafit.ui.theme.AstraFitTheme
+import com.meyastra.astrafit.ui.theme.AstraMascotSticker
 import com.meyastra.astrafit.ui.theme.AstraThemePreset
 import com.meyastra.astrafit.ui.theme.CustomAstraThemeConfig
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
@@ -117,6 +120,15 @@ fun AstraFitRootApp(
     var selectedLanguage by remember(context) {
         mutableStateOf(AstraAppearancePrefs.loadLanguage(context))
     }
+    var selectedMascot by remember(context) {
+        mutableStateOf(AstraAppearancePrefs.loadMascotSticker(context))
+    }
+    var isGlassUiEnabled by remember(context) {
+        mutableStateOf(AstraAppearancePrefs.loadGlassUiEnabled(context))
+    }
+    var customNickname by remember(context) {
+        mutableStateOf(AstraAppearancePrefs.loadCustomNickname(context))
+    }
 
     val onSelectTheme: (AstraThemePreset) -> Unit = { preset ->
         selectedTheme = preset
@@ -131,6 +143,18 @@ fun AstraFitRootApp(
     val onSelectLanguage: (AstraLanguage) -> Unit = { language ->
         selectedLanguage = language
         AstraAppearancePrefs.saveLanguage(context, language)
+    }
+    val onSelectMascot: (AstraMascotSticker) -> Unit = { mascot ->
+        selectedMascot = mascot
+        AstraAppearancePrefs.saveMascotSticker(context, mascot)
+    }
+    val onToggleGlassUi: (Boolean) -> Unit = { enabled ->
+        isGlassUiEnabled = enabled
+        AstraAppearancePrefs.saveGlassUiEnabled(context, enabled)
+    }
+    val onSaveNickname: (String) -> Unit = { nickname ->
+        customNickname = nickname.trim()
+        AstraAppearancePrefs.saveCustomNickname(context, customNickname)
     }
 
     val isDark = if (selectedTheme == AstraThemePreset.CUSTOM_STUDIO) {
@@ -177,7 +201,9 @@ fun AstraFitRootApp(
     AstraFitTheme(
         preset = selectedTheme,
         customConfig = customThemeConfig,
-        language = selectedLanguage
+        language = selectedLanguage,
+        mascotSticker = selectedMascot,
+        isGlassUiEnabled = isGlassUiEnabled
     ) {
         val activeUser = currentUser
         if (!firebaseReady || activeUser == null) {
@@ -187,11 +213,17 @@ fun AstraFitRootApp(
                 selectedTheme = selectedTheme,
                 customThemeConfig = customThemeConfig,
                 selectedLanguage = selectedLanguage,
+                selectedMascot = selectedMascot,
+                isGlassUiEnabled = isGlassUiEnabled,
+                customNickname = customNickname,
                 useCloudBackend = false,
                 skipOnboardingForTest = skipOnboardingForTest,
                 onSelectTheme = onSelectTheme,
                 onApplyCustomTheme = onApplyCustomTheme,
                 onSelectLanguage = onSelectLanguage,
+                onSelectMascot = onSelectMascot,
+                onToggleGlassUi = onToggleGlassUi,
+                onSaveNickname = onSaveNickname,
                 onThemeChange = { wantDark ->
                     if (selectedTheme == AstraThemePreset.CUSTOM_STUDIO) {
                         onApplyCustomTheme(customThemeConfig.copy(isDark = wantDark))
@@ -210,11 +242,17 @@ fun AstraFitRootApp(
                     selectedTheme = selectedTheme,
                     customThemeConfig = customThemeConfig,
                     selectedLanguage = selectedLanguage,
+                    selectedMascot = selectedMascot,
+                    isGlassUiEnabled = isGlassUiEnabled,
+                    customNickname = customNickname,
                     useCloudBackend = true,
                     skipOnboardingForTest = skipOnboardingForTest,
                     onSelectTheme = onSelectTheme,
                     onApplyCustomTheme = onApplyCustomTheme,
                     onSelectLanguage = onSelectLanguage,
+                    onSelectMascot = onSelectMascot,
+                    onToggleGlassUi = onToggleGlassUi,
+                    onSaveNickname = onSaveNickname,
                     onThemeChange = { wantDark ->
                         if (selectedTheme == AstraThemePreset.CUSTOM_STUDIO) {
                             onApplyCustomTheme(customThemeConfig.copy(isDark = wantDark))
@@ -236,11 +274,17 @@ fun AstraFitAuthenticatedApp(
     selectedTheme: AstraThemePreset,
     customThemeConfig: CustomAstraThemeConfig = CustomAstraThemeConfig(),
     selectedLanguage: AstraLanguage = AstraLanguage.ENGLISH,
+    selectedMascot: AstraMascotSticker = AstraMascotSticker.PANDA,
+    isGlassUiEnabled: Boolean = true,
+    customNickname: String = "",
     useCloudBackend: Boolean = true,
     skipOnboardingForTest: Boolean = false,
     onSelectTheme: (AstraThemePreset) -> Unit,
     onApplyCustomTheme: (CustomAstraThemeConfig) -> Unit = {},
     onSelectLanguage: (AstraLanguage) -> Unit = {},
+    onSelectMascot: (AstraMascotSticker) -> Unit = {},
+    onToggleGlassUi: (Boolean) -> Unit = {},
+    onSaveNickname: (String) -> Unit = {},
     onThemeChange: (Boolean) -> Unit,
     onSignedOut: () -> Unit
 ) {
@@ -306,12 +350,13 @@ fun AstraFitAuthenticatedApp(
     var selectedActivityType by remember { mutableStateOf("Running") }
     var showQuickLogSheet by remember { mutableStateOf(false) }
     var showSpeedSettings by remember { mutableStateOf(false) }
+    var showFullSettings by remember { mutableStateOf(false) }
     var showFirstTimeSetup by remember(skipOnboardingForTest) {
         mutableStateOf(!skipOnboardingForTest && !AstraAppearancePrefs.isOnboardingCompleted(context))
     }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    BackHandler(enabled = !showFirstTimeSetup && !showSpeedSettings && activeWorkoutSummary == null && selectedTab != AppTab.HOME) {
+    BackHandler(enabled = !showFirstTimeSetup && !showSpeedSettings && !showFullSettings && activeWorkoutSummary == null && selectedTab != AppTab.HOME) {
         selectedTab = AppTab.HOME
     }
 
@@ -397,13 +442,14 @@ fun AstraFitAuthenticatedApp(
                 }
             )
         } else {
+            AmbientGlassBackground {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val isWideScreen = maxWidth >= 600.dp
                 val density = LocalDensity.current
                 val slideUpOffsetPx = with(density) { 12.dp.roundToPx() }
 
                 Scaffold(
-                    containerColor = background,
+                    containerColor = Color.Transparent,
                     contentWindowInsets = WindowInsets.safeDrawing,
                     snackbarHost = {
                         SnackbarHost(
@@ -461,6 +507,7 @@ fun AstraFitAuthenticatedApp(
                                 speedSettings = speedSettings,
                                 isWorkoutsLoading = workoutsState is UiState.Loading,
                                 profile = userProfile,
+                                customNickname = customNickname,
                                 liveSession = liveSession,
                                 categoryTiles = visibleCategoryTiles,
                                 selectedCategoryIds = selectedCategoryIds,
@@ -627,6 +674,7 @@ fun AstraFitAuthenticatedApp(
                                 },
                                 onEditGoalClick = {
                                     selectedTab = AppTab.PROFILE
+                                    showFullSettings = true
                                 },
                                 onOpenSavedRoute = { workoutId ->
                                     viewModel.selectHistoryWorkoutForMap(workoutId)
@@ -645,43 +693,23 @@ fun AstraFitAuthenticatedApp(
                                 selectedTheme = selectedTheme,
                                 customThemeConfig = customThemeConfig,
                                 selectedLanguage = selectedLanguage,
+                                selectedMascot = selectedMascot,
+                                customNickname = customNickname,
                                 userEmail = userEmail,
                                 profile = userProfile,
-                                updateCheckResult = updateCheckResult,
-                                updateDownloadState = updateDownloadState,
-                                onSelectTheme = onSelectTheme,
-                                onApplyCustomTheme = onApplyCustomTheme,
-                                onSelectLanguage = onSelectLanguage,
-                                onThemeChange = onThemeChange,
-                                onReplaySetup = { showFirstTimeSetup = true },
-                                onSaveProfile = { name, distGoal, kcalGoal, owner, repo, channel ->
+                                onSaveNickname = { newNickname ->
+                                    onSaveNickname(newNickname)
                                     viewModel.saveUserProfileSettings(
-                                        displayName = name,
-                                        weeklyDistanceGoalKm = distGoal,
-                                        weeklyCalorieGoalKcal = kcalGoal,
-                                        githubOwner = owner,
-                                        githubRepo = repo,
-                                        releaseChannel = channel
+                                        displayName = newNickname,
+                                        weeklyDistanceGoalKm = userProfile?.weeklyDistanceGoalKm ?: 25.0,
+                                        weeklyCalorieGoalKcal = userProfile?.weeklyCalorieGoalKcal ?: 2000L,
+                                        githubOwner = userProfile?.githubOwner ?: "MEYYYNASH",
+                                        githubRepo = userProfile?.githubRepo ?: "AstraFit",
+                                        releaseChannel = userProfile?.releaseChannel ?: "Stable"
                                     )
                                 },
-                                onChannelChange = { channel ->
-                                    viewModel.updateReleaseChannel(channel)
-                                },
-                                onCheckForUpdate = { owner, repo, channel ->
-                                    viewModel.checkForGitHubUpdate(
-                                        currentVersionCode = BuildConfig.VERSION_CODE,
-                                        currentVersionName = BuildConfig.VERSION_NAME,
-                                        ownerOverride = owner,
-                                        repoOverride = repo,
-                                        channelOverride = channel
-                                    )
-                                },
-                                onDownloadUpdate = { releaseInfo ->
-                                    viewModel.downloadReleaseApk(context, releaseInfo)
-                                },
-                                onInstallUpdate = {
-                                    viewModel.installDownloadedApk(context)
-                                },
+                                onSelectMascot = onSelectMascot,
+                                onOpenFullSettings = { showFullSettings = true },
                                 onSignOut = if (useCloudBackend) {
                                     {
                                         signOutUser(
@@ -698,7 +726,7 @@ fun AstraFitAuthenticatedApp(
                     }
 
                             // Floating Frosted Glass Navigation (NO background bar; content scrolls underneath)
-                            if (!isWideScreen && !showSpeedSettings && activeWorkoutSummary == null) {
+                            if (!isWideScreen && !showSpeedSettings && !showFullSettings && activeWorkoutSummary == null) {
                                 Box(
                                     modifier = Modifier.align(Alignment.BottomCenter)
                                 ) {
@@ -724,6 +752,63 @@ fun AstraFitAuthenticatedApp(
                                         }
                                     )
                                 }
+                            }
+
+                            if (showFullSettings && !showSpeedSettings) {
+                                SettingsScreen(
+                                    text = textColor,
+                                    secondary = secondary,
+                                    isDark = isDark,
+                                    selectedTheme = selectedTheme,
+                                    customThemeConfig = customThemeConfig,
+                                    selectedLanguage = selectedLanguage,
+                                    selectedMascot = selectedMascot,
+                                    isGlassUiEnabled = isGlassUiEnabled,
+                                    customNickname = customNickname,
+                                    profile = userProfile,
+                                    updateCheckResult = updateCheckResult,
+                                    updateDownloadState = updateDownloadState,
+                                    onSelectTheme = onSelectTheme,
+                                    onApplyCustomTheme = onApplyCustomTheme,
+                                    onSelectLanguage = onSelectLanguage,
+                                    onSelectMascot = onSelectMascot,
+                                    onToggleGlassUi = onToggleGlassUi,
+                                    onThemeChange = onThemeChange,
+                                    onOpenSpeedSettings = { showSpeedSettings = true },
+                                    onReplaySetup = {
+                                        showFullSettings = false
+                                        showFirstTimeSetup = true
+                                    },
+                                    onSaveProfile = { name, distGoal, kcalGoal, owner, repo, channel ->
+                                        viewModel.saveUserProfileSettings(
+                                            displayName = name,
+                                            weeklyDistanceGoalKm = distGoal,
+                                            weeklyCalorieGoalKcal = kcalGoal,
+                                            githubOwner = owner,
+                                            githubRepo = repo,
+                                            releaseChannel = channel
+                                        )
+                                    },
+                                    onChannelChange = { channel ->
+                                        viewModel.updateReleaseChannel(channel)
+                                    },
+                                    onCheckForUpdate = { owner, repo, channel ->
+                                        viewModel.checkForGitHubUpdate(
+                                            currentVersionCode = BuildConfig.VERSION_CODE,
+                                            currentVersionName = BuildConfig.VERSION_NAME,
+                                            ownerOverride = owner,
+                                            repoOverride = repo,
+                                            channelOverride = channel
+                                        )
+                                    },
+                                    onDownloadUpdate = { releaseInfo ->
+                                        viewModel.downloadReleaseApk(context, releaseInfo)
+                                    },
+                                    onInstallUpdate = {
+                                        viewModel.installDownloadedApk(context)
+                                    },
+                                    onBack = { showFullSettings = false }
+                                )
                             }
 
                             if (showSpeedSettings) {
@@ -756,6 +841,7 @@ fun AstraFitAuthenticatedApp(
                 }
             }
         }
+            }
             }
         }
     }

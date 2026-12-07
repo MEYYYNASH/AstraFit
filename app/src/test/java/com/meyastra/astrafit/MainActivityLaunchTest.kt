@@ -96,22 +96,35 @@ class MainActivityLaunchTest {
         composeRule.onNodeWithTag("nav_tab_progress").performClick()
         composeRule.waitForIdle()
 
-        // Profile screen renders Khmer/English language switcher, v2.3.0 release notes in Updates card, and collapsible 18+Custom Theme Studio
+        // Profile screen renders Custom Nickname, Cute Mascot Stickers, Account Coming Soon, and Full Settings button
         composeRule.onNodeWithTag("nav_tab_profile").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("sign_out_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("profile_custom_nickname_card").assertExists()
+        composeRule.onNodeWithTag("profile_account_coming_soon_card").assertExists()
+        composeRule.onNodeWithTag("profile_mascot_picker_card").performScrollTo()
+        composeRule.onNodeWithTag("mascot_sticker_cat").performClick()
+        composeRule.waitForIdle()
+        assertEquals(com.meyastra.astrafit.ui.theme.AstraMascotSticker.CAT, AstraAppearancePrefs.loadMascotSticker(context))
+
+        // Open Full Settings from bottom of Profile (scroll past floating bottom nav)
+        composeRule.onNodeWithTag("profile_bottom_spacer").performScrollTo()
+        composeRule.onNodeWithTag("profile_open_full_settings_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("full_settings_screen_column").assertExists()
+        composeRule.onNodeWithTag("settings_liquid_glass_card").assertExists()
         composeRule.onNodeWithTag("profile_language_card").assertExists()
-        composeRule.onNodeWithTag("release_notes_v230_box").assertExists()
+        composeRule.onNodeWithTag("release_notes_v230_box").performScrollTo().assertExists()
         composeRule.onNodeWithTag("language_option_km").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals(AstraLanguage.KHMER, AstraAppearancePrefs.loadLanguage(context))
 
-        // Expand theme gallery from compact 4-card mode to show all 19 themes
+        // Expand theme gallery from compact 4-card mode to show all themes including Panda Bamboo & Calico Cat
         composeRule.onNodeWithTag("profile_theme_studio_card").assertExists()
         composeRule.onNodeWithTag("toggle_theme_gallery_expand").performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        // Switch theme inside expanded Profile Theme Studio
+        // Switch theme inside expanded Theme Studio
         composeRule.onNodeWithTag("theme_preset_ember_carbon").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals(AstraThemePreset.EMBER_CARBON, AstraAppearancePrefs.loadTheme(context))
@@ -120,8 +133,10 @@ class MainActivityLaunchTest {
         composeRule.onNodeWithTag("toggle_theme_gallery_expand").performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        // Switch back to English and return Home
+        // Switch back to English, close Full Settings, and return Home
         composeRule.onNodeWithTag("language_option_en").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_back_button").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("nav_tab_home").performClick()
         composeRule.waitForIdle()

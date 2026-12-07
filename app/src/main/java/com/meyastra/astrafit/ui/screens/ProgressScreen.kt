@@ -80,13 +80,7 @@ import com.meyastra.astrafit.ui.theme.PastelPeachInkDark
 import com.meyastra.astrafit.ui.theme.PastelPeachLight
 import com.meyastra.astrafit.ui.theme.PastelRoseInkDark
 import com.meyastra.astrafit.ui.theme.PastelRoseLight
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.WorkspacePremium
-import com.meyastra.astrafit.domain.model.PremiumFeature
-import com.meyastra.astrafit.domain.model.PremiumRedeemManager
-import com.meyastra.astrafit.ui.components.PremiumFeatureGateCard
-import com.meyastra.astrafit.ui.components.PremiumRedeemDialog
-import com.meyastra.astrafit.ui.components.rememberPremiumEntitlementState
+import com.meyastra.astrafit.ui.components.AstraGlassCard
 import com.meyastra.astrafit.viewmodel.AiCoachUiState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
 import com.meyastra.astrafit.viewmodel.UiState
@@ -124,25 +118,9 @@ fun ProgressScreen(
     val strings = LocalAstraStrings.current
     val isKhmer = strings.language == AstraLanguage.KHMER
     val reducedMotion = rememberReducedMotion()
-    val entitlementState = rememberPremiumEntitlementState()
-    val hasUnlimitedHistoryPro = entitlementState.hasFeature(PremiumFeature.UNLIMITED_HISTORY)
-    var showRedeemDialog by remember { mutableStateOf(false) }
-    var highlightedProFeature by remember { mutableStateOf<PremiumFeature?>(null) }
     var coachQuestionInput by remember { mutableStateOf("") }
     var posterTargetWorkout by remember { mutableStateOf<WorkoutSession?>(null) }
     val dateFormatter = remember { SimpleDateFormat("MMM d, HH:mm", Locale.US) }
-
-    if (showRedeemDialog) {
-        PremiumRedeemDialog(
-            isKhmer = isKhmer,
-            isDark = isDark,
-            highlightedFeature = highlightedProFeature,
-            onDismiss = {
-                showRedeemDialog = false
-                highlightedProFeature = null
-            }
-        )
-    }
 
     posterTargetWorkout?.let { target ->
         val decodedPoints = remember(target.id, target.routeSummary) {
@@ -239,15 +217,13 @@ fun ProgressScreen(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // Weekly Goal Bar + Category Bars Card (28dp)
+        // Weekly Goal Bar + Category Bars Liquid Glass Card (28dp)
         StaggeredSection(delayMillis = 60) {
-            Card(
+            AstraGlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("weekly_activity_card"),
-                shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = card),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                cornerRadius = 28.dp
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(
@@ -366,9 +342,9 @@ fun ProgressScreen(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // AI Coach Card with Suggested Questions & Shimmer Loading (28dp)
+        // AI Coach Liquid Glass Card with Suggested Questions & Shimmer Loading (28dp)
         StaggeredSection(delayMillis = 120) {
-            Card(
+            AstraGlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(
@@ -378,9 +354,7 @@ fun ProgressScreen(
                         )
                     )
                     .testTag("ai_coach_card"),
-                shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = card),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                cornerRadius = 28.dp
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -558,67 +532,12 @@ fun ProgressScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        val maxFreeSessions = PremiumRedeemManager.FREE_MAX_VISIBLE_SESSIONS
-        val visibleHistoryWorkouts = if (hasUnlimitedHistoryPro) {
-            workouts
-        } else {
-            workouts.take(maxFreeSessions)
-        }
-        val lockedHistoryCount = (workouts.size - maxFreeSessions).coerceAtLeast(0)
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = if (hasUnlimitedHistoryPro) {
-                    "Recorded Sessions (${workouts.size})"
-                } else {
-                    "Recorded Sessions (${visibleHistoryWorkouts.size}/$maxFreeSessions)"
-                },
-                color = text,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Surface(
-                onClick = {
-                    highlightedProFeature = PremiumFeature.UNLIMITED_HISTORY
-                    showRedeemDialog = true
-                },
-                shape = RoundedCornerShape(50),
-                color = Color(0xFFF59E0B).copy(alpha = 0.16f),
-                modifier = Modifier.testTag("progress_history_pro_badge")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = if (hasUnlimitedHistoryPro) {
-                            Icons.Outlined.WorkspacePremium
-                        } else {
-                            Icons.Outlined.Lock
-                        },
-                        contentDescription = "PRO History Limit",
-                        tint = Color(0xFFF59E0B),
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = if (hasUnlimitedHistoryPro) {
-                            if (isKhmer) "ប្រវត្តិ PRO មិនកំណត់" else "PRO Unlimited"
-                        } else {
-                            if (isKhmer) "ឥតគិតថ្លៃ 3 វគ្គ · PRO" else "Free max 3 · PRO"
-                        },
-                        color = Color(0xFFF59E0B),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
-            }
-        }
+        Text(
+            text = "${strings.progressRecordedSessions} (${workouts.size})",
+            color = text,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.Bold
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -645,9 +564,8 @@ fun ProgressScreen(
             }
             is UiState.Success -> {
                 if (workouts.isEmpty()) {
-                    Card(
-                        shape = RoundedCornerShape(28.dp),
-                        colors = CardDefaults.cardColors(containerColor = card),
+                    AstraGlassCard(
+                        cornerRadius = 28.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -658,7 +576,7 @@ fun ProgressScreen(
                         )
                     }
                 } else {
-                    visibleHistoryWorkouts.forEach { workout ->
+                    workouts.forEach { workout ->
                         WorkoutHistoryItemCard(
                             workout = workout,
                             card = card,
@@ -674,26 +592,6 @@ fun ProgressScreen(
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                     }
-                }
-
-                if (!hasUnlimitedHistoryPro) {
-                    PremiumFeatureGateCard(
-                        feature = PremiumFeature.UNLIMITED_HISTORY,
-                        isKhmer = isKhmer,
-                        hiddenCountBadge = if (lockedHistoryCount > 0) {
-                            if (isKhmer) "+$lockedHistoryCount វគ្គទៀតត្រូវបានចាក់សោក្នុង PRO" else "+$lockedHistoryCount older sessions locked in PRO Vault"
-                        } else {
-                            if (isKhmer) "កំណត់រក្សាទុកការបង្ហាញឥតគិតថ្លៃ 3 វគ្គ" else "Free tier shows up to 3 saved sessions"
-                        },
-                        cardColor = card,
-                        textColor = text,
-                        secondaryColor = secondary,
-                        tag = "progress_unlimited_history_pro_gate",
-                        onOpenRedeemDialog = {
-                            highlightedProFeature = PremiumFeature.UNLIMITED_HISTORY
-                            showRedeemDialog = true
-                        }
-                    )
                 }
             }
         }
