@@ -737,15 +737,21 @@ fun MapScreen(
             }
 
             Card(
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isDark) Color(0xFF171A15).copy(alpha = 0.96f) else Color.White.copy(alpha = 0.96f)
+                    containerColor = if (isDark) Color(0xFF171A15) else Color.White
                 ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 10.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .border(
+                        width = 1.dp,
+                        color = if (isDark) Color(0xFF2B3228) else Color(0xFFE2E8DD),
+                        shape = RoundedCornerShape(24.dp)
+                    )
                     .animateContentSize(
                         animationSpec = if (reducedMotion) snap() else spring(
                             dampingRatio = 0.82f,
@@ -757,7 +763,7 @@ fun MapScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 14.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
                     // Clean centered drag handle pill (tap or swipe down/up to collapse/expand)
                     Box(
@@ -795,7 +801,7 @@ fun MapScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     Row(
                         modifier = Modifier
@@ -831,7 +837,13 @@ fun MapScreen(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(CircleShape)
-                                .background(activeAvatarPointer.accentColor),
+                                .background(activeAvatarPointer.accentColor)
+                                .clickable {
+                                    val entries = MapAvatarPointer.entries
+                                    val nextIdx = (entries.indexOf(activeAvatarPointer) + 1) % entries.size
+                                    customAvatarOverride = entries[nextIdx]
+                                }
+                                .testTag("map_cycle_avatar_badge"),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -915,7 +927,8 @@ fun MapScreen(
                                         Spacer(modifier = Modifier.width(3.dp))
                                         val telemetrySummaryLine = if (
                                             activeAvatarPointer.isMotorized ||
-                                            (displaySteps <= 40L && displayAvgSpeedKmh >= 20.0)
+                                            displaySteps == 0L ||
+                                            (displaySteps <= 40L && displayAvgSpeedKmh >= 15.0)
                                         ) {
                                             val peakKmh = maxOf(routeMilestones.peakSpeedKmh, displayAvgSpeedKmh)
                                             String.format(
@@ -960,6 +973,21 @@ fun MapScreen(
                         }
                     }
 
+                    // Always-visible Custom Self-Pointer Selector (Walking, Bicycle, Runner, Motorbike, Car, 3D Arrow)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    MapAvatarPointerSelectorBar(
+                        selectedPointer = activeAvatarPointer,
+                        isKhmer = isKhmer,
+                        textColor = text,
+                        secondaryColor = secondary,
+                        onSelectPointer = { chosen ->
+                            customAvatarOverride = chosen
+                            if (activePoints.size >= 2 && (inspectingHistory || liveSession.trackerState == ActiveTrackerState.IDLE)) {
+                                replayRouteTrigger++
+                            }
+                        }
+                    )
+
                     // Collapsible + Vertically Scrollable Options Drawer (Heatmap, Ghost Pacer, Replay Speed)
                     AnimatedVisibility(
                         visible = !isSheetCollapsed,
@@ -969,24 +997,11 @@ fun MapScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 176.dp)
+                                .heightIn(max = 152.dp)
                                 .nestedScroll(pullDownToCollapseConnection)
                                 .verticalScroll(sheetScrollState)
                                 .testTag("map_sheet_scrollable_body")
                         ) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            MapAvatarPointerSelectorBar(
-                                selectedPointer = activeAvatarPointer,
-                                isKhmer = isKhmer,
-                                textColor = text,
-                                secondaryColor = secondary,
-                                onSelectPointer = { chosen ->
-                                    customAvatarOverride = chosen
-                                    if (activePoints.size >= 2 && (inspectingHistory || liveSession.trackerState == ActiveTrackerState.IDLE)) {
-                                        replayRouteTrigger++
-                                    }
-                                }
-                            )
 
                             // 4-Zone Speed Heatmap Legend & Toggle (visible whenever a route polyline is on the map)
                             if (activePoints.size >= 2) {

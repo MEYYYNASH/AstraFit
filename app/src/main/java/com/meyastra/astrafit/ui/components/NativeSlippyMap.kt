@@ -824,8 +824,34 @@ fun NativeInteractiveStreetMap(
                 drawCircle(color = Color(0xFF121411), radius = 8.5.dp.toPx(), center = startPt)
                 drawCircle(color = Color.White, radius = 4.5.dp.toPx(), center = startPt)
 
+                // Compute animated head / End marker first so milestone pins can avoid colliding with the Avatar Puck!
+                var headHeadingRad = -PI.toFloat() / 2f
+                val headPos = if (drawFraction >= 0.999f) {
+                    if (projected.size >= 2) {
+                        val pPrev = projected[projected.size - 2]
+                        val pLast = projected.last()
+                        if (kotlin.math.hypot((pLast.x - pPrev.x).toDouble(), (pLast.y - pPrev.y).toDouble()) > 1.0) {
+                            headHeadingRad = atan2(pLast.y - pPrev.y, pLast.x - pPrev.x)
+                        }
+                    }
+                    projected.last()
+                } else {
+                    pathMeasure.setPath(fullPath, false)
+                    val len = pathMeasure.length
+                    if (len > 0f) {
+                        val targetDist = len * drawFraction
+                        val tan = pathMeasure.getTangent(targetDist)
+                        if (tan != Offset.Unspecified && (tan.x != 0f || tan.y != 0f)) {
+                            headHeadingRad = atan2(tan.y, tan.x)
+                        }
+                        pathMeasure.getPosition(targetDist)
+                    } else {
+                        projected.last()
+                    }
+                }
+
                 // 3D Auto Kilometer Split Milestone Pins (1km, 2km, 3km...) & Peak Max Speed Trophy Pin
-                // with screen-space collision avoidance so ⚡ MAX never overlaps 1km/2km split pills!
+                // with screen-space collision avoidance against startPt, headPos (Avatar Puck), and other pins!
                 if (showKilometerAndMaxPins && routeMilestones.pins.isNotEmpty()) {
                     val labelPaint = android.graphics.Paint().apply {
                         isAntiAlias = true
@@ -837,37 +863,53 @@ fun NativeInteractiveStreetMap(
                         )
                         textAlign = android.graphics.Paint.Align.CENTER
                     }
-                    val placedKmPillCenters = mutableListOf<Offset>()
+                    val occupiedZones = mutableListOf(
+                        startPt,
+                        headPos,
+                        Offset(headPos.x, headPos.y - 14.dp.toPx())
+                    )
 
-                    routeMilestones.pins.forEach { pin ->
+                    routeMilestones.pins.forEachIndexed { pinIdx, pin ->
                         if (drawFraction >= pin.routeProgressFraction * 0.96f) {
                             val pinGround = project(pin.latitude, pin.longitude)
-                            val baseHeightPx = (if (pin.isMaxSpeedTrophy) 29.dp else 20.dp).toPx() *
-                                (0.48f + 0.52f * pitchFraction.coerceIn(0f, 1f))
-                            var pinTop = Offset(pinGround.x, pinGround.y - baseHeightPx)
+                            val baseHeightPx = (if (pin.isMaxSpeedTrophy) 34.dp else 24.dp).toPx() *
+                                (0.60f + 0.40f * pitchFraction.coerceIn(0f, 1f))
+                            val lateralBiasPx = if (pin.isMaxSpeedTrophy) {
+                                -22.dp.toPx()
+                            } else if (pinIdx % 2 == 0) {
+                                -16.dp.toPx()
+                            } else {
+                                18.dp.toPx()
+                            }
+                            var pinTop = Offset(pinGround.x + lateralBiasPx, pinGround.y - baseHeightPx)
 
-                            // If this pin (especially ⚡ MAX) collides with an already-drawn km split badge,
-                            // lift it higher so both pills are 100% legible without overlap.
-                            val collides = placedKmPillCenters.any { prev ->
-                                kotlin.math.abs(prev.x - pinTop.x) < 48.dp.toPx() &&
-                                    kotlin.math.abs(prev.y - pinTop.y) < 26.dp.toPx()
+                            var attempts = 0
+                            while (
+                                attempts < 3 &&
+                                occupiedZones.any { prev ->
+                                    kotlin.math.abs(prev.x - pinTop.x) < 52.dp.toPx() &&
+                                        kotlin.math.abs(prev.y - pinTop.y) < 26.dp.toPx()
+                                }
+                            ) {
+                                pinTop = Offset(
+                                    pinTop.x + (if (pin.isMaxSpeedTrophy) -10.dp.toPx() else 10.dp.toPx()),
+                                    pinTop.y - 24.dp.toPx()
+                                )
+                                attempts++
                             }
-                            if (collides) {
-                                pinTop = Offset(pinTop.x, pinTop.y - 23.dp.toPx())
-                            }
-                            placedKmPillCenters.add(pinTop)
+                            occupiedZones.add(pinTop)
 
                             val pinBadgeColor = if (pin.isMaxSpeedTrophy) Color(0xFFF59E0B) else Color(0xFF141815)
                             val pinAccentBorder = if (pin.isMaxSpeedTrophy) Color(0xFFFFE082) else routeAccent
 
-                            // Ground ring + vertical 3D stem
-                            drawCircle(color = pinAccentBorder.copy(alpha = 0.40f), radius = 6.dp.toPx(), center = pinGround)
-                            drawCircle(color = Color(0xFF121411), radius = 3.5.dp.toPx(), center = pinGround)
+                            // Ground ring + diagonal/vertical 3D stem
+                            drawCircle(color = pinAccentBorder.copy(alpha = 0.40f), radius = 5.5.dp.toPx(), center = pinGround)
+                            drawCircle(color = Color(0xFF121411), radius = 3.dp.toPx(), center = pinGround)
                             drawLine(
                                 color = pinAccentBorder,
                                 start = pinGround,
                                 end = pinTop,
-                                strokeWidth = 2.2.dp.toPx(),
+                                strokeWidth = 2.dp.toPx(),
                                 cap = StrokeCap.Round
                             )
 
@@ -906,32 +948,6 @@ fun NativeInteractiveStreetMap(
                     }
                 }
 
-                // Animated head / End marker (User's live or replay position)
-                var headHeadingRad = -PI.toFloat() / 2f
-                val headPos = if (drawFraction >= 0.999f) {
-                    if (projected.size >= 2) {
-                        val pPrev = projected[projected.size - 2]
-                        val pLast = projected.last()
-                        if (kotlin.math.hypot((pLast.x - pPrev.x).toDouble(), (pLast.y - pPrev.y).toDouble()) > 1.0) {
-                            headHeadingRad = atan2(pLast.y - pPrev.y, pLast.x - pPrev.x)
-                        }
-                    }
-                    projected.last()
-                } else {
-                    pathMeasure.setPath(fullPath, false)
-                    val len = pathMeasure.length
-                    if (len > 0f) {
-                        val targetDist = len * drawFraction
-                        val tan = pathMeasure.getTangent(targetDist)
-                        if (tan != Offset.Unspecified && (tan.x != 0f || tan.y != 0f)) {
-                            headHeadingRad = atan2(tan.y, tan.x)
-                        }
-                        pathMeasure.getPosition(targetDist)
-                    } else {
-                        projected.last()
-                    }
-                }
-
                 // Simultaneous Ghost Pacer moving marker (2 dots racing together!)
                 val ghostPos: Offset? = when {
                     ghostCurrentPoint != null && drawFraction >= 0.999f ->
@@ -946,22 +962,6 @@ fun NativeInteractiveStreetMap(
                 }
 
                 if (ghostPos != null) {
-                    if (pitchFraction > 0.02f) {
-                        val ghostTop = Offset(ghostPos.x, ghostPos.y - 22.dp.toPx() * pitchFraction)
-                        drawLine(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(GhostPacerViolet, GhostPacerViolet.copy(alpha = 0.15f)),
-                                startY = ghostTop.y,
-                                endY = ghostPos.y
-                            ),
-                            start = ghostPos,
-                            end = ghostTop,
-                            strokeWidth = 4.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-                        drawCircle(color = GhostPacerViolet, radius = 5.dp.toPx(), center = ghostTop)
-                        drawCircle(color = Color.White, radius = 2.dp.toPx(), center = ghostTop)
-                    }
                     drawCircle(color = GhostPacerViolet.copy(alpha = 0.35f), radius = 15.dp.toPx(), center = ghostPos)
                     drawCircle(color = Color(0xFF121411), radius = 9.dp.toPx(), center = ghostPos)
                     drawCircle(color = GhostPacerViolet, radius = 6.dp.toPx(), center = ghostPos)
@@ -973,68 +973,52 @@ fun NativeInteractiveStreetMap(
                     val sonarAlpha = (1f - sonarProgress) * 0.45f
                     drawCircle(color = routeAccent.copy(alpha = sonarAlpha), radius = sonarRadius, center = headPos)
                 }
-                if (pitchFraction > 0.02f) {
-                    // 3D Vertical GPS Beacon Pillar above the ground marker
-                    val beaconTop = Offset(headPos.x, headPos.y - 28.dp.toPx() * pitchFraction)
-                    drawLine(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(routeAccent, routeAccent.copy(alpha = 0.15f)),
-                            startY = beaconTop.y,
-                            endY = headPos.y
-                        ),
-                        start = headPos,
-                        end = beaconTop,
-                        strokeWidth = 4.5.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                    drawCircle(color = Color(0xFF121411), radius = 7.dp.toPx(), center = beaconTop)
-                    drawCircle(color = routeAccent, radius = 4.5.dp.toPx(), center = beaconTop)
-                    drawCircle(color = Color.White, radius = 1.8.dp.toPx(), center = beaconTop)
 
-                    // Live 3D Flyover Camera HUD Capsule above moving beacon during replay
-                    if (flyoverTargetState != null) {
-                        val hudPaint = android.graphics.Paint().apply {
-                            isAntiAlias = true
-                            color = android.graphics.Color.WHITE
-                            textSize = 10.dp.toPx()
-                            typeface = android.graphics.Typeface.create(
-                                android.graphics.Typeface.DEFAULT,
-                                android.graphics.Typeface.BOLD
-                            )
-                            textAlign = android.graphics.Paint.Align.CENTER
-                        }
-                        val hudLabel = String.format(
-                            Locale.US,
-                            "%s · %.2f km · %.1f km/h",
-                            avatarPointer.shortBadgeEn,
-                            flyoverTargetState.liveDistanceKm,
-                            flyoverTargetState.liveSpeedKmh
+                // Live 3D Flyover Camera HUD Capsule above moving avatar during replay
+                if (pitchFraction > 0.02f && flyoverTargetState != null) {
+                    val beaconTop = Offset(headPos.x, headPos.y - 26.dp.toPx())
+                    val hudPaint = android.graphics.Paint().apply {
+                        isAntiAlias = true
+                        color = android.graphics.Color.WHITE
+                        textSize = 10.dp.toPx()
+                        typeface = android.graphics.Typeface.create(
+                            android.graphics.Typeface.DEFAULT,
+                            android.graphics.Typeface.BOLD
                         )
-                        val hudTextW = hudPaint.measureText(hudLabel)
-                        val hudW = hudTextW + 16.dp.toPx()
-                        val hudH = 20.dp.toPx()
-                        val hudTopLeft = Offset(beaconTop.x - hudW / 2f, beaconTop.y - hudH - 10.dp.toPx())
-                        drawRoundRect(
-                            color = Color(0xFF121512).copy(alpha = 0.92f),
-                            topLeft = hudTopLeft,
-                            size = Size(hudW, hudH),
-                            cornerRadius = CornerRadius(hudH / 2f, hudH / 2f)
-                        )
-                        drawRoundRect(
-                            color = routeAccent,
-                            topLeft = hudTopLeft,
-                            size = Size(hudW, hudH),
-                            cornerRadius = CornerRadius(hudH / 2f, hudH / 2f),
-                            style = Stroke(width = 1.5.dp.toPx())
-                        )
-                        drawContext.canvas.nativeCanvas.drawText(
-                            hudLabel,
-                            beaconTop.x,
-                            hudTopLeft.y + hudH * 0.72f,
-                            hudPaint
-                        )
+                        textAlign = android.graphics.Paint.Align.CENTER
                     }
+                    val hudLabel = String.format(
+                        Locale.US,
+                        "%s · %.2f km · %.1f km/h",
+                        avatarPointer.shortBadgeEn,
+                        flyoverTargetState.liveDistanceKm,
+                        flyoverTargetState.liveSpeedKmh
+                    )
+                    val hudTextW = hudPaint.measureText(hudLabel)
+                    val hudW = hudTextW + 16.dp.toPx()
+                    val hudH = 20.dp.toPx()
+                    val hudTopLeft = Offset(beaconTop.x - hudW / 2f, beaconTop.y - hudH - 8.dp.toPx())
+                    drawRoundRect(
+                        color = Color(0xFF121512).copy(alpha = 0.92f),
+                        topLeft = hudTopLeft,
+                        size = Size(hudW, hudH),
+                        cornerRadius = CornerRadius(hudH / 2f, hudH / 2f)
+                    )
+                    drawRoundRect(
+                        color = routeAccent,
+                        topLeft = hudTopLeft,
+                        size = Size(hudW, hudH),
+                        cornerRadius = CornerRadius(hudH / 2f, hudH / 2f),
+                        style = Stroke(width = 1.5.dp.toPx())
+                    )
+                    drawContext.canvas.nativeCanvas.drawText(
+                        hudLabel,
+                        beaconTop.x,
+                        hudTopLeft.y + hudH * 0.72f,
+                        hudPaint
+                    )
                 }
+
                 drawCustomAvatarMapPuck(
                     center = headPos,
                     avatarPointer = avatarPointer,

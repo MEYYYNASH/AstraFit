@@ -247,10 +247,10 @@ val EnglishAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "Weekly Goals",
     profileSaveGoalsBtn = "Save Goals",
     profileSignOutBtn = "Sign Out",
-    releaseNotesV230Title = "What's New in AstraFit v2.9.0",
-    releaseNotesV230Bullet1 = "Custom GPS Self-Pointers & Adaptive Speed Zones: Choose Runner, Walking, Bicycle, Motorbike, Car, or 3D Arrow for live tracking, 3D replay, and exported media—with automatic vehicle speed heatmap zones & Max km/h telemetry.",
-    releaseNotesV230Bullet2 = "Video Speed Selector (0.2x–2.0x) & Real Map 3D Exports: Customize MP4 video playback speed from 0.2x slow-motion to 2.0x fast-forward with real Street / Sat / Dark map tiles in both Photo (PNG) and Video (MP4) exports.",
-    releaseNotesV230Bullet3 = "Collision-Free 3D Milestone Pins & Clean Khmer Action Bar: Smart pin elevation prevents ⚡ MAX speed badges from overlapping 1km/2km split pins, and compact action buttons keep Khmer GPS controls on a single clean line."
+    releaseNotesV230Title = "What's New in AstraFit v2.9.5",
+    releaseNotesV230Bullet1 = "Real 7-Day Rolling Calendar & Day-Filtered Sessions: Tapping any day in the 7-day strip filters Home stats & sessions to that exact date, with a '> 7 Days' PRO archive and 3-session free vault.",
+    releaseNotesV230Bullet2 = "10 Official Redeem Codes & 6 PRO Perks: 9 single-use mystery codes (ASTRA-GIFT-01..09) each randomly unlock 1 PRO feature (1-use limit), plus 1 unlimited master code (ASTRA-VIP-UNLIMITED) that unlocks all PRO features.",
+    releaseNotesV230Bullet3 = "Clean Map Card Corners, Zero Pin Overlap & Always-Visible Self-Pointers: Eliminated translucent bottom-corner shadow artifacts, separated 1km/⚡ MAX pins from the avatar puck, and kept Walking/Bicycle/Motorbike/Car pointers 1-tap accessible."
 )
 
 val KhmerAstraStrings = AstraStrings(
@@ -352,10 +352,10 @@ val KhmerAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "គោលដៅប្រចាំសប្តាហ៍",
     profileSaveGoalsBtn = "រក្សាទុកគោលដៅ",
     profileSignOutBtn = "ចាកចេញពីគណនី",
-    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v2.9.0",
-    releaseNotesV230Bullet1 = "ប្តូររូបសញ្ញាទីតាំង GPS (Self-Pointer) និងតំបន់ល្បឿនឆ្លាតវៃ: អាចជ្រើសរើស អ្នករត់, អ្នកដើរ, ជិះកង់, ម៉ូតូ, ឡាន ឬ ព្រួញ 3D ព្រមទាំងប្តូរពណ៌ខ្សែផ្លូវតាមល្បឿនយានយន្ត និងបង្ហាញ Max km/h ស្វ័យប្រវត្តិ។",
-    releaseNotesV230Bullet2 = "កំណត់ល្បឿនវីដេអូ (0.2x–2.0x) និងរក្សាទុកវីដេអូ 3D ផែនទីពិត: អាចកំណត់ល្បឿនចលនាវីដេអូ MP4 ពី 0.2x ដល់ 2.0x ជាមួយផែនទីពិត (Street / Sat / Dark) ទាំងក្នុងរូបភាព (PNG) និងវីដេអូ (MP4)។",
-    releaseNotesV230Bullet3 = "បង្គោលគីឡូម៉ែត្រ 3D មិនជាន់គ្នា និងប៊ូតុងភាសាខ្មែរកាន់តែស្អាត: បង្គោលល្បឿនខ្ពស់បំផុត ⚡ MAX លែងជាន់លើបង្គោលគីឡូម៉ែត្រ ហើយប៊ូតុង ចាប់ផ្តើម GPS បង្ហាញពេញមួយជួរយ៉ាងស្អាត។"
+    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v2.9.5",
+    releaseNotesV230Bullet1 = "ប្រតិទិន 7 ថ្ងៃពិតប្រាកដ & ត្រងទិន្នន័យតាមថ្ងៃ: ពេលចុចលើថ្ងៃផ្សេង ទិន្នន័យបង្ហាញតែថ្ងៃដែលបានជ្រើសរើសប៉ុណ្ណោះ ជាមួយមុខងារមើលក្រោយ 7 ថ្ងៃ (PRO) និងរក្សាទុក 3 វគ្គឥតគិតថ្លៃ។",
+    releaseNotesV230Bullet2 = "កូដ Redeem ផ្លូវការចំនួន 10 & មុខងារ PRO ទាំង 6: កូដចាប់រង្វាន់ 9 កូដ (ASTRA-GIFT-01..09) បើកមុខងារ PRO ចៃដន្យ 1 (ប្រើបាន 1 ដង) និងកូដ VIP 1 កូដ (ASTRA-VIP-UNLIMITED) បើកមុខងារ PRO ទាំងអស់ដោយឥតកំណត់។",
+    releaseNotesV230Bullet3 = "កាតផែនទីស្អាតគ្មានស្រមោលខ្មៅនៅគែម & បង្គោលគីឡូម៉ែត្រមិនជាន់លើរូបសញ្ញា: កែស្រមោលខ្មៅនៅគែមក្រោមកាតផែនទី បំបែកបង្គោល 1km/⚡ MAX ចេញពីរូបសញ្ញា និងបង្ហាញរបារជ្រើសរើស អ្នកដើរ/កង់/ម៉ូតូ/ឡាន ជានិច្ច។"
 )
 
 fun stringsForLanguage(language: AstraLanguage): AstraStrings {

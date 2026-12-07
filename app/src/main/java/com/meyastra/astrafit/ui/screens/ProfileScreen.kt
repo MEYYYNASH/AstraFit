@@ -83,6 +83,12 @@ import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
 import com.meyastra.astrafit.ui.theme.AstraThemePreset
 import com.meyastra.astrafit.ui.theme.CustomAstraThemeConfig
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.outlined.Redeem
+import androidx.compose.material.icons.outlined.WorkspacePremium
+import com.meyastra.astrafit.domain.model.PremiumFeature
+import com.meyastra.astrafit.ui.components.PremiumRedeemDialog
+import com.meyastra.astrafit.ui.components.rememberPremiumEntitlementState
 import com.meyastra.astrafit.updater.ApkVerificationReport
 import com.meyastra.astrafit.updater.ReleaseInfo
 import com.meyastra.astrafit.updater.UpdateCheckResult
@@ -117,11 +123,22 @@ fun ProfileScreen(
 ) {
     val palette = LocalAstraPalette.current
     val strings = LocalAstraStrings.current
+    val isKhmer = selectedLanguage == AstraLanguage.KHMER
     val reducedMotion = rememberReducedMotion()
+    val entitlementState = rememberPremiumEntitlementState()
+    var showRedeemDialog by remember { mutableStateOf(false) }
     var displayName by remember { mutableStateOf(profile?.displayName ?: "AstraFit Athlete") }
     var distanceGoal by remember { mutableStateOf((profile?.weeklyDistanceGoalKm ?: 25.0).toString()) }
     var calorieGoal by remember { mutableStateOf((profile?.weeklyCalorieGoalKcal ?: 2000L).toString()) }
     var releaseChannel by remember { mutableStateOf(profile?.releaseChannel ?: "Stable") }
+
+    if (showRedeemDialog) {
+        PremiumRedeemDialog(
+            isKhmer = isKhmer,
+            isDark = isDark,
+            onDismiss = { showRedeemDialog = false }
+        )
+    }
 
     val githubOwner = profile?.githubOwner
         ?.takeIf { it.isNotBlank() && !it.equals("meyastra", ignoreCase = true) }
@@ -205,6 +222,109 @@ fun ProfileScreen(
                                 fontSize = 12.sp
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // AstraFit PRO & 10 Redeem Codes Vault Card
+        StaggeredSection(delayMillis = 25) {
+            val goldAccent = Color(0xFFF59E0B)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = card),
+                shape = RoundedCornerShape(28.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.2.dp, goldAccent.copy(alpha = 0.45f), RoundedCornerShape(28.dp))
+                    .testTag("profile_pro_redeem_card")
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(goldAccent.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.WorkspacePremium,
+                                    contentDescription = "AstraFit PRO",
+                                    tint = goldAccent,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = if (isKhmer) "AstraFit PRO & កូដប្ដូរយកមុខងារ" else "AstraFit PRO & Redeem Codes",
+                                    color = text,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                                Text(
+                                    text = if (entitlementState.isFullVipUnlocked) {
+                                        if (isKhmer) "VIP ពេញលេញ (6/6 មុខងារ PRO បានបើក)" else "Full VIP Active (6/6 PRO Features Unlocked)"
+                                    } else {
+                                        if (isKhmer) {
+                                            "បានបើក ${entitlementState.unlockedCount}/${PremiumFeature.entries.size} មុខងារ PRO · 10 កូដផ្លូវការ"
+                                        } else {
+                                            "${entitlementState.unlockedCount}/${PremiumFeature.entries.size} PRO Features Unlocked · 10 Official Codes"
+                                        }
+                                    },
+                                    color = secondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = if (isKhmer) {
+                            "បើកមើលប្រតិទិនចាស់ៗក្រោយ 7 ថ្ងៃ (>7d), រក្សាទុកប្រវត្តិលើសពី 3 វគ្គ, រូបសញ្ញា ម៉ូតូ/ឡាន និងវីដេអូ 3D MP4។"
+                        } else {
+                            "Unlock >7 Days calendar history, >3 saved sessions, Motorbike/Car pointers, and 3D MP4 video export."
+                        },
+                        color = secondary,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(
+                        onClick = { showRedeemDialog = true },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = goldAccent,
+                            contentColor = Color(0xFF141613)
+                        ),
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("profile_open_redeem_dialog_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Redeem,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isKhmer) "បញ្ចូលកូដ Redeem (10 កូដ)" else "Enter Redeem Code (10 Official Codes)",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.sp
+                        )
                     }
                 }
             }
@@ -1180,7 +1300,7 @@ private fun BuiltInV230ReleaseNotesBox(
                     color = accentColor.copy(alpha = 0.18f)
                 ) {
                     Text(
-                        text = "v2.9.0",
+                        text = "v2.9.5",
                         color = accentColor,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,

@@ -95,8 +95,18 @@ import com.meyastra.astrafit.ui.theme.PastelRoseDark
 import com.meyastra.astrafit.ui.theme.PastelRoseInkDark
 import com.meyastra.astrafit.ui.theme.PastelRoseInkLight
 import com.meyastra.astrafit.ui.theme.PastelRoseLight
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Redeem
+import androidx.compose.material.icons.outlined.WorkspacePremium
+import com.meyastra.astrafit.domain.model.PremiumFeature
+import com.meyastra.astrafit.domain.model.PremiumRedeemManager
+import com.meyastra.astrafit.ui.components.PremiumFeatureGateCard
+import com.meyastra.astrafit.ui.components.PremiumRedeemDialog
+import com.meyastra.astrafit.ui.components.rememberPremiumEntitlementState
+import com.meyastra.astrafit.ui.i18n.AstraLanguage
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
+import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
@@ -142,17 +152,75 @@ fun HomeScreen(
 ) {
     val palette = LocalAstraPalette.current
     val strings = LocalAstraStrings.current
+    val isKhmer = strings.language == AstraLanguage.KHMER
+    val entitlementState = rememberPremiumEntitlementState()
     var showFocusSheet by remember { mutableStateOf(false) }
+    var showRedeemDialog by remember { mutableStateOf(false) }
+    var highlightedProFeature by remember { mutableStateOf<PremiumFeature?>(null) }
 
+    val hasExtendedCalendarPro = entitlementState.hasFeature(PremiumFeature.EXTENDED_CALENDAR_ARCHIVE)
+    val hasUnlimitedHistoryPro = entitlementState.hasFeature(PremiumFeature.UNLIMITED_HISTORY)
+
+    // 0 = Last 7 days ending Today; 1 = Older days (8..14 days ago, requires EXTENDED_CALENDAR_ARCHIVE)
+    var calendarWindowOffset by remember { mutableIntStateOf(0) }
+    val sevenDaySlots = remember(calendarWindowOffset) {
+        buildRollingSevenDaySlots(windowOffsetWeeks = calendarWindowOffset)
+    }
+    val todayKey = remember {
+        val now = Calendar.getInstance()
+        "${now.get(Calendar.YEAR)}-${now.get(Calendar.DAY_OF_YEAR)}"
+    }
+    var selectedDayKey by remember(calendarWindowOffset) {
+        mutableStateOf(sevenDaySlots.lastOrNull()?.dayKey ?: todayKey)
+    }
+    val selectedDaySlot = remember(sevenDaySlots, selectedDayKey) {
+        sevenDaySlots.firstOrNull { it.dayKey == selectedDayKey } ?: sevenDaySlots.last()
+    }
+
+    val activeDayKeys = remember(workouts, savedSpeedWorkouts, todayKey) {
+        computeActiveDayKeys(workouts, savedSpeedWorkouts, todayKey)
+    }
+    val activeDaysInLastSevenCount = remember(activeDayKeys) {
+        val last7 = buildRollingSevenDaySlots(0).map { it.dayKey }.toSet()
+        activeDayKeys.count { it in last7 }
+    }
+
+    // Filter workouts to the selected calendar day so clicking another day only shows that day's runs!
+    val selectedDayWorkouts = remember(workouts, selectedDaySlot, todayKey) {
+        workouts.filter { session ->
+            val millis = session.createdAt?.toDate()?.time
+            if (millis == null) {
+                selectedDaySlot.dayKey == todayKey
+            } else {
+                dayKeyForMillis(millis) == selectedDaySlot.dayKey
+            }
+        }
+    }
+    val selectedDaySpeedWorkouts = remember(savedSpeedWorkouts, selectedDaySlot) {
+        savedSpeedWorkouts.filter { entity ->
+            entity.startTime > 0L && dayKeyForMillis(entity.startTime) == selectedDaySlot.dayKey
+        }
+    }
+
+    val includeLiveOnSelectedDay = selectedDaySlot.isToday
+    val selectedDayDistanceKm = selectedDayWorkouts.sumOf { it.distanceKm } +
+        (if (includeLiveOnSelectedDay) liveSession.distanceKm else 0.0)
+    val selectedDayCalories = selectedDayWorkouts.sumOf { it.caloriesKcal } +
+        (if (includeLiveOnSelectedDay) liveSession.caloriesKcal else 0L)
+    val selectedDayDurationMin = selectedDayWorkouts.sumOf { it.durationMinutes } +
+        (if (includeLiveOnSelectedDay) (liveSession.elapsedSeconds / 60L) else 0L)
+    val selectedDaySteps = selectedDayWorkouts.sumOf { it.stepsCount } +
+        (if (includeLiveOnSelectedDay) liveSession.stepsCount else 0L)
+
+    // Weekly totals for the 2x2 Weekly Goal Ring tiles
     val totalDistanceKm = workouts.sumOf { it.distanceKm } + liveSession.distanceKm
     val totalCalories = workouts.sumOf { it.caloriesKcal } + liveSession.caloriesKcal
     val totalDurationMin = workouts.sumOf { it.durationMinutes } + (liveSession.elapsedSeconds / 60L)
-    val totalSteps = workouts.sumOf { it.stepsCount } + liveSession.stepsCount
 
-    val topSpeedKmh = remember(savedSpeedWorkouts, liveSession.maxSpeedKmh) {
+    val topSpeedKmh = remember(selectedDaySpeedWorkouts, liveSession.maxSpeedKmh, includeLiveOnSelectedDay) {
         maxOf(
-            savedSpeedWorkouts.maxOfOrNull { it.maximumSpeed } ?: 0.0,
-            liveSession.maxSpeedKmh
+            selectedDaySpeedWorkouts.maxOfOrNull { it.maximumSpeed } ?: 0.0,
+            if (includeLiveOnSelectedDay) liveSession.maxSpeedKmh else 0.0
         )
     }
 
@@ -170,8 +238,16 @@ fun HomeScreen(
     val isLiveRunning = liveSession.trackerState == ActiveTrackerState.RUNNING
     val athleteFirstName = (profile?.displayName ?: "Athlete").substringBefore(" ")
 
-    val activeDayIndices = remember(workouts, savedSpeedWorkouts) {
-        computeActiveWeekDayIndices(workouts, savedSpeedWorkouts)
+    if (showRedeemDialog) {
+        PremiumRedeemDialog(
+            isKhmer = isKhmer,
+            isDark = isDark,
+            highlightedFeature = highlightedProFeature,
+            onDismiss = {
+                showRedeemDialog = false
+                highlightedProFeature = null
+            }
+        )
     }
 
     if (showFocusSheet) {
@@ -195,7 +271,7 @@ fun HomeScreen(
             .padding(horizontal = 20.dp, vertical = 14.dp)
             .testTag("home_screen_column")
     ) {
-        // 1. Header + Activity-Aware Week Strip
+        // 1. Header + Real 7-Day Rolling Calendar Strip + >7 Days PRO Gate
         StaggeredSection(delayMillis = 0) {
             Column {
                 Row(
@@ -203,19 +279,52 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            text = "ASTRAFIT",
-                            color = secondary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp
-                        )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "ASTRAFIT",
+                                color = secondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 2.sp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                onClick = {
+                                    highlightedProFeature = null
+                                    showRedeemDialog = true
+                                },
+                                shape = RoundedCornerShape(50),
+                                color = Color(0xFFF59E0B).copy(alpha = 0.18f),
+                                modifier = Modifier.testTag("home_pro_redeem_badge")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.WorkspacePremium,
+                                        contentDescription = "PRO Redeem",
+                                        tint = Color(0xFFF59E0B),
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = if (entitlementState.isFullVipUnlocked) "VIP PRO" else "REDEEM PRO",
+                                        color = Color(0xFFF59E0B),
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
+                            }
+                        }
                         Text(
                             text = "${strings.homeWelcomeBack} $athleteFirstName",
                             color = text,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 23.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -243,7 +352,7 @@ fun HomeScreen(
                                 )
                             } else {
                                 Text(
-                                    text = "${activeDayIndices.size}${strings.homeActiveDaysSuffix}",
+                                    text = "$activeDaysInLastSevenCount${strings.homeActiveDaysSuffix}",
                                     color = text,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
@@ -253,12 +362,104 @@ fun HomeScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Selected Day Indicator + "> 7 Days (ក្រោយ 7 ថ្ងៃ)" PRO History Archive Switcher
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (selectedDaySlot.isToday) {
+                                if (isKhmer) "ថ្ងៃនេះ · ${selectedDaySlot.fullLabel}" else "TODAY · ${selectedDaySlot.fullLabel.uppercase()}"
+                            } else {
+                                selectedDaySlot.fullLabel.uppercase()
+                            },
+                            color = if (selectedDaySlot.isToday) palette.accentText else text,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.7.sp
+                        )
+                        if (!selectedDaySlot.isToday || calendarWindowOffset > 0) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                onClick = {
+                                    calendarWindowOffset = 0
+                                    selectedDayKey = todayKey
+                                },
+                                shape = RoundedCornerShape(50),
+                                color = palette.accent.copy(alpha = 0.16f),
+                                modifier = Modifier.testTag("home_calendar_back_to_today_btn")
+                            ) {
+                                Text(
+                                    text = if (isKhmer) "ត្រឡប់ទៅថ្ងៃនេះ" else "Back to Today",
+                                    color = palette.accentText,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        onClick = {
+                            if (hasExtendedCalendarPro) {
+                                calendarWindowOffset = if (calendarWindowOffset == 0) 1 else 0
+                            } else {
+                                highlightedProFeature = PremiumFeature.EXTENDED_CALENDAR_ARCHIVE
+                                showRedeemDialog = true
+                            }
+                        },
+                        shape = RoundedCornerShape(50),
+                        color = if (calendarWindowOffset > 0) {
+                            palette.accent
+                        } else {
+                            Color(0xFFF59E0B).copy(alpha = 0.16f)
+                        },
+                        modifier = Modifier.testTag("home_older_than_7_days_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (hasExtendedCalendarPro) {
+                                    Icons.Outlined.WorkspacePremium
+                                } else {
+                                    Icons.Outlined.Lock
+                                },
+                                contentDescription = "Older than 7 days",
+                                tint = if (calendarWindowOffset > 0) palette.onAccent else Color(0xFFF59E0B),
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = when {
+                                    calendarWindowOffset > 0 -> if (isKhmer) "កំពុងមើល > 7 ថ្ងៃមុន" else "Viewing >7d Archive"
+                                    hasExtendedCalendarPro -> if (isKhmer) "មើលក្រោយ 7 ថ្ងៃ (PRO)" else "Older >7d (PRO)"
+                                    else -> if (isKhmer) "ក្រោយ 7 ថ្ងៃ 🔒 PRO" else "> 7 Days 🔒 PRO"
+                                },
+                                color = if (calendarWindowOffset > 0) palette.onAccent else Color(0xFFF59E0B),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
 
                 WeekDayCalendarStrip(
-                    activeDayIndices = activeDayIndices,
+                    daySlots = sevenDaySlots,
+                    selectedDayKey = selectedDaySlot.dayKey,
+                    activeDayKeys = activeDayKeys,
+                    isKhmer = isKhmer,
                     text = text,
-                    secondary = secondary
+                    secondary = secondary,
+                    onSelectDay = { slot -> selectedDayKey = slot.dayKey }
                 )
             }
         }
@@ -290,9 +491,10 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = when {
-                                    isLiveRunning -> "LIVE ${liveSession.activityType.uppercase()}"
-                                    isLiveActive -> "PAUSED ${liveSession.activityType.uppercase()}"
-                                    else -> strings.homeTrainingOverview
+                                    includeLiveOnSelectedDay && isLiveRunning -> "LIVE ${liveSession.activityType.uppercase()}"
+                                    includeLiveOnSelectedDay && isLiveActive -> "PAUSED ${liveSession.activityType.uppercase()}"
+                                    selectedDaySlot.isToday -> strings.homeTrainingOverview
+                                    else -> "${strings.homeTrainingOverview} · ${selectedDaySlot.fullLabel.uppercase()}"
                                 },
                                 color = secondary,
                                 fontSize = 11.sp,
@@ -327,7 +529,7 @@ fun HomeScreen(
                             }
                         } else {
                             Text(
-                                text = "${workouts.size} ${strings.homeSessionsSuffix}",
+                                text = "${selectedDayWorkouts.size} ${strings.homeSessionsSuffix}",
                                 color = secondary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
@@ -338,10 +540,10 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Text(
-                        text = if (isLiveActive) {
+                        text = if (includeLiveOnSelectedDay && isLiveActive) {
                             "${SpeedCalculator.formatSpeedWithUnit(liveSession.currentSpeedKmh, speedSettings.speedUnit)} · ${String.format(Locale.US, "%.2f km", liveSession.distanceKm)}"
                         } else {
-                            String.format(Locale.US, "%.2f %s", totalDistanceKm, strings.homeTotalKmSuffix)
+                            String.format(Locale.US, "%.2f %s", selectedDayDistanceKm, strings.homeTotalKmSuffix)
                         },
                         color = text,
                         fontSize = 26.sp,
@@ -357,19 +559,19 @@ fun HomeScreen(
                     ) {
                         TodayMetricPill(
                             icon = Icons.Outlined.Schedule,
-                            label = "${totalDurationMin} min",
+                            label = "${selectedDayDurationMin} min",
                             text = text,
                             secondary = secondary
                         )
                         TodayMetricPill(
                             icon = Icons.Outlined.LocalFireDepartment,
-                            label = "$totalCalories kcal",
+                            label = "$selectedDayCalories kcal",
                             text = text,
                             secondary = secondary
                         )
                         TodayMetricPill(
                             icon = Icons.Outlined.Place,
-                            label = "$totalSteps steps",
+                            label = "$selectedDaySteps steps",
                             text = text,
                             secondary = secondary
                         )
@@ -552,8 +754,16 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(22.dp))
 
-        // 5. Recent Sessions
+        // 5. Recent Sessions (Filtered by Selected Calendar Day & gated to 3 sessions on Free Tier)
         StaggeredSection(delayMillis = 170) {
+            val maxFreeSessions = PremiumRedeemManager.FREE_MAX_VISIBLE_SESSIONS
+            val visibleDaySessions = if (hasUnlimitedHistoryPro) {
+                selectedDayWorkouts
+            } else {
+                selectedDayWorkouts.take(maxFreeSessions)
+            }
+            val hiddenTotalSessionsCount = (workouts.size - maxFreeSessions).coerceAtLeast(0)
+
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -561,13 +771,21 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = strings.homeRecentSessions,
+                        text = if (selectedDaySlot.isToday) {
+                            strings.homeRecentSessions
+                        } else {
+                            if (isKhmer) "ការហាត់ថ្ងៃ ${selectedDaySlot.fullLabel}" else "Sessions · ${selectedDaySlot.fullLabel}"
+                        },
                         color = text,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = if (workouts.isEmpty()) strings.homeNoLogsYet else "Latest ${workouts.take(4).size}",
+                        text = when {
+                            selectedDayWorkouts.isEmpty() -> strings.homeNoLogsYet
+                            hasUnlimitedHistoryPro -> "${selectedDayWorkouts.size} ${strings.homeSessionsSuffix}"
+                            else -> "${visibleDaySessions.size}/${ maxFreeSessions } Free"
+                        },
                         color = secondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
@@ -587,7 +805,7 @@ fun HomeScreen(
                         }
                     }
 
-                    workouts.isEmpty() -> {
+                    selectedDayWorkouts.isEmpty() -> {
                         Card(
                             shape = RoundedCornerShape(24.dp),
                             colors = CardDefaults.cardColors(containerColor = card),
@@ -616,13 +834,29 @@ fun HomeScreen(
                                 Spacer(modifier = Modifier.width(14.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = strings.homeReadyFirstSessionTitle,
+                                        text = if (selectedDaySlot.isToday) {
+                                            strings.homeReadyFirstSessionTitle
+                                        } else {
+                                            if (isKhmer) {
+                                                "គ្មានកំណត់ត្រាហាត់ប្រាណនៅថ្ងៃ ${selectedDaySlot.fullLabel}"
+                                            } else {
+                                                "No workout recorded on ${selectedDaySlot.fullLabel}"
+                                            }
+                                        },
                                         color = text,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp
                                     )
                                     Text(
-                                        text = strings.homeReadyFirstSessionSub,
+                                        text = if (selectedDaySlot.isToday) {
+                                            strings.homeReadyFirstSessionSub
+                                        } else {
+                                            if (isKhmer) {
+                                                "ចុចលើថ្ងៃដែលមានសញ្ញាចំណុចពណ៌ទឹកក្រូច ឬត្រឡប់ទៅថ្ងៃនេះ (Today)។"
+                                            } else {
+                                                "Tap a day with an orange activity dot or tap Back to Today above."
+                                            }
+                                        },
                                         color = secondary,
                                         fontSize = 12.sp
                                     )
@@ -632,7 +866,7 @@ fun HomeScreen(
                     }
 
                     else -> {
-                        workouts.take(4).forEach { session ->
+                        visibleDaySessions.forEach { session ->
                             RecentSessionRowCard(
                                 session = session,
                                 card = card,
@@ -649,6 +883,27 @@ fun HomeScreen(
                             )
                         }
                     }
+                }
+
+                // Show 3-Session Free Limit / PRO History Vault gate if user is on Free tier and has >= 3 total sessions
+                if (!hasUnlimitedHistoryPro && workouts.size >= maxFreeSessions) {
+                    PremiumFeatureGateCard(
+                        feature = PremiumFeature.UNLIMITED_HISTORY,
+                        isKhmer = isKhmer,
+                        hiddenCountBadge = if (hiddenTotalSessionsCount > 0) {
+                            if (isKhmer) "+$hiddenTotalSessionsCount វគ្គទៀតក្នុង PRO" else "+$hiddenTotalSessionsCount older sessions locked"
+                        } else {
+                            if (isKhmer) "ឥតគិតថ្លៃរក្សាទុក 3 វគ្គ" else "Free limit: 3 sessions"
+                        },
+                        cardColor = card,
+                        textColor = text,
+                        secondaryColor = secondary,
+                        tag = "home_unlimited_history_pro_gate",
+                        onOpenRedeemDialog = {
+                            highlightedProFeature = PremiumFeature.UNLIMITED_HISTORY
+                            showRedeemDialog = true
+                        }
+                    )
                 }
             }
         }
@@ -822,28 +1077,69 @@ private fun QuickStartSportCard(
     }
 }
 
-private fun computeActiveWeekDayIndices(
-    workouts: List<WorkoutSession>,
-    speedWorkouts: List<WorkoutEntity>
-): Set<Int> {
-    val now = Calendar.getInstance()
-    val currentWeek = now.get(Calendar.WEEK_OF_YEAR)
-    val currentYear = now.get(Calendar.YEAR)
-    val result = mutableSetOf<Int>()
-    val cal = Calendar.getInstance()
+private data class CalendarDaySlot(
+    val year: Int,
+    val dayOfYear: Int,
+    val dayOfWeekShort: String,
+    val dayOfMonth: Int,
+    val fullLabel: String,
+    val isToday: Boolean
+) {
+    val dayKey: String
+        get() = "$year-$dayOfYear"
+}
 
+private fun dayKeyForMillis(timeMillis: Long): String {
+    val cal = Calendar.getInstance()
+    cal.timeInMillis = timeMillis
+    return "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.DAY_OF_YEAR)}"
+}
+
+private fun buildRollingSevenDaySlots(windowOffsetWeeks: Int = 0): List<CalendarDaySlot> {
+    val dayNames = listOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
+    val formatter = SimpleDateFormat("EEE, MMM d", Locale.US)
+    val todayCal = Calendar.getInstance()
+    val todayYear = todayCal.get(Calendar.YEAR)
+    val todayDoy = todayCal.get(Calendar.DAY_OF_YEAR)
+
+    val startDelta = -6 - (windowOffsetWeeks * 7)
+    val endDelta = -(windowOffsetWeeks * 7)
+
+    return (startDelta..endDelta).map { deltaDays ->
+        val c = Calendar.getInstance()
+        c.add(Calendar.DAY_OF_YEAR, deltaDays)
+        val yr = c.get(Calendar.YEAR)
+        val doy = c.get(Calendar.DAY_OF_YEAR)
+        val dowIndex = (c.get(Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)
+        val dom = c.get(Calendar.DAY_OF_MONTH)
+        CalendarDaySlot(
+            year = yr,
+            dayOfYear = doy,
+            dayOfWeekShort = dayNames[dowIndex],
+            dayOfMonth = dom,
+            fullLabel = formatter.format(c.time),
+            isToday = (yr == todayYear && doy == todayDoy)
+        )
+    }
+}
+
+private fun computeActiveDayKeys(
+    workouts: List<WorkoutSession>,
+    speedWorkouts: List<WorkoutEntity>,
+    todayKey: String
+): Set<String> {
+    val result = mutableSetOf<String>()
     workouts.forEach { session ->
-        val millis = session.createdAt?.toDate()?.time ?: return@forEach
-        cal.timeInMillis = millis
-        if (cal.get(Calendar.WEEK_OF_YEAR) == currentWeek && cal.get(Calendar.YEAR) == currentYear) {
-            result.add(cal.get(Calendar.DAY_OF_WEEK) - 1)
+        val millis = session.createdAt?.toDate()?.time
+        if (millis != null) {
+            result.add(dayKeyForMillis(millis))
+        } else {
+            result.add(todayKey)
         }
     }
     speedWorkouts.forEach { entity ->
-        if (entity.startTime <= 0L) return@forEach
-        cal.timeInMillis = entity.startTime
-        if (cal.get(Calendar.WEEK_OF_YEAR) == currentWeek && cal.get(Calendar.YEAR) == currentYear) {
-            result.add(cal.get(Calendar.DAY_OF_WEEK) - 1)
+        if (entity.startTime > 0L) {
+            result.add(dayKeyForMillis(entity.startTime))
         }
     }
     return result
@@ -990,41 +1286,33 @@ private fun RecentSessionRowCard(
 
 @Composable
 private fun WeekDayCalendarStrip(
-    activeDayIndices: Set<Int>,
+    daySlots: List<CalendarDaySlot>,
+    selectedDayKey: String,
+    activeDayKeys: Set<String>,
+    isKhmer: Boolean,
     text: Color,
-    secondary: Color
+    secondary: Color,
+    onSelectDay: (CalendarDaySlot) -> Unit
 ) {
     val reducedMotion = rememberReducedMotion()
-    val calendar = remember { Calendar.getInstance() }
-    val todayDayOfWeek = remember { calendar.get(Calendar.DAY_OF_WEEK) }
-    val dayNames = listOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
-
-    val weekDays = remember {
-        val tempCal = Calendar.getInstance()
-        tempCal.set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY)
-        (0..6).map { idx ->
-            val dayNum = tempCal.get(Calendar.DAY_OF_MONTH)
-            val dow = idx + 1
-            tempCal.add(Calendar.DAY_OF_MONTH, 1)
-            Triple(dayNames[idx], dayNum, dow == todayDayOfWeek)
-        }
-    }
-
-    var selectedIndex by remember {
-        mutableIntStateOf(weekDays.indexOfFirst { it.third }.coerceAtLeast(0))
-    }
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_week_calendar_strip"),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        weekDays.forEachIndexed { idx, (label, dateNum, _) ->
+        daySlots.forEachIndexed { idx, slot ->
             val weekPalette = LocalAstraPalette.current
-            val isSelected = idx == selectedIndex
-            val hasActivity = idx in activeDayIndices
+            val isSelected = slot.dayKey == selectedDayKey
+            val hasActivity = slot.dayKey in activeDayKeys
             val colorSpec = if (reducedMotion) snap<Color>() else tween(200)
             val pillBorderColor by animateColorAsState(
-                targetValue = if (isSelected) weekPalette.selectedTileBg else Color.Transparent,
+                targetValue = when {
+                    isSelected -> weekPalette.selectedTileBg
+                    slot.isToday -> weekPalette.accent.copy(alpha = 0.45f)
+                    else -> Color.Transparent
+                },
                 animationSpec = colorSpec,
                 label = "dayBorder"
             )
@@ -1050,15 +1338,24 @@ private fun WeekDayCalendarStrip(
                     }
                     .clip(RoundedCornerShape(22.dp))
                     .border(1.2.dp, pillBorderColor, RoundedCornerShape(22.dp))
-                    .clickable { selectedIndex = idx }
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .clickable { onSelectDay(slot) }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .testTag("home_calendar_day_$idx"),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = label,
-                    color = if (isSelected) text else secondary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold
+                    text = if (slot.isToday) {
+                        if (isKhmer) "ថ្ងៃនេះ" else "TODAY"
+                    } else {
+                        slot.dayOfWeekShort
+                    },
+                    color = when {
+                        isSelected -> text
+                        slot.isToday -> weekPalette.accentText
+                        else -> secondary
+                    },
+                    fontSize = if (slot.isToday) 9.sp else 10.sp,
+                    fontWeight = FontWeight.ExtraBold
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Box(
@@ -1069,7 +1366,7 @@ private fun WeekDayCalendarStrip(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = dateNum.toString(),
+                        text = slot.dayOfMonth.toString(),
                         color = if (isSelected) weekPalette.selectedTileLabel else text,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
