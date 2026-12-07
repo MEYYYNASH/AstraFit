@@ -247,10 +247,10 @@ val EnglishAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "Weekly Goals",
     profileSaveGoalsBtn = "Save Goals",
     profileSignOutBtn = "Sign Out",
-    releaseNotesV230Title = "What's New in AstraFit v3.0.0",
-    releaseNotesV230Bullet1 = "100% Free & Unlimited: Removed all Premium paywalls and redeem codes — full calendar history, unlimited saved sessions, and every feature are completely free.",
-    releaseNotesV230Bullet2 = "Cute Mascot Stickers & Panda/Cat Themes: Choose Bamboo Panda, Calico Cat, Cloud Bunny, Happy Shiba, or Swift Fox stickers to pair freely with 21 curated themes (including Panda Bamboo, Calico Cat & Midnight Neko) and Liquid Glass UI.",
-    releaseNotesV230Bullet3 = "Clean Profile & Dedicated Full Settings: Customize your Nickname right away on Profile, preview Login & Sign Up (Coming Soon), and tap Full Settings below Profile for all themes, glass mode, language, GPS, goals, and updates."
+    releaseNotesV230Title = "What's New in AstraFit v3.0.5",
+    releaseNotesV230Bullet1 = "10-Animal Style System: Pick Panda, Calico Cat, Cloud Bunny, Happy Shiba, Swift Fox, Sleepy Koala, Polar Penguin, Little Tiger, Lucky Frog, or Rosy Piggy on Profile to re-theme the whole app — palette, typography, cards, borders, shadows, mascot banner, and page animations.",
+    releaseNotesV230Bullet2 = "10 Unique Animated Bottom Navigations: Every animal transforms navigation too — Zen Mint pill, Lavender Glass sliding blob, Bunny floating orb, Shiba paper tabs, Fox neon ember dock, Koala [ MONO ] brackets, Penguin flex pill, Tiger slanted stripe, Frog bouncing badge, and Piggy radial fan wheel.",
+    releaseNotesV230Bullet3 = "10 Original Vector Faces + 16 Crisp Line Icons: Smooth 60fps idle animations and reduced-motion support with zero emojis and full offline & GPS workout features 100% free."
 )
 
 val KhmerAstraStrings = AstraStrings(
@@ -352,10 +352,10 @@ val KhmerAstraStrings = AstraStrings(
     profileWeeklyGoalsCardTitle = "គោលដៅប្រចាំសប្តាហ៍",
     profileSaveGoalsBtn = "រក្សាទុកគោលដៅ",
     profileSignOutBtn = "ចាកចេញពីគណនី",
-    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v3.0.0",
-    releaseNotesV230Bullet1 = "ឥតគិតថ្លៃ 100% ទាំងអស់: បានដកប្រព័ន្ធ Premium និងកូដ Redeem ចេញទាំងស្រុង — មើលប្រតិទិនចាស់ៗ និងរក្សាទុកប្រវត្តិហាត់ប្រាណដោយឥតកំណត់។",
-    releaseNotesV230Bullet2 = "ស្ទីគ័រសត្វគួរឱ្យស្រលាញ់ & Theme Panda/Cat + Liquid Glass: ជ្រើសរើសស្ទីគ័រ Panda, Cat, Bunny, Shiba ឬ Fox ផ្គូផ្គងជាមួយ Theme 21 ពណ៌ និងរចនាប័ទ្មកញ្ចក់ Liquid Glass រលូនស្អាត។",
-    releaseNotesV230Bullet3 = "ប្រវត្តិរូបស្អាត & ទំព័រការកំណត់ពេញលេញ (Full Settings): កំណត់ឈ្មោះហៅក្រៅ (Nickname) ភ្លាមៗ, Login & Sign Up (មកដល់ឆាប់ៗនេះ) និងប៊ូតុងចូលទៅការកំណត់ពេញលេញនៅខាងក្រោម។"
+    releaseNotesV230Title = "អ្វីដែលថ្មីក្នុងកំណែ AstraFit v3.0.5",
+    releaseNotesV230Bullet1 = "ប្រព័ន្ធរចនាប័ទ្មសត្វទាំង ១០ (Animal Style System): ជ្រើសរើស Panda, Cat, Bunny, Shiba, Fox, Koala, Penguin, Tiger, Frog ឬ Piggy ដើម្បីផ្លាស់ប្តូរពណ៌ ពុម្ពអក្សរ កាត ចលនា និងបដាសត្វពេញកម្មវិធី។",
+    releaseNotesV230Bullet2 = "របារបញ្ជាខាងក្រោម ១០ ម៉ូដប្លែកៗពីគ្នា: រួមមាន Lavender Glass, Bunny Orb, Shiba Paper, Fox Neon Dock, Koala Mono, Penguin Flex Pill, Tiger Stripe, Frog Sticker និងកង់រង្វង់ Piggy Radial Fan។",
+    releaseNotesV230Bullet3 = "រូបវ៉ិចទ័រសត្វ ១០ មុខ + រូបតំណាងបន្ទាត់ ១៦ ប្រភេទ: រលូន 60fps និងប្រើប្រាស់មុខងារទាំងអស់ដោយឥតគិតថ្លៃ 100%។"
 )
 
 fun stringsForLanguage(language: AstraLanguage): AstraStrings {

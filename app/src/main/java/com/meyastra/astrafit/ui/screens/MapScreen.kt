@@ -106,12 +106,17 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.meyastra.astrafit.data.models.WorkoutSession
 import com.meyastra.astrafit.tracking.RouteCodec
+import com.meyastra.astrafit.ui.components.AnimalMascotBanner
+import com.meyastra.astrafit.ui.components.AnimalStaggerBlock
+import com.meyastra.astrafit.ui.components.AnimalVectorFace
+import com.meyastra.astrafit.ui.components.AppTab
 import com.meyastra.astrafit.ui.components.LivePulseDot
 import com.meyastra.astrafit.ui.components.MapAvatarPointer
 import com.meyastra.astrafit.ui.components.MapTileStyle
 import com.meyastra.astrafit.ui.components.NativeInteractiveStreetMap
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
+import com.meyastra.astrafit.ui.theme.LocalAnimalStyle
 import com.meyastra.astrafit.ui.theme.LocalAstraPalette
 import com.meyastra.astrafit.viewmodel.ActiveTrackerState
 import com.meyastra.astrafit.viewmodel.LiveGpsSessionState
@@ -321,18 +326,26 @@ fun MapScreen(
         )
     }
 
+    val tokens = LocalAnimalStyle.current
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 82.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp)
             .testTag("map_screen_column")
     ) {
+        AnimalStaggerBlock(index = 0) {
+            AnimalMascotBanner(tab = AppTab.MAP, compact = true)
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(tokens.cardRadius))
                 .border(
                     width = 1.dp,
                     color = if (isDark) Color(0xFF2B3228) else Color(0xFFD5DCD0),
@@ -835,9 +848,10 @@ fun MapScreen(
                         }
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(46.dp)
                                 .clip(CircleShape)
-                                .background(activeAvatarPointer.accentColor)
+                                .background(tokens.tintColor)
+                                .border(2.5.dp, Color.White, CircleShape)
                                 .clickable {
                                     val entries = MapAvatarPointer.entries
                                     val nextIdx = (entries.indexOf(activeAvatarPointer) + 1) % entries.size
@@ -846,11 +860,10 @@ fun MapScreen(
                                 .testTag("map_cycle_avatar_badge"),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = routeIcon,
-                                contentDescription = activeAvatarPointer.displayLabel(isKhmer),
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
+                            AnimalVectorFace(
+                                animal = tokens.id,
+                                modifier = Modifier.size(36.dp),
+                                animateIdle = false
                             )
                         }
 

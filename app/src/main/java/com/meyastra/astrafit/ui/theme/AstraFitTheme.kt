@@ -952,11 +952,23 @@ fun AstraFitTheme(
     language: AstraLanguage = AstraLanguage.ENGLISH,
     mascotSticker: AstraMascotSticker = AstraMascotSticker.PANDA,
     isGlassUiEnabled: Boolean = true,
-    isDark: Boolean = if (preset == AstraThemePreset.CUSTOM_STUDIO) customConfig.isDark else preset.isDark,
+    animalStyle: AnimalStyleId = AnimalStyleId.PANDA,
+    useAnimalStyleTheme: Boolean = true,
+    animalReplayTrigger: Int = 0,
+    isDark: Boolean = if (useAnimalStyleTheme) {
+        animalStyle.tokens.isDark
+    } else if (preset == AstraThemePreset.CUSTOM_STUDIO) {
+        customConfig.isDark
+    } else {
+        preset.isDark
+    },
     content: @Composable () -> Unit
 ) {
     val reducedMotion = rememberReducedMotion()
-    val raw = if (preset == AstraThemePreset.CUSTOM_STUDIO) {
+    val animalTokens = animalStyle.tokens
+    val raw = if (useAnimalStyleTheme) {
+        animalTokens.toAstraPalette()
+    } else if (preset == AstraThemePreset.CUSTOM_STUDIO) {
         customConfig.copy(isDark = isDark).toPalette()
     } else {
         val effectivePreset = if (preset.isDark == isDark) {
@@ -966,7 +978,8 @@ fun AstraFitTheme(
         }
         effectivePreset.palette
     }
-    val spec = if (reducedMotion) snap<Color>() else tween(durationMillis = 340, easing = FastOutSlowInEasing)
+    // 500ms smooth color cross-fade when switching animal styles (200ms fade under reduced motion)
+    val spec = if (reducedMotion) tween<Color>(durationMillis = 200) else tween(durationMillis = 500, easing = FastOutSlowInEasing)
 
     val animatedPalette = AstraPalette(
         isDark = raw.isDark,
@@ -1019,16 +1032,19 @@ fun AstraFitTheme(
     }
 
     val localizedStrings = stringsForLanguage(language)
+    val effectiveTypography = if (useAnimalStyleTheme) animalTokens.toTypography() else AstraFitTypography
 
     CompositionLocalProvider(
         LocalAstraPalette provides animatedPalette,
         LocalAstraStrings provides localizedStrings,
         LocalAstraMascot provides mascotSticker,
-        LocalAstraGlassEnabled provides isGlassUiEnabled
+        LocalAstraGlassEnabled provides isGlassUiEnabled,
+        LocalAnimalStyle provides animalTokens,
+        LocalAnimalReplayTrigger provides animalReplayTrigger
     ) {
         MaterialTheme(
             colorScheme = scheme,
-            typography = AstraFitTypography,
+            typography = effectiveTypography,
             content = content
         )
     }

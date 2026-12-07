@@ -96,16 +96,39 @@ class MainActivityLaunchTest {
         composeRule.onNodeWithTag("nav_tab_progress").performClick()
         composeRule.waitForIdle()
 
-        // Profile screen renders Custom Nickname, Cute Mascot Stickers, Account Coming Soon, and Full Settings button
+        // Profile screen renders Mascot Banner, 10-Animal Style 5x2 Picker, Custom Nickname, Account Coming Soon, and Full Settings
         composeRule.onNodeWithTag("nav_tab_profile").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("sign_out_button").assertDoesNotExist()
-        composeRule.onNodeWithTag("profile_custom_nickname_card").assertExists()
-        composeRule.onNodeWithTag("profile_account_coming_soon_card").assertExists()
+        composeRule.onNodeWithTag("animal_mascot_banner_profile").assertExists()
         composeRule.onNodeWithTag("profile_mascot_picker_card").performScrollTo()
-        composeRule.onNodeWithTag("mascot_sticker_cat").performClick()
+        composeRule.onNodeWithTag("animal_picker_cat").performClick()
         composeRule.waitForIdle()
-        assertEquals(com.meyastra.astrafit.ui.theme.AstraMascotSticker.CAT, AstraAppearancePrefs.loadMascotSticker(context))
+        assertEquals(com.meyastra.astrafit.ui.theme.AnimalStyleId.CAT, com.meyastra.astrafit.ui.theme.AnimalStylePrefs.loadAnimalStyle(context))
+        composeRule.onNodeWithTag("animal_nav_cat").assertExists()
+
+        // Test Piggy Candy Pop radial fan navigation
+        composeRule.onNodeWithTag("animal_picker_piggy").performClick()
+        composeRule.waitForIdle()
+        assertEquals(com.meyastra.astrafit.ui.theme.AnimalStyleId.PIGGY, com.meyastra.astrafit.ui.theme.AnimalStylePrefs.loadAnimalStyle(context))
+        composeRule.onNodeWithTag("animal_nav_piggy").assertExists()
+        composeRule.onNodeWithTag("piggy_radial_nav_toggle").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("nav_tab_home").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_screen_column").assertExists()
+
+        // Open Piggy radial fan again to go back to Profile and switch to Panda
+        composeRule.onNodeWithTag("piggy_radial_nav_toggle").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("nav_tab_profile").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("animal_picker_panda").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("animal_nav_panda").assertExists()
+
+        composeRule.onNodeWithTag("profile_custom_nickname_card").performScrollTo().assertExists()
+        composeRule.onNodeWithTag("profile_account_coming_soon_card").performScrollTo().assertExists()
 
         // Open Full Settings from bottom of Profile (scroll past floating bottom nav)
         composeRule.onNodeWithTag("profile_bottom_spacer").performScrollTo()

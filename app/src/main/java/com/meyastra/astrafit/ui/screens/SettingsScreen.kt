@@ -76,16 +76,17 @@ import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.meyastra.astrafit.data.models.UserProfile
 import com.meyastra.astrafit.ui.components.AmbientGlassBackground
+import com.meyastra.astrafit.ui.components.AnimalStylePickerGrid
+import com.meyastra.astrafit.ui.components.AnimalVectorFace
 import com.meyastra.astrafit.ui.components.AnimatedProgressRing
 import com.meyastra.astrafit.ui.components.AstraGlassCard
 import com.meyastra.astrafit.ui.components.CustomThemeStudioBuilder
-import com.meyastra.astrafit.ui.components.FloatingMascotSticker
-import com.meyastra.astrafit.ui.components.MascotStickerPickerBar
 import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.components.ThemePresetGalleryGrid
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
 import com.meyastra.astrafit.ui.i18n.AstraLanguage
 import com.meyastra.astrafit.ui.i18n.LocalAstraStrings
+import com.meyastra.astrafit.ui.theme.AnimalStyleId
 import com.meyastra.astrafit.ui.theme.AstraMascotSticker
 import com.meyastra.astrafit.ui.theme.AstraThemePreset
 import com.meyastra.astrafit.ui.theme.CustomAstraThemeConfig
@@ -106,6 +107,7 @@ fun SettingsScreen(
     customThemeConfig: CustomAstraThemeConfig,
     selectedLanguage: AstraLanguage,
     selectedMascot: AstraMascotSticker,
+    selectedAnimalStyle: AnimalStyleId = AnimalStyleId.PANDA,
     isGlassUiEnabled: Boolean,
     customNickname: String,
     profile: UserProfile?,
@@ -115,6 +117,7 @@ fun SettingsScreen(
     onApplyCustomTheme: (CustomAstraThemeConfig) -> Unit,
     onSelectLanguage: (AstraLanguage) -> Unit,
     onSelectMascot: (AstraMascotSticker) -> Unit,
+    onSelectAnimalStyle: (AnimalStyleId) -> Unit = {},
     onToggleGlassUi: (Boolean) -> Unit,
     onThemeChange: (Boolean) -> Unit,
     onOpenSpeedSettings: () -> Unit,
@@ -279,11 +282,11 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 2. Cute Mascot Stickers Companion Card (Panda, Cat, Bunny, Shiba, Fox)
+            // 2. 10-Animal Style Companion System Card
             StaggeredSection(delayMillis = 35) {
                 AstraGlassCard(
                     cornerRadius = 28.dp,
-                    accentTint = selectedMascot.tintAccent,
+                    accentTint = selectedAnimalStyle.tokens.accentColor,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("settings_mascot_stickers_card")
@@ -296,37 +299,42 @@ fun SettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (isKhmer) "ស្ទីគ័រសត្វគួរឱ្យស្រលាញ់" else "Cute Mascot Stickers",
+                                    text = if (isKhmer) "រចនាប័ទ្មសត្វទាំង ១០ (Animal Style System)" else "10 Animal Companion Styles",
                                     color = text,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 16.sp
                                 )
                                 Text(
                                     text = if (isKhmer) {
-                                        "ជ្រើសរើស Panda, Cat, Bunny, Shiba ឬ Fox ប្រើជាមួយ Theme ណាក៏បាន"
+                                        "ជ្រើសសត្វមួយដើម្បីផ្លាស់ប្តូររូបរាង ពណ៌ និងចលនាកម្មវិធីទាំងមូល"
                                     } else {
-                                        "Pair Panda, Cat, Bunny, Shiba, or Fox with any theme"
+                                        "Each companion re-themes colors, typography, cards, motion & nav"
                                     },
                                     color = secondary,
                                     fontSize = 12.sp
                                 )
                             }
 
-                            if (selectedMascot.drawableRes != null) {
-                                Spacer(modifier = Modifier.width(10.dp))
-                                FloatingMascotSticker(
-                                    sticker = selectedMascot,
-                                    size = 48.dp,
-                                    showGlassRing = true
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(CircleShape)
+                                    .background(selectedAnimalStyle.tokens.tintColor),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AnimalVectorFace(
+                                    animal = selectedAnimalStyle,
+                                    modifier = Modifier.size(44.dp)
                                 )
                             }
                         }
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        MascotStickerPickerBar(
-                            selectedSticker = selectedMascot,
-                            onSelectSticker = onSelectMascot
+                        AnimalStylePickerGrid(
+                            selectedAnimal = selectedAnimalStyle,
+                            onSelectAnimal = onSelectAnimalStyle
                         )
                     }
                 }

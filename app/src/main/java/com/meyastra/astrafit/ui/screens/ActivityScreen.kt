@@ -71,6 +71,9 @@ import com.meyastra.astrafit.data.database.WorkoutEntity
 import com.meyastra.astrafit.data.models.GymExerciseSet
 import com.meyastra.astrafit.domain.model.GpsSignalStatus
 import com.meyastra.astrafit.domain.model.SpeedSettings
+import com.meyastra.astrafit.ui.components.AnimalMascotBanner
+import com.meyastra.astrafit.ui.components.AnimalStaggerBlock
+import com.meyastra.astrafit.ui.components.AppTab
 import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.components.WorkoutMusicHubCard
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
@@ -166,10 +169,16 @@ fun ActivityScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag("activity_screen_column")
     ) {
-        StaggeredSection(delayMillis = 0) {
+        AnimalStaggerBlock(index = 0) {
+            AnimalMascotBanner(tab = AppTab.ACTIVITY)
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        AnimalStaggerBlock(index = 1) {
             SpeedDashboardTopHeader(
                 gpsStatus = displayGpsStatus,
                 accuracyMeters = liveSession.gpsAccuracyMeters,
@@ -179,11 +188,11 @@ fun ActivityScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         // Activity Selector Grid (Running, Walking, Cycling, Gym)
         if (liveSession.trackerState == ActiveTrackerState.IDLE) {
-            StaggeredSection(delayMillis = 50) {
+            AnimalStaggerBlock(index = 2) {
                 StartWorkoutActivityGrid(
                     selectedActivity = selectedActivityType,
                     card = card,
@@ -195,7 +204,7 @@ fun ActivityScreen(
             Spacer(modifier = Modifier.height(14.dp))
         }
 
-        StaggeredSection(delayMillis = 100) {
+        AnimalStaggerBlock(index = 3) {
             AnimatedContent(
                 targetState = selectedActivityType.equals("Gym", ignoreCase = true),
                 transitionSpec = {
