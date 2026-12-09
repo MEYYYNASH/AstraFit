@@ -62,4 +62,23 @@ interface WorkoutTelemetryDao {
 
     @Query("DELETE FROM favorite_music_tracks WHERE id = :trackId")
     suspend fun deleteFavoriteTrackById(trackId: Long)
+
+    // --- Preset & Custom Gym Routine Templates ---
+    @Query(
+        "SELECT * FROM gym_routine_templates " +
+            "ORDER BY isStarterPreset ASC, lastUsedAt DESC, createdAt DESC"
+    )
+    fun observeGymTemplates(): Flow<List<GymRoutineTemplateEntity>>
+
+    @Query("SELECT COUNT(*) FROM gym_routine_templates")
+    suspend fun countGymTemplates(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGymTemplate(template: GymRoutineTemplateEntity): Long
+
+    @Query("UPDATE gym_routine_templates SET lastUsedAt = :usedAt WHERE id = :templateId")
+    suspend fun markGymTemplateUsed(templateId: Long, usedAt: Long)
+
+    @Query("DELETE FROM gym_routine_templates WHERE id = :templateId")
+    suspend fun deleteGymTemplateById(templateId: Long)
 }

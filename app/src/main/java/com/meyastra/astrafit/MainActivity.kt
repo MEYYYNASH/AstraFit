@@ -336,6 +336,10 @@ fun AstraFitAuthenticatedApp(
     val activeWorkoutSummary by viewModel.activeWorkoutSummary.collectAsStateWithLifecycle()
     val selectedHistoryWorkoutId by viewModel.selectedHistoryWorkoutId.collectAsStateWithLifecycle()
     val gymDraftSets by viewModel.gymDraftSets.collectAsStateWithLifecycle()
+    val gymRoutineTemplates by viewModel.gymRoutineTemplates.collectAsStateWithLifecycle()
+    val loadedGymTemplateTitle by viewModel.loadedGymTemplateTitle.collectAsStateWithLifecycle()
+    val loadedGymDurationMinutes by viewModel.loadedGymDurationMinutes.collectAsStateWithLifecycle()
+    val gymTemplateLoadVersion by viewModel.gymTemplateLoadVersion.collectAsStateWithLifecycle()
     val aiCoachState by viewModel.aiCoachState.collectAsStateWithLifecycle()
     val updateCheckResult by viewModel.updateCheckResult.collectAsStateWithLifecycle()
     val updateDownloadState by viewModel.updateDownloadState.collectAsStateWithLifecycle()
@@ -561,6 +565,10 @@ fun AstraFitAuthenticatedApp(
                                 recentWorkouts = workoutsList,
                                 favoriteMusicTracks = favoriteMusicTracks,
                                 gymDraftSets = gymDraftSets,
+                                gymRoutineTemplates = gymRoutineTemplates,
+                                loadedGymTemplateTitle = loadedGymTemplateTitle,
+                                loadedGymDurationMinutes = loadedGymDurationMinutes,
+                                gymTemplateLoadVersion = gymTemplateLoadVersion,
                                 onSelectActivityType = { type ->
                                     selectedActivityType = type
                                     viewModel.selectLiveActivityType(type)
@@ -606,6 +614,15 @@ fun AstraFitAuthenticatedApp(
                                 },
                                 onSaveGymWorkout = { title, dur, notes ->
                                     viewModel.saveGymWorkoutSession(title, dur, notes)
+                                },
+                                onSaveGymTemplate = { name, tag, dur ->
+                                    viewModel.saveCurrentGymDraftAsTemplate(name, tag, dur)
+                                },
+                                onLoadGymTemplate = { template, replaceDraft ->
+                                    viewModel.loadGymRoutineTemplate(template, replaceDraft)
+                                },
+                                onDeleteGymTemplate = { templateId ->
+                                    viewModel.deleteGymRoutineTemplate(templateId)
                                 },
                                 onAddFavoriteTrack = { title, artist, cat, bpm ->
                                     viewModel.addFavoriteMusicTrack(title, artist, cat, bpm)

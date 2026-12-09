@@ -3,11 +3,14 @@ package com.meyastra.astrafit.data.repository
 import android.content.Context
 import com.meyastra.astrafit.data.database.AstraFitRoomDatabase
 import com.meyastra.astrafit.data.database.FavoriteMusicTrackEntity
+import com.meyastra.astrafit.data.database.GymRoutineTemplateEntity
 import com.meyastra.astrafit.data.database.LocationPointEntity
 import com.meyastra.astrafit.data.database.SpeedZoneEntity
 import com.meyastra.astrafit.data.database.WorkoutEntity
 import com.meyastra.astrafit.data.database.WorkoutTelemetryDao
 import com.meyastra.astrafit.data.models.GpsCoordinatePoint
+import com.meyastra.astrafit.data.models.GymExerciseSet
+import com.meyastra.astrafit.data.models.GymExerciseSetCodec
 import com.meyastra.astrafit.domain.calculator.SpeedCalculator
 import com.meyastra.astrafit.domain.model.CompletedWorkoutSummary
 import com.meyastra.astrafit.domain.model.KilometerSplit
@@ -26,6 +29,7 @@ class WorkoutTelemetryRepository(
 
     val allSavedWorkouts: Flow<List<WorkoutEntity>> = dao.observeAllWorkouts()
     val favoriteMusicTracks: Flow<List<FavoriteMusicTrackEntity>> = dao.observeFavoriteTracks()
+    val gymRoutineTemplates: Flow<List<GymRoutineTemplateEntity>> = dao.observeGymTemplates()
 
     suspend fun addFavoriteMusicTrack(
         title: String,
@@ -71,6 +75,85 @@ class WorkoutTelemetryRepository(
                     artist = "Macklemore & Ryan Lewis",
                     workoutCategory = "Sprint",
                     bpm = 146
+                )
+            )
+        }
+    }
+
+    suspend fun saveGymRoutineTemplate(
+        name: String,
+        categoryTag: String,
+        estimatedDurationMinutes: Long,
+        exercises: List<GymExerciseSet>
+    ): Long = withContext(Dispatchers.IO) {
+        dao.insertGymTemplate(
+            GymRoutineTemplateEntity(
+                name = name.trim().ifBlank { "Custom Gym Routine" },
+                categoryTag = categoryTag.trim().ifBlank { "Custom" },
+                estimatedDurationMinutes = estimatedDurationMinutes.coerceIn(10L, 240L),
+                exercisesJson = GymExerciseSetCodec.encode(exercises),
+                isStarterPreset = false,
+                lastUsedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun markGymTemplateUsed(templateId: Long) = withContext(Dispatchers.IO) {
+        dao.markGymTemplateUsed(templateId, System.currentTimeMillis())
+    }
+
+    suspend fun deleteGymRoutineTemplate(templateId: Long) = withContext(Dispatchers.IO) {
+        dao.deleteGymTemplateById(templateId)
+    }
+
+    suspend fun seedStarterGymTemplatesIfEmpty() = withContext(Dispatchers.IO) {
+        if (dao.countGymTemplates() == 0) {
+            dao.insertGymTemplate(
+                GymRoutineTemplateEntity(
+                    name = "Push Day Power",
+                    categoryTag = "Push",
+                    estimatedDurationMinutes = 50L,
+                    exercisesJson = GymExerciseSetCodec.encode(
+                        listOf(
+                            GymExerciseSet("Bench Press", 4, 8, 60.0),
+                            GymExerciseSet("Overhead Press", 3, 10, 40.0),
+                            GymExerciseSet("Incline Dumbbell Press", 3, 12, 22.5),
+                            GymExerciseSet("Tricep Rope Pushdown", 3, 15, 20.0)
+                        )
+                    ),
+                    isStarterPreset = true
+                )
+            )
+            dao.insertGymTemplate(
+                GymRoutineTemplateEntity(
+                    name = "Pull & Back Builder",
+                    categoryTag = "Pull",
+                    estimatedDurationMinutes = 45L,
+                    exercisesJson = GymExerciseSetCodec.encode(
+                        listOf(
+                            GymExerciseSet("Pull-Ups", 4, 8, 0.0),
+                            GymExerciseSet("Barbell Row", 4, 10, 55.0),
+                            GymExerciseSet("Lat Pulldown", 3, 12, 45.0),
+                            GymExerciseSet("Dumbbell Bicep Curl", 3, 12, 15.0)
+                        )
+                    ),
+                    isStarterPreset = true
+                )
+            )
+            dao.insertGymTemplate(
+                GymRoutineTemplateEntity(
+                    name = "Leg Day Strength",
+                    categoryTag = "Legs",
+                    estimatedDurationMinutes = 55L,
+                    exercisesJson = GymExerciseSetCodec.encode(
+                        listOf(
+                            GymExerciseSet("Barbell Squat", 4, 8, 80.0),
+                            GymExerciseSet("Romanian Deadlift", 3, 10, 70.0),
+                            GymExerciseSet("Leg Press", 3, 12, 120.0),
+                            GymExerciseSet("Calf Raises", 4, 15, 40.0)
+                        )
+                    ),
+                    isStarterPreset = true
                 )
             )
         }

@@ -58,6 +58,44 @@ data class GymExerciseSet(
     fun formatLine(): String = "$exerciseName: ${sets}x${reps} @ ${weightKg}kg"
 }
 
+object GymExerciseSetCodec {
+    fun encode(exercises: List<GymExerciseSet>): String {
+        val array = org.json.JSONArray()
+        exercises.forEach { item ->
+            val obj = org.json.JSONObject()
+            obj.put("name", item.exerciseName)
+            obj.put("sets", item.sets)
+            obj.put("reps", item.reps)
+            obj.put("weightKg", item.weightKg)
+            array.put(obj)
+        }
+        return array.toString()
+    }
+
+    fun decode(rawJson: String): List<GymExerciseSet> {
+        if (rawJson.isBlank()) return emptyList()
+        return runCatching {
+            val array = org.json.JSONArray(rawJson)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    val name = obj.optString("name").trim()
+                    if (name.isNotBlank()) {
+                        add(
+                            GymExerciseSet(
+                                exerciseName = name,
+                                sets = obj.optInt("sets", 3).coerceIn(1, 50),
+                                reps = obj.optInt("reps", 10).coerceIn(1, 200),
+                                weightKg = obj.optDouble("weightKg", 0.0).coerceIn(0.0, 1000.0)
+                            )
+                        )
+                    }
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+}
+
 data class GpsCoordinatePoint(
     val latitude: Double,
     val longitude: Double,

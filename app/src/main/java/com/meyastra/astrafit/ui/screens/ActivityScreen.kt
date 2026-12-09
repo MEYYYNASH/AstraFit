@@ -66,11 +66,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.LaunchedEffect
 import com.meyastra.astrafit.data.database.FavoriteMusicTrackEntity
+import com.meyastra.astrafit.data.database.GymRoutineTemplateEntity
 import com.meyastra.astrafit.data.database.WorkoutEntity
 import com.meyastra.astrafit.data.models.GymExerciseSet
 import com.meyastra.astrafit.domain.model.GpsSignalStatus
 import com.meyastra.astrafit.domain.model.SpeedSettings
+import com.meyastra.astrafit.ui.components.AstraGlassCard
+import com.meyastra.astrafit.ui.components.GymTemplateManagerCard
 import com.meyastra.astrafit.ui.components.StaggeredSection
 import com.meyastra.astrafit.ui.components.WorkoutMusicHubCard
 import com.meyastra.astrafit.ui.components.rememberReducedMotion
@@ -98,6 +102,10 @@ fun ActivityScreen(
     recentWorkouts: List<com.meyastra.astrafit.data.models.WorkoutSession> = emptyList(),
     favoriteMusicTracks: List<FavoriteMusicTrackEntity> = emptyList(),
     gymDraftSets: List<GymExerciseSet>,
+    gymRoutineTemplates: List<GymRoutineTemplateEntity> = emptyList(),
+    loadedGymTemplateTitle: String? = null,
+    loadedGymDurationMinutes: Long? = null,
+    gymTemplateLoadVersion: Int = 0,
     onSelectActivityType: (String) -> Unit,
     onConfigureGhostPacer: (com.meyastra.astrafit.domain.model.GhostPacerConfig) -> Unit = {},
     onCycleSpeedUnit: () -> Unit = {},
@@ -113,6 +121,9 @@ fun ActivityScreen(
     onAddGymSet: (String, Int, Int, Double) -> Unit,
     onRemoveGymSet: (Int) -> Unit,
     onSaveGymWorkout: (String, Long, String) -> Unit,
+    onSaveGymTemplate: (String, String, Long) -> Unit = { _, _, _ -> },
+    onLoadGymTemplate: (GymRoutineTemplateEntity, Boolean) -> Unit = { _, _ -> },
+    onDeleteGymTemplate: (Long) -> Unit = {},
     onAddFavoriteTrack: (String, String, String, Int) -> Unit = { _, _, _, _ -> },
     onDeleteFavoriteTrack: (Long) -> Unit = {},
     onLogQuickSession: (String, String, Double, Long, Long, Long, String) -> Unit
@@ -210,7 +221,44 @@ fun ActivityScreen(
                 label = "activityTrackerMode"
             ) { isGymMode ->
                 if (isGymMode) {
+                    var gymSessionTitle by remember { mutableStateOf("Strength Session") }
+                    var gymDurationInput by remember { mutableStateOf("45") }
+
+                    LaunchedEffect(gymTemplateLoadVersion) {
+                        if (gymTemplateLoadVersion > 0) {
+                            loadedGymTemplateTitle?.takeIf { it.isNotBlank() }?.let {
+                                gymSessionTitle = it
+                            }
+                            loadedGymDurationMinutes?.let {
+                                gymDurationInput = it.toString()
+                            }
+                        }
+                    }
+
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        GymTemplateManagerCard(
+                            templates = gymRoutineTemplates,
+                            currentDraftSets = gymDraftSets,
+                            currentSessionTitle = gymSessionTitle,
+                            currentDurationMinutes = (gymDurationInput.toLongOrNull() ?: 45L).coerceIn(10L, 240L),
+                            onSaveTemplate = onSaveGymTemplate,
+                            onLoadTemplate = onLoadGymTemplate,
+                            onDeleteTemplate = onDeleteGymTemplate
+                        )
+                        GymWorkoutLoggerCard(
+                            card = card,
+                            text = text,
+                            secondary = secondary,
+                            reducedMotion = reducedMotion,
+                            gymDraftSets = gymDraftSets,
+                            sessionTitle = gymSessionTitle,
+                            onSessionTitleChange = { gymSessionTitle = it },
+                            durationInput = gymDurationInput,
+                            onDurationInputChange = { gymDurationInput = it },
+                            onAddGymSet = onAddGymSet,
+                            onRemoveGymSet = onRemoveGymSet,
+                            onSaveGymWorkout = onSaveGymWorkout
+                        )
                         GymRestTimerCard(
                             card = card,
                             text = text,
@@ -220,16 +268,6 @@ fun ActivityScreen(
                             favoriteTracks = favoriteMusicTracks,
                             onAddFavoriteTrack = onAddFavoriteTrack,
                             onDeleteFavoriteTrack = onDeleteFavoriteTrack
-                        )
-                        GymWorkoutLoggerCard(
-                            card = card,
-                            text = text,
-                            secondary = secondary,
-                            reducedMotion = reducedMotion,
-                            gymDraftSets = gymDraftSets,
-                            onAddGymSet = onAddGymSet,
-                            onRemoveGymSet = onRemoveGymSet,
-                            onSaveGymWorkout = onSaveGymWorkout
                         )
                     }
                 } else {
@@ -296,6 +334,10 @@ private fun GymWorkoutLoggerCard(
     secondary: Color,
     reducedMotion: Boolean,
     gymDraftSets: List<GymExerciseSet>,
+    sessionTitle: String,
+    onSessionTitleChange: (String) -> Unit,
+    durationInput: String,
+    onDurationInputChange: (String) -> Unit,
     onAddGymSet: (String, Int, Int, Double) -> Unit,
     onRemoveGymSet: (Int) -> Unit,
     onSaveGymWorkout: (String, Long, String) -> Unit
@@ -303,12 +345,10 @@ private fun GymWorkoutLoggerCard(
     val palette = LocalAstraPalette.current
     val strings = LocalAstraStrings.current
     val presetExercises = listOf("Bench Press", "Barbell Squat", "Deadlift", "Overhead Press", "Pull-Ups", "Dumbbell Row")
-    var sessionTitle by remember { mutableStateOf("Strength Session") }
     var exerciseName by remember { mutableStateOf("Bench Press") }
     var setsInput by remember { mutableStateOf("3") }
     var repsInput by remember { mutableStateOf("10") }
     var weightInput by remember { mutableStateOf("60") }
-    var durationInput by remember { mutableStateOf("45") }
     var notesInput by remember { mutableStateOf("") }
 
     // Live Strength Analytics: Total Tonnage Volume (kg) & Estimated 1RM (Epley formula)
@@ -323,7 +363,8 @@ private fun GymWorkoutLoggerCard(
     val totalSessionVolumeKg = gymDraftSets.sumOf { it.sets * it.reps * it.weightKg } +
         (parsedSets * parsedReps * parsedWeight)
 
-    Card(
+    AstraGlassCard(
+        cornerRadius = 28.dp,
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize(
@@ -332,10 +373,7 @@ private fun GymWorkoutLoggerCard(
                     stiffness = Spring.StiffnessMediumLow
                 )
             )
-            .testTag("gym_workout_logger_card"),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = card),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            .testTag("gym_workout_logger_card")
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
@@ -405,7 +443,7 @@ private fun GymWorkoutLoggerCard(
 
             OutlinedTextField(
                 value = sessionTitle,
-                onValueChange = { sessionTitle = it },
+                onValueChange = onSessionTitleChange,
                 label = { Text("Workout Title") },
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp),
@@ -611,7 +649,7 @@ private fun GymWorkoutLoggerCard(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = durationInput,
-                    onValueChange = { durationInput = it },
+                    onValueChange = onDurationInputChange,
                     label = { Text("Duration (min)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,

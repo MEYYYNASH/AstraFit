@@ -18,10 +18,12 @@ import com.google.firebase.ai.type.thinkingConfig
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.meyastra.astrafit.data.WorkoutDataRepository
 import com.meyastra.astrafit.data.database.FavoriteMusicTrackEntity
+import com.meyastra.astrafit.data.database.GymRoutineTemplateEntity
 import com.meyastra.astrafit.data.database.WorkoutEntity
 import com.meyastra.astrafit.data.models.CustomCategoryTile
 import com.meyastra.astrafit.data.models.DefaultCategoriesCatalog
 import com.meyastra.astrafit.data.models.GymExerciseSet
+import com.meyastra.astrafit.data.models.GymExerciseSetCodec
 import com.meyastra.astrafit.data.models.UserProfile
 import com.meyastra.astrafit.data.models.WorkoutSession
 import com.meyastra.astrafit.data.preferences.SpeedSettingsPreferences
@@ -163,6 +165,15 @@ class AstraFitViewModel(
                 initialValue = emptyList()
             )
 
+    // Room-backed preset & custom gym workout routine templates
+    val gymRoutineTemplates: StateFlow<List<GymRoutineTemplateEntity>> =
+        (telemetryRepository?.gymRoutineTemplates ?: kotlinx.coroutines.flow.flowOf(emptyList()))
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000L),
+                initialValue = emptyList()
+            )
+
     // Active post-workout or history summary sheet
     private val _activeWorkoutSummary = MutableStateFlow<CompletedWorkoutSummary?>(null)
     val activeWorkoutSummary: StateFlow<CompletedWorkoutSummary?> = _activeWorkoutSummary.asStateFlow()
@@ -173,6 +184,15 @@ class AstraFitViewModel(
 
     private val _gymDraftSets = MutableStateFlow<List<GymExerciseSet>>(emptyList())
     val gymDraftSets: StateFlow<List<GymExerciseSet>> = _gymDraftSets.asStateFlow()
+
+    private val _loadedGymTemplateTitle = MutableStateFlow<String?>(null)
+    val loadedGymTemplateTitle: StateFlow<String?> = _loadedGymTemplateTitle.asStateFlow()
+
+    private val _loadedGymDurationMinutes = MutableStateFlow<Long?>(null)
+    val loadedGymDurationMinutes: StateFlow<Long?> = _loadedGymDurationMinutes.asStateFlow()
+
+    private val _gymTemplateLoadVersion = MutableStateFlow(0)
+    val gymTemplateLoadVersion: StateFlow<Int> = _gymTemplateLoadVersion.asStateFlow()
 
     private val _aiCoachState = MutableStateFlow<AiCoachUiState>(AiCoachUiState.Idle)
     val aiCoachState: StateFlow<AiCoachUiState> = _aiCoachState.asStateFlow()
@@ -189,6 +209,7 @@ class AstraFitViewModel(
         viewModelScope.launch {
             runCatching {
                 telemetryRepository?.seedStarterFavoriteTracksIfEmpty()
+                telemetryRepository?.seedStarterGymTemplatesIfEmpty()
             }
         }
     }
@@ -645,6 +666,74 @@ class AstraFitViewModel(
         if (index in current.indices) {
             current.removeAt(index)
             _gymDraftSets.value = current
+        }
+    }
+
+    fun saveCurrentGymDraftAsTemplate(
+        templateName: String,
+        categoryTag: String,
+        estimatedDurationMinutes: Long
+    ) {
+        val repo = telemetryRepository ?: return
+        val setsList = _gymDraftSets.value
+        if (setsList.isEmpty()) {
+            _actionError.value = "Add at least one exercise set before saving a preset template."
+            return
+        }
+        val cleanName = templateName.trim().ifBlank { "Custom Gym Routine" }
+        val cleanTag = categoryTag.trim().ifBlank { "Custom" }
+        viewModelScope.launch {
+            runCatching {
+                repo.saveGymRoutineTemplate(
+                    name = cleanName,
+                    categoryTag = cleanTag,
+                    estimatedDurationMinutes = estimatedDurationMinutes,
+                    exercises = setsList
+                )
+            }.onSuccess {
+                _actionMessage.value = "Saved '$cleanName' (${setsList.size} exercises) to Gym Presets."
+            }.onFailure { err ->
+                _actionError.value = err.localizedMessage ?: "Failed to save gym preset."
+            }
+        }
+    }
+
+    fun loadGymRoutineTemplate(
+        template: GymRoutineTemplateEntity,
+        replaceDraft: Boolean = true
+    ) {
+        val decoded = GymExerciseSetCodec.decode(template.exercisesJson)
+        if (decoded.isEmpty()) {
+            _actionError.value = "This template has no exercises to load."
+            return
+        }
+        _gymDraftSets.value = if (replaceDraft) decoded else _gymDraftSets.value + decoded
+        if (replaceDraft) {
+            _loadedGymTemplateTitle.value = template.name
+            _loadedGymDurationMinutes.value = template.estimatedDurationMinutes
+            _gymTemplateLoadVersion.value += 1
+        }
+        _actionMessage.value = if (replaceDraft) {
+            "Loaded '${template.name}' (${decoded.size} exercises)."
+        } else {
+            "Added '${template.name}' exercises to your active workout."
+        }
+        val repo = telemetryRepository ?: return
+        viewModelScope.launch {
+            runCatching { repo.markGymTemplateUsed(template.id) }
+        }
+    }
+
+    fun deleteGymRoutineTemplate(templateId: Long) {
+        val repo = telemetryRepository ?: return
+        viewModelScope.launch {
+            runCatching {
+                repo.deleteGymRoutineTemplate(templateId)
+            }.onSuccess {
+                _actionMessage.value = "Removed preset template."
+            }.onFailure { err ->
+                _actionError.value = err.localizedMessage ?: "Failed to remove template."
+            }
         }
     }
 

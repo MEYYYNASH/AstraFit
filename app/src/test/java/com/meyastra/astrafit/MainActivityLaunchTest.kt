@@ -1,9 +1,14 @@
 package com.meyastra.astrafit
 
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.meyastra.astrafit.ui.i18n.AstraLanguage
 import com.meyastra.astrafit.ui.theme.AstraAppearancePrefs
@@ -159,5 +164,53 @@ class MainActivityLaunchTest {
         // Open quick-log bottom sheet
         composeRule.onNodeWithTag("homebar_quick_start_fab").performClick()
         composeRule.waitForIdle()
+    }
+
+    @Test
+    fun gymTemplateManager_loadsStarterPreset_andSavesCustomRoutine() {
+        composeRule.setContent {
+            AstraFitRootApp(forceLocalOfflineMode = true, skipOnboardingForTest = true)
+        }
+        composeRule.waitForIdle()
+
+        // Switch to Activity tab and choose Gym
+        composeRule.onNodeWithTag("nav_tab_activity").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("activity_tile_gym").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        // Verify Gym Template Manager renders with seeded starter presets
+        composeRule.onNodeWithTag("gym_template_manager_card").performScrollTo().assertExists()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Push Day Power").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Filter by Push and load starter routine into active Gym workout draft
+        composeRule.onNodeWithTag("gym_template_filter_push").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText("Load Routine").onFirst().performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("gym_session_title_input")
+            .performScrollTo()
+            .assertTextContains("Push Day Power")
+
+        // Open Save Preset composer and save a custom routine
+        composeRule.onNodeWithTag("gym_open_save_template_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("gym_template_name_input")
+            .performScrollTo()
+            .performTextReplacement("Friday Chest Pump")
+        // Scroll slightly past the Save button so it sits above the floating bottom nav bar
+        composeRule.onNodeWithTag("gym_session_title_input").performScrollTo()
+        composeRule.onNodeWithTag("gym_confirm_save_template_button").performClick()
+        composeRule.waitForIdle()
+
+        // Filter by Custom and verify newly saved preset appears
+        composeRule.onNodeWithTag("gym_template_filter_custom").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Friday Chest Pump").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Friday Chest Pump").assertExists()
     }
 }

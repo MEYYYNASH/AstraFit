@@ -80,3 +80,15 @@ data class FavoriteMusicTrackEntity(
     val bpm: Int = 140,
     val createdAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "gym_routine_templates")
+data class GymRoutineTemplateEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val name: String,
+    val categoryTag: String = "Custom",
+    val estimatedDurationMinutes: Long = 45L,
+    val exercisesJson: String,
+    val isStarterPreset: Boolean = false,
+    val lastUsedAt: Long = 0L,
+    val createdAt: Long = System.currentTimeMillis()
+)
